@@ -150,6 +150,10 @@ internal interface UiStyle {
      * 单个页面：大标题、返回键、动作区、悬浮按钮与正文内边距。
      *
      * [header] 由调用方统一持有并在两条外观线之间交接折叠状态，实现对象只负责把它接到自己的顶栏上。
+     *
+     * [topBarSearch] 是钉在折叠标题栏下方的常驻内容（页面自带的搜索条），由调用方提供内容：
+     * COUI 线把它排在折叠标题栏下面、与标题一起处在顶栏的采样背景源里；material 线不使用，
+     * 那条外观的搜索框留在列表首行，实现对象忽略这个槽位即可。
      */
     @Composable
     fun PageScaffold(
@@ -160,6 +164,7 @@ internal interface UiStyle {
         floatingActionButton: @Composable () -> Unit = {},
         bottomBar: @Composable () -> Unit = {},
         collapseEnabled: Boolean = true,
+        topBarSearch: (@Composable () -> Unit)? = null,
         header: PageHeader,
         content: @Composable (PaddingValues) -> Unit,
     )
@@ -287,6 +292,7 @@ private object MaterialUiStyle : UiStyle {
         floatingActionButton: @Composable () -> Unit,
         bottomBar: @Composable () -> Unit,
         collapseEnabled: Boolean,
+        topBarSearch: (@Composable () -> Unit)?,
         header: PageHeader,
         content: @Composable (PaddingValues) -> Unit,
     ) {
@@ -537,6 +543,7 @@ private object CouiUiStyle : UiStyle {
         floatingActionButton: @Composable () -> Unit,
         bottomBar: @Composable () -> Unit,
         collapseEnabled: Boolean,
+        topBarSearch: (@Composable () -> Unit)?,
         header: PageHeader,
         content: @Composable (PaddingValues) -> Unit,
     ) {
@@ -551,6 +558,7 @@ private object CouiUiStyle : UiStyle {
             actions = actions,
             floatingActionButton = floatingActionButton,
             bottomBar = bottomBar,
+            topBarSearch = topBarSearch,
             content = content,
         )
     }
@@ -679,6 +687,8 @@ internal fun currentUiStyle(): UiStyle = when (LocalUiMode.current) {
  *
  * 切换外观时把同一份页面内容在两条骨架之间「搬移」（movable content）：页面自身的
  * remember 状态（列表滚动位置、页内临时状态）随内容走，只有外侧骨架被替换。
+ *
+ * [topBarSearch] 只有 COUI 顶栏会渲染（钉在折叠标题栏下方），material 线的搜索框在列表里。
  */
 @Composable
 internal fun PageScaffold(
@@ -689,6 +699,7 @@ internal fun PageScaffold(
     floatingActionButton: @Composable () -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
     collapseEnabled: Boolean = true,
+    topBarSearch: (@Composable () -> Unit)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     // rememberUpdatedState 防止固化首次组合的 lambda（否则页内回调会引用过期取值）
@@ -751,6 +762,7 @@ internal fun PageScaffold(
             floatingActionButton = floatingActionButton,
             bottomBar = bottomBar,
             collapseEnabled = collapseEnabled,
+            topBarSearch = topBarSearch,
             header = PageHeader(
                 materialState = materialState,
                 couiBehavior = couiBehavior,

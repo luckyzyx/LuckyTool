@@ -67,6 +67,9 @@ import kotlinx.coroutines.launch
  * 顶栏收起过程中正文要跟随 padding 变化，否则内容会被顶栏盖住。
  *
  * 折叠连接挂在正文外层，页面内容只消费传入的 PaddingValues。
+ *
+ * [topBarSearch] 是页面的常驻搜索条，排在折叠标题栏正下方同一个顶栏槽位里：标题栏收起只改
+ * 自己的高度、它跟着上移，正文内边距因此一直含这一段高度。放进正文会拿不到顶栏的采样背景源。
  */
 @Composable
 internal fun CouiPageScaffold(
@@ -80,6 +83,7 @@ internal fun CouiPageScaffold(
     actions: @Composable RowScope.() -> Unit = {},
     floatingActionButton: @Composable () -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
+    topBarSearch: (@Composable () -> Unit)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val behavior = scrollBehavior
@@ -233,6 +237,8 @@ internal fun CouiPageScaffold(
                 windowInsets = ChromeInsets.only(
                     WindowInsetsSides.Top + WindowInsetsSides.Horizontal
                 ),
+                // 搜索条并进顶栏背景面：它和标题同处一块渐变模糊背景，正文滚过时不会从透明带里穿出来
+                search = topBarSearch,
             )
         },
         bottomBar = bottomBar,
@@ -307,6 +313,9 @@ private const val CouiTitleBarTopAlpha = 0.65f
  * API 33 及以上走 RenderEffect 离屏合成的渐变模糊，不在每帧弹簧动画里
  * 重跑大半径高斯模糊；低版本回退渐进模糊。折叠偏移按 [fraction] 换算后
  * 传给 topExtension，背景层随顶栏上移、渐变曲线不随当前栏高重拉伸。
+ *
+ * [search] 是贴在标题下方的常驻内容（页面的搜索条）。它和标题共用同一个背景面，
+ * 只在总高度上追加自己的一份，标题的折叠行程、缩放与渐变取值由标题单独决定。
  */
 @Composable
 private fun CouiCollapsingTitleBar(
@@ -316,6 +325,7 @@ private fun CouiCollapsingTitleBar(
     fraction: Float,
     colors: CouiTopAppBarColors,
     windowInsets: WindowInsets,
+    search: (@Composable () -> Unit)? = null,
 ) {
     val density = LocalDensity.current
     val direction = LocalLayoutDirection.current
@@ -358,6 +368,10 @@ private fun CouiCollapsingTitleBar(
                             clip = true
                         },
                 ) { title() }
+                // 搜索条排在标题之后：与标题同处一块背景面，收起时跟着上移
+                if (search != null) {
+                    Box(propagateMinConstraints = true) { search() }
+                }
             },
         ) { nodes, constraints ->
             require(constraints.hasBoundedWidth) { "顶栏需要有界宽度" }
@@ -393,7 +407,11 @@ private fun CouiCollapsingTitleBar(
             val titleNode = nodes[2].measure(
                 Constraints(maxWidth = titleWidth, maxHeight = (height / scale).toInt())
             )
-            layout(width, height) {
+            // 搜索条按整宽测量，只向下加高总高度；标题仍只用 height 做折叠换算
+            val searchNode = nodes.getOrNull(3)?.measure(
+                constraints.copy(minWidth = width, minHeight = 0)
+            )
+            layout(width, height + (searchNode?.height ?: 0)) {
                 val navigationY = (toolbarHeight - navigation.height) / 2
                 navigation.placeRelative(padding, navigationY, zIndex = 1f)
                 action.placeRelative(
@@ -413,6 +431,7 @@ private fun CouiCollapsingTitleBar(
                         .coerceIn(0f, (height - titleNode.height * scale).coerceAtLeast(0f))
                 }
                 titleNode.placeRelative(start.roundToInt(), titleY.roundToInt())
+                searchNode?.placeRelative(0, height)
             }
         }
     }

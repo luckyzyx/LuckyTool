@@ -31,18 +31,24 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.itos.coui.search.SearchBar
+import com.itos.coui.search.rememberCouiSearchBarState
+import com.itos.coui.theme.CouiTheme
 import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.ui.compose.FunctionPageData
 import com.luckyzyx.luckytool.ui.compose.pageTitle
 import com.luckyzyx.luckytool.ui.compose.PageRoute
 import com.luckyzyx.luckytool.ui.compose.components.LocalPageListState
 import com.luckyzyx.luckytool.ui.compose.components.LocalPageTopInset
+import com.luckyzyx.luckytool.ui.compose.components.LocalTopBarCollapsedFraction
 import com.luckyzyx.luckytool.ui.compose.components.PageScaffold
 import com.luckyzyx.luckytool.ui.compose.components.PrefRowChevron
 import com.luckyzyx.luckytool.ui.compose.components.currentPrefStyle
 import com.luckyzyx.luckytool.ui.compose.components.PageScreen
 import com.luckyzyx.luckytool.ui.compose.components.material.MaterialTextField
 import com.luckyzyx.luckytool.ui.compose.PageRegistry
+import com.luckyzyx.luckytool.ui.theme.LocalUiMode
+import com.luckyzyx.luckytool.ui.theme.UiMode
 import com.luckyzyx.luckytool.utils.OtherPrefs
 import com.luckyzyx.luckytool.utils.PrefState
 import com.luckyzyx.luckytool.utils.SettingsPrefs
@@ -82,23 +88,30 @@ fun SearchPage(isCurrentPage: Boolean, onOpen: (PageRoute) -> Unit) {
     val context = LocalContext.current
     var query by rememberSaveable { mutableStateOf("") }
     var history by remember { mutableStateOf(readSearchHistory(context)) }
+    val coui = LocalUiMode.current == UiMode.Coui
 
     // 切到搜索页即聚焦输入框并拉起输入法：打开就能直接打字，不必先点一下搜索框。
     // 分页器会预先组合相邻页面，因此焦点只在「本页是当前标签」时请求，否则启动即弹输入法。
+    // COUI 线的搜索条在顶栏里，焦点与输入法由它按展开状态自己管：这里只把展开状态对齐到当前标签，
+    // 不请求焦点 —— 那条外观下没有节点挂 searchFocusRequester，requestFocus 会抛「未初始化」。
+    var searchExpanded by rememberSaveable { mutableStateOf(true) }
     val searchFocusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
-    LaunchedEffect(isCurrentPage) {
+    LaunchedEffect(isCurrentPage, coui) {
+        searchExpanded = isCurrentPage
         if (!isCurrentPage) {
             // 离开搜索页时收起输入法，免得键盘跟着滑到别的标签上
             keyboardController?.hide()
             return@LaunchedEffect
         }
+        if (coui) return@LaunchedEffect
         // 等首帧布局完成（focus 节点挂载）后再请求焦点：节点未挂载时 requestFocus 会抛未初始化
         withFrameNanos { }
         searchFocusRequester.requestFocus()
         // 个别 ROM 上 requestFocus 不会自动弹出输入法，这里显式再请求一次
         keyboardController?.show()
     }
+    val couiSearchState = rememberCouiSearchBarState(coui && searchExpanded && isCurrentPage)
 
     val snapshot by FunctionPageData.snapshot.collectAsStateWithLifecycle()
     val entries = snapshot?.searchEntries.orEmpty()
@@ -125,7 +138,33 @@ fun SearchPage(isCurrentPage: Boolean, onOpen: (PageRoute) -> Unit) {
         }
     }
 
-    PageScaffold(title = stringResource(R.string.menu_search)) { padding ->
+    // COUI 外观的搜索条钉在折叠标题栏下方：只有顶栏槽位里才有 SearchBar 需要的采样背景源，
+    // 放进正文会在取背景源时抛错。material 线继续用列表首行的输入框，这里传 null。
+    val topBarSearch: (@Composable () -> Unit)? = if (coui) {
+        {
+            SearchBar(
+                modifier = Modifier.padding(vertical = 6.dp),
+                state = couiSearchState,
+                query = query,
+                onQueryChange = { query = it },
+                // 点取消胶囊只收起搜索条，输入内容保持原样，再展开还能接着改
+                onExpandedChange = { searchExpanded = it },
+                placeholder = stringResource(R.string.menu_search),
+                cancelText = stringResource(R.string.cancel),
+                clearDescription = stringResource(R.string.clear),
+                dark = CouiTheme.isDark,
+                onSearch = { recordHistory(query) },
+                shadowProgress = LocalTopBarCollapsedFraction.current,
+            )
+        }
+    } else {
+        null
+    }
+
+    PageScaffold(
+        title = stringResource(R.string.menu_search),
+        topBarSearch = topBarSearch,
+    ) { padding ->
         val settings = remember { PrefState.of(context, SettingsPrefs) }
         val layoutDirection = LocalLayoutDirection.current
         // 顶栏高度经 LocalPageTopInset 放进列表 contentPadding：视口铺满整屏，
@@ -173,6 +212,11 @@ fun SearchPage(isCurrentPage: Boolean, onOpen: (PageRoute) -> Unit) {
                             }
                     }
 
+                    if (coui) {
+                        // COUI 线的搜索条在顶栏，这一行只剩上面那段「滚动即清焦点收键盘」，
+                        // 空内容不占高度；material 线照旧在这里放行内输入框
+                        return@custom
+                    }
                     // 搜索框的水平内缩由外观线给：COUI 的输入行自带 16dp，material 的分段卡片
                     // 自己不带内缩，需要补到与页面上的分组卡片左右对齐
                     MaterialTextField(
