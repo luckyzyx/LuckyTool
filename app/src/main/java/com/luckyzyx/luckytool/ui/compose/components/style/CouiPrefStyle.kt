@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -476,14 +477,19 @@ internal object CouiPrefStyle : PrefStyle {
         modifier: Modifier,
         closeLabel: String?,
         doneLabel: String?,
+        fullScreen: Boolean,
         content: @Composable ColumnScope.() -> Unit,
     ) {
         val dismiss = { visible.value = false }
         CouiBottomSheet(
             modifier = modifier,
             visible = visible,
-            // 半屏足够容纳排序与筛选两段；内容再多只在面板内部滚动
-            sheetHeight = LocalConfiguration.current.screenHeightDp.dp / 2,
+            // 半屏够排序与筛选这类短表单；全屏面板要整块窗口高度
+            sheetHeight = with(LocalConfiguration.current) {
+                if (fullScreen) screenHeightDp.dp else screenHeightDp.dp / 2
+            },
+            // 全屏时不再由面板替正文滚：正文拿整块高度自己滚，否则外层无界高度下正文撑不开
+            scrollableContent = !fullScreen,
             showDragHandle = true,
             leadingButton = closeLabel?.let { CouiSheetButton(label = it, onClick = dismiss) },
             titleContent = { CouiText(text = title, kind = CouiTextKind.SheetTitle) },
@@ -492,6 +498,8 @@ internal object CouiPrefStyle : PrefStyle {
             Column(
                 Modifier
                     .fillMaxWidth()
+                    // 全屏时吃满面板除标题外的剩余高度，正文按权重拿到剩余空间
+                    .then(if (fullScreen) Modifier.fillMaxHeight() else Modifier)
                     .pageInset()
                     .padding(bottom = 24.dp)
             ) {

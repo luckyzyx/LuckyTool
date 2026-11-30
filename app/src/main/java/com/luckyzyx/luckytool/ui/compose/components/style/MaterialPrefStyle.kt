@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
@@ -37,6 +38,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -511,14 +513,23 @@ internal object MaterialPrefStyle : PrefStyle {
         modifier: Modifier,
         closeLabel: String?,
         doneLabel: String?,
+        fullScreen: Boolean,
         content: @Composable ColumnScope.() -> Unit,
     ) {
         // closeLabel / doneLabel 是 COUI 顶栏的按钮，这里靠遮罩与返回键关闭
         if (!visible.value) return
-        ModalBottomSheet(onDismissRequest = { visible.value = false }, modifier = modifier) {
+        // 跳过半屏停靠点：打开就是整块展开，不会先停在半屏等用户往上拖
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = fullScreen)
+        ModalBottomSheet(
+            onDismissRequest = { visible.value = false },
+            modifier = modifier,
+            sheetState = sheetState,
+        ) {
             Column(
                 Modifier
                     .fillMaxWidth()
+                    // 全屏时撑满窗口锚点，剩下的高度按权重分给正文，滚动交给正文
+                    .then(if (fullScreen) Modifier.fillMaxHeight() else Modifier)
                     .pageInset()
                     .padding(bottom = 24.dp)
             ) {

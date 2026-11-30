@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -64,7 +63,6 @@ import com.luckyzyx.luckytool.ui.compose.components.PageScaffold
 import com.luckyzyx.luckytool.ui.compose.components.NoteTone
 import com.luckyzyx.luckytool.ui.compose.components.PrefNote
 import com.luckyzyx.luckytool.ui.compose.components.currentPrefStyle
-import com.luckyzyx.luckytool.ui.compose.components.dialogListMaxHeight
 import com.luckyzyx.luckytool.ui.compose.components.material.MaterialTextField
 import com.luckyzyx.luckytool.ui.theme.LocalUiMode
 import com.luckyzyx.luckytool.ui.theme.UiMode
@@ -278,8 +276,10 @@ private fun VersionInfoSheet(visible: MutableState<Boolean>) {
         modifier = Modifier,
         closeLabel = stringResource(R.string.close),
         doneLabel = stringResource(R.string.sheet_done),
+        // 版本表行多且每行三列，按半屏打开只会看到一小截，固定整块展开
+        fullScreen = true,
     ) {
-        VersionInfoTable()
+        VersionInfoTable(Modifier.weight(1f))
     }
 }
 
@@ -288,11 +288,10 @@ private fun VersionInfoSheet(visible: MutableState<Boolean>) {
  *
  * 只在面板内容槽里组合：两种面板实现都会在不可见时跳过内容，所以每次进功能页不会白跑一遍包信息查询。
  *
- * 高度上限加纵向滚动是补 material 那一侧的：ModalBottomSheet 不替正文滚动，长表格会被裁掉；
- * COUI 面板本来就滚正文、视口还更小，这里的上限只在内层生效，不会和面板抢手势。
+ * [modifier] 由调用方给权重：表格吃满面板除标题外的剩余高度，行多时在内部滚动，不靠面板代滚。
  */
 @Composable
-private fun VersionInfoTable() {
+private fun VersionInfoTable(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     // 数组资源走 Compose API，避免 LocalContext 取值在配置变化后陈旧
     val pkgs = stringArrayResource(R.array.xposed_scope)
@@ -313,9 +312,8 @@ private fun VersionInfoTable() {
         Markwon.builder(context).usePlugin(TablePlugin.create(context)).build()
     }
     Column(
-        Modifier
+        modifier
             .fillMaxWidth()
-            .heightIn(max = dialogListMaxHeight(designMax = 420.dp, chrome = 160.dp))
             .verticalScroll(rememberScrollState())
     ) {
         AndroidView(
