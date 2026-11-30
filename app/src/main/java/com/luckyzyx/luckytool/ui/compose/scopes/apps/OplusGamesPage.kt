@@ -265,3 +265,7 @@ object OplusGamesPage {
         }
     }
 }
+import com.luckyzyx.luckytool.ui.compose.components.PrefRowChevron
+                    trailing = { PrefRowChevron() },
+                    trailing = { PrefRowChevron() },
+                trailing = { PrefRowChevron() },

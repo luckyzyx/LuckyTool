@@ -3,6 +3,7 @@ package com.luckyzyx.luckytool.ui.compose.scopes.apps
 import android.content.Intent
 import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.ui.compose.PageSpec
+import com.luckyzyx.luckytool.ui.compose.components.PrefRowChevron
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.checkPackName
 import com.luckyzyx.luckytool.utils.showToast
@@ -25,6 +26,7 @@ object OplusBrowserPage {
             group {
                 click(
                     title = c.getString(R.string.browser_concise_mode),
+                    trailing = { PrefRowChevron() },
                     onClick = {
                         try {
                             Intent().apply {

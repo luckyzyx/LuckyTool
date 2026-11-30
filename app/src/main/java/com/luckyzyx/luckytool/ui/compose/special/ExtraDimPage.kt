@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.runtime.mutableStateOf
 import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.ui.compose.PageSpec
+import com.luckyzyx.luckytool.ui.compose.components.PrefRowChevron
 import com.luckyzyx.luckytool.utils.ExtraDimUtils
 import com.luckyzyx.luckytool.utils.IntentUtils
 import com.luckyzyx.luckytool.utils.SettingsPrefs
@@ -146,6 +147,7 @@ object ExtraDimPage {
 
         click(
             title = c.getString(R.string.extra_dim_open_system_page),
+            trailing = { PrefRowChevron() },
             visible = systemPageAvailable,
         ) { IntentUtils(c).jumpVeryDarkMode() }
     }
