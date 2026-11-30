@@ -400,7 +400,7 @@
     <string name="set_control_center_search_button_mode">設定控制中心搜尋按鈕模式</string>
     <string name="remove_control_center_networkwarn">移除控制中心底部安全警告資訊</string>
     <string name="remove_control_center_networkwarn_dialog">移除對話方塊</string>
-    <string name="remove_control_center_networkwarn_dialog_and_text">移除安全警告資訊與對話方塊</string>
+    <string name="remove_control_center_networkwarn_dialog_and_text">移除提示與對話方塊</string>
     <string name="remove_control_center_networkwarn_summary">連線VPN後，將在控制中心底部顯示一行文字\n安裝CA證書後，提示網路可能受到監控</string>
     <string name="custom_control_center_background_transparency">自定義控制中心背景透明度</string>
 

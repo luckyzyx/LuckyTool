@@ -365,7 +365,7 @@
     <string name="set_control_center_search_button_mode">设置控制中心搜索按钮模式</string>
     <string name="remove_control_center_networkwarn">移除控制中心底部安全警告信息</string>
     <string name="remove_control_center_networkwarn_dialog">移除对话框</string>
-    <string name="remove_control_center_networkwarn_dialog_and_text">移除安全警告信息与对话框</string>
+    <string name="remove_control_center_networkwarn_dialog_and_text">移除提示与对话框</string>
     <string name="remove_control_center_networkwarn_summary">连接 VPN 后，将在控制中心底部显示一行文字\n安装 CA 证书后，提示网络可能受到监控</string>
     <string name="custom_control_center_background_transparency">自定义控制中心背景透明度</string>
     <!--StatusBar Tiles-->

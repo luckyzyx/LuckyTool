@@ -379,6 +379,9 @@ internal fun CouiRowSummary(
 /**
  * COUI 行尾当前值（14 号 ItemValue，右对齐）：
  * 右缘与行尾对齐，宽度上限 162dp 以免长文本把标题挤没。
+ *
+ * 固定单行 + 省略号：行内两栏是固定比例，值一旦允许折行就会在右侧压出「末字单挂」的
+ * 两行（如「移除安全警告信息与对话」+「框」），行高也跟着跳，所以宁可截断也不换行。
  */
 @Composable
 internal fun CouiRowValue(text: String, enabled: Boolean, colors: CouiPageColors) {
@@ -388,6 +391,8 @@ internal fun CouiRowValue(text: String, enabled: Boolean, colors: CouiPageColors
         kind = CouiTextKind.ItemValue,
         color = if (enabled) colors.summary else colors.disabled,
         textAlign = TextAlign.End,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
     )
 }
 
