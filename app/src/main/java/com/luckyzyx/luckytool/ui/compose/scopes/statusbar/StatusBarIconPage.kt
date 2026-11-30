@@ -80,6 +80,14 @@ object StatusBarIconPage {
                 title = c.getString(R.string.hide_icon_when_bluetooth_not_connected),
                 notify = true,
             )
+            if (state.getBoolean("hide_icon_when_bluetooth_not_connected", false)) {
+                switch(
+                    key = "hide_bluetooth_icon_ignore_wearables",
+                    title = c.getString(R.string.hide_bluetooth_icon_ignore_wearables),
+                    summary = c.getString(R.string.hide_bluetooth_icon_ignore_wearables_summary),
+                    notify = true,
+                )
+            }
         }
         // 其他
         group(title = c.getString(R.string.StatusBarOtherIcon)) {

@@ -343,6 +343,8 @@
     
     <string name="StatusBarBluetoothIcon">Bluetooth Icon</string>
     <string name="hide_icon_when_bluetooth_not_connected">Hide icon when not connected to bluetooth</string>
+    <string name="hide_bluetooth_icon_ignore_wearables">Ignore smartwatches</string>
+    <string name="hide_bluetooth_icon_ignore_wearables_summary">Wearables such as smartwatches do not count as a connected device</string>
     
     <string name="StatusBarOtherIcon">Other Icon</string>
     <string name="remove_high_performance_mode_icon">Remove high performance mode icon</string>
