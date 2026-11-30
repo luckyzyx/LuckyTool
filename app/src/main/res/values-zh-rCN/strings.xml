@@ -508,6 +508,8 @@
     <string name="auto_wake_up_face_unlock_notification">通知自动唤醒面部解锁</string>
     <string name="remove_72hour_password_verification">移除每 72 小时的密码验证</string>
     <string name="remove_72hour_password_verification_summary">移除开机后 72 小时内不使用密码解锁的安全限制，系统重启生效</string>
+    <string name="keep_seen_lock_screen_notifications">锁屏保留已查看的通知</string>
+    <string name="keep_seen_lock_screen_notifications_summary">解锁后再次锁屏时，锁屏仍显示之前的通知。系统默认只显示上次锁屏后收到的通知</string>
     <!--AlarmClock-->
     <string name="alarmclock_widget_redone_mode">时钟组件“红 1”模式</string>
     <string name="remove_alarmclock_widget_redone">移除桌面时钟组件“红 1”</string>

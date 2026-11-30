@@ -561,6 +561,8 @@
     <string name="auto_wake_up_face_unlock_notification">通知自動喚醒面部解鎖</string>
     <string name="remove_72hour_password_verification">移除72小時密碼驗證</string>
     <string name="remove_72hour_password_verification_summary">移除開機後72小時內不使用密碼解鎖的安全限制, 系統重啟生效</string>
+    <string name="keep_seen_lock_screen_notifications">鎖定畫面保留已查看的通知</string>
+    <string name="keep_seen_lock_screen_notifications_summary">解鎖後再次鎖定時，鎖定畫面仍顯示之前的通知。系統預設只顯示上次鎖定後收到的通知</string>
 
     <!--AlarmClock-->
     <string name="alarmclock_widget_redone_mode">時鐘元件紅一模式</string>
