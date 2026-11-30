@@ -339,6 +339,7 @@
     <string name="fix_control_center_date_display_suammry">修复日期无法完整显示的问题</string>
     <string name="remove_control_center_carriers">移除控制中心运营商</string>
     <string name="ControlCenterNotificationCenter">控制中心/通知中心</string>
+    <string name="center_notification_center_header_datetime">居中通知中心顶部日期与时钟</string>
     <string name="custom__notification_side_spacing_horizontal">自定义通知两侧间距(横屏)</string>
     <string name="remove_notification_cleanup_button">移除通知清理按钮</string>
     <string name="enable_notification_importance_classification">启用通知重要性分类</string>

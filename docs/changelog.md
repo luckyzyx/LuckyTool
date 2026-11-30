@@ -52,6 +52,7 @@ in [TG Channel’s associated groups](https://t.me/LuckyTool)**
 - 移除高能户外模式App列表白名单
 - COUI 底栏图标选中态（未选中描边、选中实心）
 - COUI 轮廓光开关（主题设置中的 COUI 项，默认开启）
+- 分离式通知中心顶部日期与时钟居中 C17
 
 #### 优化
 

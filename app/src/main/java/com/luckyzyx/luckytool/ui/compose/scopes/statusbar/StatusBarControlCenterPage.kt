@@ -116,6 +116,12 @@ object StatusBarControlCenterPage {
         }
         // 通知中心
         group(title = c.getString(R.string.ControlCenterNotificationCenter)) {
+            if (osCode >= 40) {
+                switch(
+                    key = "center_notification_center_header_datetime",
+                    title = c.getString(R.string.center_notification_center_header_datetime),
+                )
+            }
             if (osCode >= 23) {
                 switch(
                     key = "enable_notification_side_spacing",

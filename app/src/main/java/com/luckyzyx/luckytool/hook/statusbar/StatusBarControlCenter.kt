@@ -1,6 +1,7 @@
 package com.luckyzyx.luckytool.hook.statusbar
 
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
+import com.luckyzyx.luckytool.hook.scopes.systemui.CenterNotificationCenterHeaderDateTime
 import com.luckyzyx.luckytool.hook.scopes.systemui.ControlCenterBackgroundTransParency
 import com.luckyzyx.luckytool.hook.scopes.systemui.ControlCenterClockStyle
 import com.luckyzyx.luckytool.hook.scopes.systemui.ControlCenterDateStyle
@@ -25,6 +26,14 @@ object StatusBarControlCenter : YukiBaseHooker() {
 
         //控制中心日期样式
         loadHooker(ControlCenterDateStyle)
+
+        //分离式通知中心头部日期与时钟居中
+        if (preferences(ModulePrefs).getBoolean(
+                "center_notification_center_header_datetime", false
+            )
+        ) {
+            if (osCode >= 40) loadHooker(CenterNotificationCenterHeaderDateTime)
+        }
 
         //自定义通知两侧间距
         if (preferences(ModulePrefs).getBoolean("enable_notification_side_spacing", false)) {
