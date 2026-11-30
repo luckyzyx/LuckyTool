@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import com.luckyzyx.luckytool.data.AppInfo
@@ -29,14 +30,6 @@ import com.luckyzyx.luckytool.ui.compose.components.currentPrefStyle
  * 不必各写一份行 / 搜索框。
  */
 
-/**
- * 搜索框与下方列表之间的间距。
- *
- * 搜索框与 LazyColumn 是同一 Column 的兄弟节点，Compose 不替它们保留间距：
- * 不留这层空白，两者在视觉上会直接"贴"在一起。
- * 取 12dp 而不用分节间距：搜索框与列表属于同一组内容，只需分开、不需要分成两组。
- */
-internal val AppListContentGap = 12.dp
 
 /**
  * 整页加载罩：loading 时用居中的圆形进度条顶替页面内容，否则原样显示内容。
@@ -61,6 +54,15 @@ internal fun AppListLoadingContainer(
 }
 
 /**
+ * 应用行行首图标的边长，图标与图标槽共用这一个值。
+ *
+ * COUI 行的图标槽默认 24dp（CouiPageDefaults.iconSize），槽会把槽内图标量成槽宽：
+ * 图标自己写着 48dp 却只画 24dp，与 Material 线差一半。行首放应用图标时把它传给
+ * [AppListItem] 的 `iconSize`，槽与图标同宽才不会被压小。
+ */
+internal val AppRowIconSize: Dp = 48.dp
+
+/**
  * 应用行：图标 + 应用名 + 包名 + 只读开关，整行点击切换（VirtualKey 触感 → [onToggle]）。
  *
  * 文字与开关都用行层原语：应用名 / 包名限 2 行省略，开关与整行共用 `interactionSource`，
@@ -83,6 +85,7 @@ internal fun AppToggleRow(
             onToggle(!enabled)
         },
         interactionSource = interactionSource,
+        iconSize = AppRowIconSize,
         headlineContent = { PrefRowTitle(info.name, maxLines = 2) },
         supportingContent = { PrefRowSummary(info.packageName, maxLines = 2) },
         leadingContent = {
@@ -91,7 +94,7 @@ internal fun AppToggleRow(
                     remember(info) { d.toBitmap().asImageBitmap() },
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(48.dp),
+                    modifier = Modifier.size(AppRowIconSize),
                 )
             }
         },

@@ -1,8 +1,5 @@
 package com.luckyzyx.luckytool.ui.compose.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
@@ -17,7 +14,6 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -41,30 +37,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.itos.coui.checkbox.Checkbox as CouiCheckbox
 import com.itos.coui.effect.couiButtonFeedback
-import com.luckyzyx.luckytool.ui.compose.components.coui.CouiIconsExt
 import com.itos.coui.layout.CouiPageDefaults
-import com.itos.coui.layout.Divider as CouiDivider
-import com.itos.coui.layout.Group as CouiGroup
-import com.itos.coui.layout.Item as CouiItem
-import com.itos.coui.menu.Menu as CouiMenu
 import com.itos.coui.menu.CouiMenuItem
 import com.itos.coui.menu.couiMenuAnchor
 import com.itos.coui.menu.rememberCouiMenuAnchor
-import com.itos.coui.radiobutton.RadioButton as CouiRadioButton
-import com.itos.coui.slider.Slider as CouiSlider
-import com.itos.coui.switch.Switch as CouiSwitch
 import com.itos.coui.theme.CouiTheme
 import com.itos.coui.theme.LocalCouiContentColor
+import com.luckyzyx.luckytool.ui.compose.components.coui.CouiIconsExt
 import com.luckyzyx.luckytool.ui.compose.components.material.MaterialDropdownItem
 import com.luckyzyx.luckytool.ui.compose.components.material.MaterialItem
 import com.luckyzyx.luckytool.ui.compose.components.material.MaterialListItem
@@ -74,6 +62,13 @@ import com.luckyzyx.luckytool.ui.compose.components.material.MaterialTonalCard
 import com.luckyzyx.luckytool.ui.compose.components.material.materialGroupColors
 import com.luckyzyx.luckytool.ui.theme.LocalUiMode
 import com.luckyzyx.luckytool.ui.theme.UiMode
+import com.itos.coui.checkbox.Checkbox as CouiCheckbox
+import com.itos.coui.layout.Divider as CouiDivider
+import com.itos.coui.layout.Item as CouiItem
+import com.itos.coui.menu.Menu as CouiMenu
+import com.itos.coui.radiobutton.RadioButton as CouiRadioButton
+import com.itos.coui.slider.Slider as CouiSlider
+import com.itos.coui.switch.Switch as CouiSwitch
 
 /**
  * 页面列表的外观分派层：同一份调用在 COUI 外观下渲染 COUI 分组卡片与行，
@@ -95,6 +90,28 @@ private val LocalCouiRowSlot = compositionLocalOf<CouiRowSlot?> { null }
  * 分组渲染的唯一实现（[PrefSectionRows] 的 COUI 线）也用它：卡片由分组画，行只需要正文与分隔线。
  */
 internal val LocalCouiRowFramed = compositionLocalOf { false }
+
+/**
+ * 行是否不要自己的卡片。[AppFlatRows] 给 true：material 线的行据此把容器色换成透明，
+ * COUI 线的行没有底色可去（走 [LocalCouiRowFramed]）。
+ */
+private val LocalFlatRows = compositionLocalOf { false }
+
+/**
+ * 无卡片行组：行不铺底色、不画圆角，行间分隔线由调用方自己画。
+ *
+ * 弹层内部的候选列表用它：浅色预设下弹层底色与卡片同色，分段卡片既没有边界、
+ * 又把整列糊成一块，不如让行直接落在弹层底色上。两条线一起去卡片：
+ * COUI 线关掉行自绘的卡片底，material 线把分段行的容器色换透明。
+ */
+@Composable
+fun AppFlatRows(content: @Composable () -> Unit) {
+    CompositionLocalProvider(
+        LocalFlatRows provides true,
+        LocalCouiRowFramed provides true,
+        content = content,
+    )
+}
 
 private val isCouiAppearance: Boolean
     @Composable get() = LocalUiMode.current == UiMode.Coui
@@ -134,6 +151,11 @@ fun AppItem(
     count: Int,
     content: @Composable () -> Unit,
 ) {
+    // 无卡片行组不需要分段形状：形状只为卡片圆角服务，行本身已经没有底色
+    if (LocalFlatRows.current) {
+        Column(modifier = Modifier.fillMaxWidth()) { content() }
+        return
+    }
     if (!isCouiAppearance) {
         MaterialItem(index = index, count = count, content = content)
         return
@@ -164,7 +186,11 @@ private fun CouiSegmentCard(index: Int, count: Int, content: @Composable () -> U
     val shape: Shape = when {
         count <= 1 -> CouiPageDefaults.shape
         index <= 0 -> RoundedCornerShape(topStart = CouiSegmentCorner, topEnd = CouiSegmentCorner)
-        index >= count - 1 -> RoundedCornerShape(bottomStart = CouiSegmentCorner, bottomEnd = CouiSegmentCorner)
+        index >= count - 1 -> RoundedCornerShape(
+            bottomStart = CouiSegmentCorner,
+            bottomEnd = CouiSegmentCorner
+        )
+
         else -> RectangleShape
     }
     CompositionLocalProvider(LocalCouiRowFramed provides true) {
@@ -203,7 +229,8 @@ fun AppListItem(
             onClick = onClick,
             onLongClick = onLongClick,
             enabled = enabled,
-            colors = colors,
+            // 无卡片行组把分段卡片的容器色换透明：卡片底色就来自这里，形状本身随之不可见
+            colors = if (LocalFlatRows.current) materialGroupColors(containerColor = Color.Transparent) else colors,
             interactionSource = interactionSource,
             headlineContent = headlineContent,
             overlineContent = overlineContent,
@@ -247,6 +274,7 @@ fun AppListItem(
         }
     }
 }
+
 /** COUI 行的长按形态：CouiItem 只装点击，需要长按时按同一排版自建行。 */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -267,7 +295,12 @@ private fun CouiLongPressItem(
         modifier = modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = CouiPageDefaults.rowMinHeight)
-            .couiButtonFeedback(dark = dark, interactionSource = source, enabled = enabled, list = true)
+            .couiButtonFeedback(
+                dark = dark,
+                interactionSource = source,
+                enabled = enabled,
+                list = true
+            )
             .combinedClickable(
                 interactionSource = source,
                 indication = null,
@@ -275,12 +308,17 @@ private fun CouiLongPressItem(
                 onClick = { onClick?.invoke() },
                 onLongClick = onLongClick,
             )
-            .padding(horizontal = CouiPageDefaults.rowPadding, vertical = CouiPageDefaults.contentPadding),
+            .padding(
+                horizontal = CouiPageDefaults.rowPadding,
+                vertical = CouiPageDefaults.contentPadding
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leading != null) {
             Box(
-                modifier = Modifier.padding(end = CouiPageDefaults.iconSpacing).size(iconSize),
+                modifier = Modifier
+                    .padding(end = CouiPageDefaults.iconSpacing)
+                    .size(iconSize),
                 contentAlignment = Alignment.Center,
             ) { leading() }
         }
@@ -345,9 +383,11 @@ fun AppSwitchItem(
                         )
                     }
                 }
+
                 icon != null -> {
                     { CouiIcon(icon, pageColors.title, CouiPageDefaults.iconSize) }
                 }
+
                 else -> null
             },
             title = { CouiRowTitle(title, enabled, pageColors) },
@@ -531,9 +571,11 @@ fun AppDropdownItem(
                             )
                         }
                     }
+
                     icon != null -> {
                         { CouiIcon(icon, pageColors.title, CouiPageDefaults.iconSize) }
                     }
+
                     else -> null
                 },
                 title = { CouiRowTitle(title, enabled, pageColors) },
@@ -607,18 +649,23 @@ fun AppCard(
             interactionSource = interactionSource,
             indication = LocalIndication.current,
         )
+
         onClick != null -> Modifier.clickable(
             enabled = enabled,
             onClick = onClick,
             interactionSource = interactionSource,
             indication = LocalIndication.current,
         )
+
         else -> Modifier
     }
     val resolvedContentColor = contentColor.takeOrElse {
         if (background == pageColors.card) pageColors.title else Color.Unspecified
     }
-    val container = modifier.clip(resolvedShape).background(background).then(interaction)
+    val container = modifier
+        .clip(resolvedShape)
+        .background(background)
+        .then(interaction)
     CompositionLocalProvider(LocalCouiContentColor provides resolvedContentColor) {
         Column(modifier = container) {
             content()
@@ -641,6 +688,7 @@ private fun CouiIcon(
         modifier = modifier.size(size),
     )
 }
+
 /**
  * 开关：外观分派，COUI 外观下用 COUI 开关的轨道与把手。
  *

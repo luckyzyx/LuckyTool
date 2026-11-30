@@ -2,6 +2,7 @@ package com.luckyzyx.luckytool.ui.compose.special
 
 import android.util.ArraySet
 import androidx.collection.ArrayMap
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -34,7 +35,9 @@ import com.luckyzyx.luckytool.data.DarkModeInfo
 import com.luckyzyx.luckytool.ui.compose.components.AppSearchPlaceholder
 import com.luckyzyx.luckytool.ui.compose.components.currentPrefStyle
 import com.luckyzyx.luckytool.ui.compose.components.pageInset
+import com.luckyzyx.luckytool.ui.compose.components.AppListHeadSpec
 import com.luckyzyx.luckytool.ui.compose.components.AppSearchBar
+import com.luckyzyx.luckytool.ui.compose.components.AppSortFilterPanel
 import com.luckyzyx.luckytool.ui.compose.components.AppSlider
 import com.luckyzyx.luckytool.ui.compose.components.PrefGroup
 import com.luckyzyx.luckytool.ui.compose.components.PrefRowValue
@@ -219,7 +222,10 @@ internal fun LazyItemScope.DarkModeContent(builder: PrefPageBuilder) {
         visible = loading,
         modifier = Modifier.fillParentMaxHeight(),
     ) {
-        Column(Modifier.fillParentMaxHeight()) {
+        Column(
+            modifier = Modifier.fillParentMaxHeight(),
+            verticalArrangement = Arrangement.spacedBy(AppListHeadSpec.HeadToListGap),
+        ) {
             // 开关卡的水平内缩由 PrefGroup 按外观线统一给，与下方搜索框、列表保持同一左右边界
             PrefGroup(state = builder.state) {
                 custom {
@@ -236,7 +242,7 @@ internal fun LazyItemScope.DarkModeContent(builder: PrefPageBuilder) {
             Spacer(Modifier.height(8.dp))
             Column(
                 modifier = Modifier.pageInset(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(AppListHeadSpec.FieldToPanelGap),
             ) {
                 AppSearchBar(
                     query = query,
@@ -247,10 +253,26 @@ internal fun LazyItemScope.DarkModeContent(builder: PrefPageBuilder) {
                     placeholder = AppSearchPlaceholder,
                     enabled = !loading,
                     filterActive = showSortSheet.value,
-                    onFilterClick = { showSortSheet.value = true },
+                    onFilterClick = { showSortSheet.value = !showSortSheet.value },
                 )
+                AnimatedVisibility(visible = showSortSheet.value) {
+                    AppSortFilterPanel(
+                        reverse = isReverse,
+                        sortMode = sortMode,
+                        sortLabels = context.resources
+                            .getStringArray(R.array.sort_selector_chips)
+                            .toList(),
+                        onReverseChange = {
+                            isReverse = !isReverse
+                            scope.launch { reload() }
+                        },
+                        onSortChange = { mode ->
+                            sortMode = mode
+                            scope.launch { reload() }
+                        },
+                    )
+                }
             }
-            Spacer(Modifier.height(AppListContentGap))
             LazyColumn(
                 modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
@@ -270,23 +292,6 @@ internal fun LazyItemScope.DarkModeContent(builder: PrefPageBuilder) {
             }
         }
     }
-
-    SortFilterSheet(
-        reverse = isReverse,
-        sortMode = sortMode,
-        sortLabels =
-            context.resources.getStringArray(R.array.sort_selector_chips).toList(),
-        onReverseChange = {
-            isReverse = !isReverse
-            scope.launch { reload() }
-        },
-        onSortChange = { mode ->
-            sortMode = mode
-            scope.launch { reload() }
-        },
-        filterContent = null,
-        visible = showSortSheet,
-    )
 }
 
 /**

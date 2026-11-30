@@ -1,12 +1,10 @@
 package com.luckyzyx.luckytool.ui.compose.special
 
 import android.util.ArraySet
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
@@ -26,7 +24,9 @@ import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.data.AppInfo
 import com.luckyzyx.luckytool.ui.compose.components.AppSearchPlaceholder
 import com.luckyzyx.luckytool.ui.compose.components.pageInset
+import com.luckyzyx.luckytool.ui.compose.components.AppListHeadSpec
 import com.luckyzyx.luckytool.ui.compose.components.AppSearchBar
+import com.luckyzyx.luckytool.ui.compose.components.AppSortFilterPanel
 import com.luckyzyx.luckytool.ui.compose.components.AppItem
 import com.luckyzyx.luckytool.ui.compose.PageSpec
 import com.luckyzyx.luckytool.ui.compose.components.PrefPageBuilder
@@ -169,8 +169,14 @@ internal fun LazyItemScope.ZoomWindowContent(builder: PrefPageBuilder) {
         visible = loading,
         modifier = Modifier.fillParentMaxHeight(),
     ) {
-        Column(Modifier.fillParentMaxHeight()) {
-            Column(Modifier.pageInset()) {
+        Column(
+            modifier = Modifier.fillParentMaxHeight(),
+            verticalArrangement = Arrangement.spacedBy(AppListHeadSpec.HeadToListGap),
+        ) {
+            Column(
+                modifier = Modifier.pageInset(),
+                verticalArrangement = Arrangement.spacedBy(AppListHeadSpec.FieldToPanelGap),
+            ) {
                 AppSearchBar(
                     query = query,
                     onQueryChange = { q ->
@@ -180,10 +186,26 @@ internal fun LazyItemScope.ZoomWindowContent(builder: PrefPageBuilder) {
                     placeholder = AppSearchPlaceholder,
                     enabled = !loading,
                     filterActive = showSortSheet.value,
-                    onFilterClick = { showSortSheet.value = true },
+                    onFilterClick = { showSortSheet.value = !showSortSheet.value },
                 )
+                AnimatedVisibility(visible = showSortSheet.value) {
+                    AppSortFilterPanel(
+                        reverse = isReverse,
+                        sortMode = sortMode,
+                        sortLabels = context.resources
+                            .getStringArray(R.array.sort_selector_chips)
+                            .toList(),
+                        onReverseChange = {
+                            isReverse = !isReverse
+                            scope.launch { reload() }
+                        },
+                        onSortChange = { mode ->
+                            sortMode = mode
+                            scope.launch { reload() }
+                        },
+                    )
+                }
             }
-            Spacer(Modifier.height(AppListContentGap))
             LazyColumn(
                 modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
@@ -191,21 +213,4 @@ internal fun LazyItemScope.ZoomWindowContent(builder: PrefPageBuilder) {
             ) { listItems() }
         }
     }
-
-    SortFilterSheet(
-        reverse = isReverse,
-        sortMode = sortMode,
-        sortLabels =
-            context.resources.getStringArray(R.array.sort_selector_chips).toList(),
-        onReverseChange = {
-            isReverse = !isReverse
-            scope.launch { reload() }
-        },
-        onSortChange = { mode ->
-            sortMode = mode
-            scope.launch { reload() }
-        },
-        filterContent = null,
-        visible = showSortSheet,
-    )
 }

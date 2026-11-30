@@ -11,7 +11,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -203,6 +202,9 @@ fun AppPickerDialog(
  *
  * 左右留白由弹窗外壳补（正文槽已带 24dp），这里只管纵向间距；列表只约束自身高度上限，
  * 不取权重（外壳正文的高度无界，权重拿不到有效空间）。
+ *
+ * 搜索头用紧凑形态、列表不套卡片（[AppFlatRows]）：弹层里纵向空间紧，卡片底色在浅色预设下
+ * 又与弹层底色同色，收成一列无边框的行、行间画细分隔线才看得清也读得顺。
  */
 @Composable
 private fun AppPickerBody(
@@ -228,7 +230,28 @@ private fun AppPickerBody(
             onFilterClick = { state.sortFilterOpen = !state.sortFilterOpen },
         )
         AnimatedVisibility(visible = state.sortFilterOpen) {
-            PickerSortFilterPanel(state = state, loading = loading)
+            AppSortFilterPanel(
+                modifier = Modifier.padding(top = AppListHeadSpec.FieldToPanelGap),
+                reverse = state.reverse,
+                sortMode = state.sortMode.ordinal,
+                sortLabels = AppSortMode.entries.map { stringResource(it.labelRes) },
+                onReverseChange = { state.reverse = !state.reverse },
+                onSortChange = { index -> state.sortMode = AppSortMode.entries[index] },
+                filterContent = {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(AppListHeadSpec.PanelChipGap),
+                        verticalArrangement = Arrangement.spacedBy(AppListHeadSpec.PanelChipGap),
+                    ) {
+                        currentPrefStyle().FilterChip(
+                            label = stringResource(R.string.appinfo_system_app),
+                            selected = state.includeSystem,
+                            onClick = { state.includeSystem = !state.includeSystem },
+                            modifier = Modifier,
+                            enabled = !loading,
+                        )
+                    }
+                },
+            )
         }
         PickerStatusRow(
             state = state,
@@ -249,20 +272,25 @@ private fun AppPickerBody(
                 PrefNote(stringResource(R.string.appinfo_no_match))
             }
 
-            else -> LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = dialogListMaxHeight(PickerListMaxHeight, chrome = 280.dp)),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                itemsIndexed(filtered, key = { _, app -> app.packageName }) { index, app ->
-                    AppItem(index = index, count = filtered.size) {
-                        AppPickerRow(
-                            app = app,
-                            multiMode = multiMode,
-                            checked = app.packageName in state.selected,
-                            onSelect = { onSelect(app) },
-                        )
+            else -> AppFlatRows {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = dialogListMaxHeight(PickerListMaxHeight, chrome = 280.dp)),
+                ) {
+                    itemsIndexed(filtered, key = { _, app -> app.packageName }) { index, app ->
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            AppItem(index = index, count = filtered.size) {
+                                AppPickerRow(
+                                    app = app,
+                                    multiMode = multiMode,
+                                    checked = app.packageName in state.selected,
+                                    onSelect = { onSelect(app) },
+                                )
+                            }
+                            // 行没有卡片断句，末行之外用细分隔线收口
+                            if (index < filtered.lastIndex) currentPrefStyle().Divider(Modifier)
+                        }
                     }
                 }
             }
@@ -319,59 +347,6 @@ private fun PickerStatusRow(
                 onClick = onSelectAll,
                 modifier = Modifier,
                 enabled = !loading && visibleCount > 0,
-            )
-        }
-    }
-}
-
-/** 内联排序/筛选面板（由搜索头漏斗按钮开合） */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun PickerSortFilterPanel(state: AppPickerUiState, loading: Boolean) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 12.dp),
-    ) {
-        PrefRowTitle(stringResource(R.string.appinfo_sort_by))
-        FlowRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            AppSortMode.entries.forEach { mode ->
-                currentPrefStyle().FilterChip(
-                    label = stringResource(mode.labelRes),
-                    selected = state.sortMode == mode,
-                    onClick = { state.sortMode = mode },
-                    modifier = Modifier,
-                    enabled = !loading,
-                )
-            }
-            currentPrefStyle().FilterChip(
-                label = stringResource(R.string.appinfo_reverse),
-                selected = state.reverse,
-                onClick = { state.reverse = !state.reverse },
-                modifier = Modifier,
-                enabled = !loading,
-            )
-        }
-        Box(Modifier.padding(top = 10.dp)) {
-            PrefRowTitle(stringResource(R.string.appinfo_filter))
-        }
-        FlowRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            currentPrefStyle().FilterChip(
-                label = stringResource(R.string.appinfo_system_app),
-                selected = state.includeSystem,
-                onClick = { state.includeSystem = !state.includeSystem },
-                modifier = Modifier,
-                enabled = !loading,
             )
         }
     }

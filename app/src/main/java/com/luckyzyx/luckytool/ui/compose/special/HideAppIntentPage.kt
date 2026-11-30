@@ -8,6 +8,7 @@ import android.content.pm.ResolveInfo
 import android.util.ArraySet
 import androidx.collection.ArrayMap
 import androidx.collection.arrayMapOf
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -47,7 +48,9 @@ import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.data.AppInfo
 import com.luckyzyx.luckytool.data.AppIntentInfo
 import com.luckyzyx.luckytool.enums.IntentType
+import com.luckyzyx.luckytool.ui.compose.components.AppListHeadSpec
 import com.luckyzyx.luckytool.ui.compose.components.AppSearchBar
+import com.luckyzyx.luckytool.ui.compose.components.AppSortFilterPanel
 import com.luckyzyx.luckytool.ui.compose.components.pageInset
 import com.luckyzyx.luckytool.ui.compose.components.AppSearchPlaceholder
 import com.luckyzyx.luckytool.ui.compose.components.ChoiceItem
@@ -430,7 +433,10 @@ internal fun LazyItemScope.HideAppIntentContent() {
         visible = loading,
         modifier = Modifier.fillParentMaxHeight(),
     ) {
-        Column(Modifier.fillParentMaxHeight()) {
+        Column(
+            modifier = Modifier.fillParentMaxHeight(),
+            verticalArrangement = Arrangement.spacedBy(AppListHeadSpec.HeadToListGap),
+        ) {
             // 开关卡的水平内缩由 PrefGroup 按外观线统一给，与下方搜索框、列表保持同一左右边界
             // 本页的偏好文件（IntentPrefs）：分组体只用展示行，也要一个 state 承接行 API
             val prefsState = remember { PrefState.of(context.applicationContext, IntentPrefs) }
@@ -449,7 +455,7 @@ internal fun LazyItemScope.HideAppIntentContent() {
             Spacer(Modifier.height(8.dp))
             Column(
                 modifier = Modifier.pageInset(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(AppListHeadSpec.FieldToPanelGap),
             ) {
                 AppSearchBar(
                     query = query,
@@ -457,10 +463,93 @@ internal fun LazyItemScope.HideAppIntentContent() {
                     placeholder = AppSearchPlaceholder,
                     enabled = !loading,
                     filterActive = showSortSheet.value,
-                    onFilterClick = { showSortSheet.value = true },
+                    onFilterClick = { showSortSheet.value = !showSortSheet.value },
                 )
+                AnimatedVisibility(visible = showSortSheet.value) {
+                    AppSortFilterPanel(
+                        reverse = isReverse,
+                        sortMode = sortMode,
+                        sortLabels = context.resources
+                            .getStringArray(R.array.sort_selector_chips)
+                            .toList(),
+                        onReverseChange = {
+                            isReverse = !isReverse
+                            scope.launch { reload() }
+                        },
+                        onSortChange = { mode ->
+                            sortMode = mode
+                            scope.launch { reload() }
+                        },
+                        filterContent = {
+                            // 筛选项标签由调用方提供：状态与回调只建一次，承载控件交给样式位
+                            val chips = listOf(
+                                FilterChipSpec(
+                                    label = stringResource(R.string.appinfo_system_app),
+                                    selected = showSystemApps,
+                                    onClick = {
+                                        showSystemApps = !showSystemApps
+                                        scope.launch { reload() }
+                        },
+                                ),
+                                FilterChipSpec(
+                                    label = stringResource(R.string.intent_share),
+                                    selected = intentFilter.contains(IntentType.SINGLE_SHARE),
+                                    onClick = {
+                                        setFilterTypes(
+                                            arrayOf(IntentType.SINGLE_SHARE, IntentType.MULTI_SHARE),
+                                            !intentFilter.contains(IntentType.SINGLE_SHARE),
+                                        )
+                        },
+                                ),
+                                FilterChipSpec(
+                                    label = stringResource(R.string.intent_text),
+                                    selected = intentFilter.contains(IntentType.PROCESS_TEXT),
+                                    onClick = {
+                                        setFilterTypes(
+                                            arrayOf(IntentType.PROCESS_TEXT),
+                                            !intentFilter.contains(IntentType.PROCESS_TEXT),
+                                        )
+                        },
+                                ),
+                                FilterChipSpec(
+                                    label = stringResource(R.string.intent_open),
+                                    selected = intentFilter.contains(IntentType.CONTENT),
+                                    onClick = {
+                                        setFilterTypes(
+                                            arrayOf(IntentType.CONTENT, IntentType.FILE),
+                                            !intentFilter.contains(IntentType.CONTENT),
+                                        )
+                        },
+                                ),
+                                FilterChipSpec(
+                                    label = stringResource(R.string.intent_browser),
+                                    selected = intentFilter.contains(IntentType.HTTP_LINK),
+                                    onClick = {
+                                        setFilterTypes(
+                                            arrayOf(IntentType.HTTP_LINK, IntentType.HTTPS_LINK),
+                                            !intentFilter.contains(IntentType.HTTP_LINK),
+                                        )
+                        },
+                                ),
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(AppListHeadSpec.PanelChipGap),
+                                verticalArrangement = Arrangement.spacedBy(AppListHeadSpec.PanelChipGap),
+                            ) {
+                                chips.forEach { chip ->
+                                    currentPrefStyle().FilterChip(
+                                        label = chip.label,
+                                        selected = chip.selected,
+                                        onClick = chip.onClick,
+                                        modifier = Modifier,
+                                        enabled = true,
+                                    )
+                                }
+                            }
+                        },
+                    )
+                }
             }
-            Spacer(Modifier.height(AppListContentGap))
             LazyColumn(
                 modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
@@ -513,86 +602,6 @@ internal fun LazyItemScope.HideAppIntentContent() {
         )
     }
 
-    SortFilterSheet(
-        reverse = isReverse,
-        sortMode = sortMode,
-        sortLabels =
-            context.resources.getStringArray(R.array.sort_selector_chips).toList(),
-        onReverseChange = {
-            isReverse = !isReverse
-            scope.launch { reload() }
-        },
-        onSortChange = { mode ->
-            sortMode = mode
-            scope.launch { reload() }
-        },
-        filterContent = {
-            // 弹层本身已分线，但筛选项的标签由调用方提供：状态与回调在这里只建一次，
-            // 承载控件按渲染线交给样式位。
-            val chips = listOf(
-                FilterChipSpec(
-                    label = stringResource(R.string.appinfo_system_app),
-                    selected = showSystemApps,
-                    onClick = {
-                        showSystemApps = !showSystemApps
-                        scope.launch { reload() }
-                    },
-                ),
-                FilterChipSpec(
-                    label = stringResource(R.string.intent_share),
-                    selected = intentFilter.contains(IntentType.SINGLE_SHARE),
-                    onClick = {
-                        setFilterTypes(
-                            arrayOf(IntentType.SINGLE_SHARE, IntentType.MULTI_SHARE),
-                            !intentFilter.contains(IntentType.SINGLE_SHARE),
-                        )
-                    },
-                ),
-                FilterChipSpec(
-                    label = stringResource(R.string.intent_text),
-                    selected = intentFilter.contains(IntentType.PROCESS_TEXT),
-                    onClick = {
-                        setFilterTypes(
-                            arrayOf(IntentType.PROCESS_TEXT),
-                            !intentFilter.contains(IntentType.PROCESS_TEXT),
-                        )
-                    },
-                ),
-                FilterChipSpec(
-                    label = stringResource(R.string.intent_open),
-                    selected = intentFilter.contains(IntentType.CONTENT),
-                    onClick = {
-                        setFilterTypes(
-                            arrayOf(IntentType.CONTENT, IntentType.FILE),
-                            !intentFilter.contains(IntentType.CONTENT),
-                        )
-                    },
-                ),
-                FilterChipSpec(
-                    label = stringResource(R.string.intent_browser),
-                    selected = intentFilter.contains(IntentType.HTTP_LINK),
-                    onClick = {
-                        setFilterTypes(
-                            arrayOf(IntentType.HTTP_LINK, IntentType.HTTPS_LINK),
-                            !intentFilter.contains(IntentType.HTTP_LINK),
-                        )
-                    },
-                ),
-            )
-            FlowRow {
-                chips.forEach { chip ->
-                    currentPrefStyle().FilterChip(
-                        label = chip.label,
-                        selected = chip.selected,
-                        onClick = chip.onClick,
-                        modifier = Modifier,
-                        enabled = true,
-                    )
-                }
-            }
-        },
-        visible = showSortSheet,
-    )
 }
 
 /**
@@ -617,6 +626,7 @@ internal fun IntentAppRow(
     val body: @Composable () -> Unit = {
         Column {
             AppListItem(
+                iconSize = AppRowIconSize,
                 headlineContent = { PrefRowTitle(info.name) },
                 supportingContent = { PrefRowSummary(info.packageName) },
                 leadingContent = {
@@ -625,7 +635,7 @@ internal fun IntentAppRow(
                             remember(info) { d.toBitmap().asImageBitmap() },
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(48.dp),
+                            modifier = Modifier.size(AppRowIconSize),
                         )
                     }
                 },

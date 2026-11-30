@@ -1,35 +1,33 @@
 package com.luckyzyx.luckytool.ui.compose.special
 
 import android.content.Context
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.drake.net.Get
 import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.data.DonateDetailInfo
 import com.luckyzyx.luckytool.data.DonateInfo
+import com.luckyzyx.luckytool.ui.compose.components.AppListHeadSpec
 import com.luckyzyx.luckytool.ui.compose.components.AppSearchBar
+import com.luckyzyx.luckytool.ui.compose.components.AppSortFilterPanel
 import com.luckyzyx.luckytool.ui.compose.components.currentPrefStyle
 import com.luckyzyx.luckytool.ui.compose.components.pageInset
 import com.luckyzyx.luckytool.ui.compose.components.PrefPageBuilder
@@ -249,9 +247,10 @@ internal fun formatUserDetailInfo(
 
 /**
  * Donate 页渲染体：数据管线与渲染都在此。
- * 搜索框复用 [AppSearchBar]（label 传入 "Name"）；排序过滤弹层的内容在
- * [DonateSortSheet]，外壳与控件由样式位提供。
+ * 搜索框复用 [AppSearchBar]（label 传入 "Name"）；排序过滤面板复用 [AppSortFilterPanel]，
+ * 由搜索框的漏斗按钮内联展开，不进弹层。
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PrefPageBuilder.DonateBody(c: Context) {
     val appContext = LocalContext.current.applicationContext
@@ -364,30 +363,6 @@ internal fun PrefPageBuilder.DonateBody(c: Context) {
         rerunFilter()
     }
 
-    Column(Modifier.fillMaxWidth().pageInset().padding(vertical = 8.dp)) {
-        AppSearchBar(
-            query = filterString,
-            onQueryChange = onQueryChange,
-            placeholder = "Name",
-            modifier = Modifier.padding(bottom = 8.dp),
-            enabled = ready,
-            filterActive = showSheet.value,
-            onFilterClick = { showSheet.value = true },
-        )
-
-        val markwon = remember {
-            Markwon.builder(appContext).usePlugin(TablePlugin.create(appContext)).build()
-        }
-        AndroidView(
-            factory = { ctx -> android.widget.TextView(ctx) },
-            modifier = Modifier.fillMaxWidth(),
-            update = { tv ->
-                tv.setTextIsSelectable(true)
-                if (markdown.isNotBlank()) markwon.setMarkdown(tv, markdown)
-            },
-        )
-    }
-
     // 排序项在 remember 计算块里组装（那里没有 Composer），字符串先在这里取一次
     val sortTimeText = stringResource(R.string.donate_info_time)
     val sortMoneyText = stringResource(R.string.donate_info_money)
@@ -401,141 +376,74 @@ internal fun PrefPageBuilder.DonateBody(c: Context) {
         if (showDetail) list.removeLastOrNull()
         list
     }
-    // 弹层参数只在这里建一次，状态与回调都由页面持有
-    val sheet = DonateSortSheetModel(
-        sorts = sorts,
-        sortMode = sortMode,
-        reverse = isReverse,
-        showDetail = showDetail,
-        otherCurrency = otherCurrency,
-        visible = showSheet,
-        onSortModeChange = { mode ->
-            sortMode = mode
-            rerunFilter()
-        },
-        onReverseChange = {
-            isReverse = it
-            rerunFilter()
-        },
-        onToggleDetail = {
-            showDetail = !showDetail
-            state.set(showDetailedKey, showDetail)
-            rerunFilter()
-        },
-        onToggleOtherCurrency = {
-            otherCurrency = !otherCurrency
-            state.set(showOtherCurrencyKey, otherCurrency)
-            rerunFilter()
-        },
-    )
-    DonateSortSheet(sheet)
-}
 
-/**
- * 排序过滤弹层的渲染参数：排序项、勾选态与回调都在页面里持有，
- * 弹层自身不缓存任何状态，只把这些字段摆出来。
- */
-private class DonateSortSheetModel(
-    val sorts: List<String>,
-    val sortMode: Int,
-    val reverse: Boolean,
-    val showDetail: Boolean,
-    val otherCurrency: Boolean,
-    val visible: MutableState<Boolean>,
-    val onSortModeChange: (Int) -> Unit,
-    val onReverseChange: (Boolean) -> Unit,
-    val onToggleDetail: () -> Unit,
-    val onToggleOtherCurrency: () -> Unit,
-)
-
-/**
- * 排序过滤弹层内容：外壳、独立开关、筛选片与分隔线交给样式位，这里只排内容。
- *
- * 排序项与筛选项都折行排，项数变化时不会被挤出屏幕外。开关与筛选片即时生效，
- * 这里只上报操作，状态由页面持有并据此重算 markdown。
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun DonateSortSheet(sheet: DonateSortSheetModel) {
-    currentPrefStyle().Sheet(
-        visible = sheet.visible,
-        title = stringResource(R.string.appinfo_sort_and_filter),
-        modifier = Modifier,
-        closeLabel = stringResource(R.string.close),
-        doneLabel = stringResource(R.string.sheet_done),
+    Column(
+        modifier = Modifier.fillMaxWidth().pageInset().padding(vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(AppListHeadSpec.FieldToPanelGap),
     ) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(top = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            currentPrefStyle().Title(
-                text = stringResource(R.string.appinfo_sort_by),
-                enabled = true,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            // 撑开标题后面的空隙，把开关推到行尾
-            Spacer(Modifier.weight(1f))
-            currentPrefStyle().Title(
-                text = stringResource(R.string.appinfo_reverse),
-                enabled = true,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            currentPrefStyle().Switch(
-                checked = sheet.reverse,
-                onCheckedChange = sheet.onReverseChange,
-                modifier = Modifier.padding(start = 8.dp),
-                enabled = true,
-            )
-        }
-        FlowRow(
-            Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            sheet.sorts.forEachIndexed { index, title ->
-                currentPrefStyle().FilterChip(
-                    label = title,
-                    selected = sheet.sortMode == index,
-                    onClick = { sheet.onSortModeChange(index) },
-                    modifier = Modifier,
-                    enabled = true,
-                )
-            }
-        }
-        currentPrefStyle().Divider(Modifier.padding(vertical = 8.dp))
-        currentPrefStyle().Title(
-            text = stringResource(R.string.appinfo_filter),
-            enabled = true,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+        AppSearchBar(
+            query = filterString,
+            onQueryChange = onQueryChange,
+            placeholder = "Name",
+            enabled = ready,
+            filterActive = showSheet.value,
+            onFilterClick = { showSheet.value = !showSheet.value },
         )
-        FlowRow(
-            Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            currentPrefStyle().FilterChip(
-                label = stringResource(R.string.donate_detailed_data),
-                selected = sheet.showDetail,
-                onClick = sheet.onToggleDetail,
-                modifier = Modifier,
-                enabled = true,
-            )
-            currentPrefStyle().FilterChip(
-                label = stringResource(R.string.donate_other_currency),
-                selected = sheet.otherCurrency,
-                onClick = sheet.onToggleOtherCurrency,
-                modifier = Modifier,
-                enabled = true,
+        AnimatedVisibility(visible = showSheet.value) {
+            AppSortFilterPanel(
+                reverse = isReverse,
+                sortMode = sortMode,
+                sortLabels = sorts,
+                onReverseChange = {
+                    isReverse = !isReverse
+                    rerunFilter()
+                },
+                onSortChange = { mode ->
+                    sortMode = mode
+                    rerunFilter()
+                },
+                filterContent = {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(AppListHeadSpec.PanelChipGap),
+                        verticalArrangement = Arrangement.spacedBy(AppListHeadSpec.PanelChipGap),
+                    ) {
+                        currentPrefStyle().FilterChip(
+                            label = stringResource(R.string.donate_detailed_data),
+                            selected = showDetail,
+                            onClick = {
+                                showDetail = !showDetail
+                                state.set(showDetailedKey, showDetail)
+                                rerunFilter()
+                            },
+                            modifier = Modifier,
+                            enabled = true,
+                        )
+                        currentPrefStyle().FilterChip(
+                            label = stringResource(R.string.donate_other_currency),
+                            selected = otherCurrency,
+                            onClick = {
+                                otherCurrency = !otherCurrency
+                                state.set(showOtherCurrencyKey, otherCurrency)
+                                rerunFilter()
+                            },
+                            modifier = Modifier,
+                            enabled = true,
+                        )
+                    }
+                },
             )
         }
+
+        val markwon = remember {
+            Markwon.builder(appContext).usePlugin(TablePlugin.create(appContext)).build()
+        }
+        AndroidView(
+            factory = { ctx -> android.widget.TextView(ctx) },
+            modifier = Modifier.fillMaxWidth(),
+            update = { tv ->
+                tv.setTextIsSelectable(true)
+                if (markdown.isNotBlank()) markwon.setMarkdown(tv, markdown)
+            },
+        )
     }
 }
