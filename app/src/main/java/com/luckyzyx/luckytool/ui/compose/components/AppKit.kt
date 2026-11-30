@@ -586,10 +586,12 @@ fun AppDropdownItem(
                         enabled = enabled,
                         colors = pageColors,
                     )
+                    // 视口是 14×24 的窄条，按视口摆；塞进方盒子会被压扁成一半高
                     CouiIcon(
                         vector = CouiIconsExt.Popup,
                         tint = couiTrailingIconTint(dark),
-                        size = 14.dp,
+                        width = 14.dp,
+                        height = 24.dp,
                         modifier = Modifier.padding(start = 4.dp),
                     )
                 },
@@ -673,19 +675,25 @@ fun AppCard(
     }
 }
 
-/** COUI 图标：统一按 COUI 图标的 24dp 盒子与着色方式绘制 */
+/**
+ * COUI 图标：统一按 COUI 图标的视口尺寸与着色方式绘制。
+ *
+ * 方形图标只给 [width] 即可；窄条图标（行尾折角箭头这类 12×24、14×24 视口）必须把
+ * [height] 一起给出，否则会被 `size` 按方盒子非等比压扁，笔画与高度都缩掉一半。
+ */
 @Composable
 private fun CouiIcon(
     vector: ImageVector,
     tint: Color,
-    size: androidx.compose.ui.unit.Dp = CouiPageDefaults.iconSize,
+    width: androidx.compose.ui.unit.Dp = CouiPageDefaults.iconSize,
+    height: androidx.compose.ui.unit.Dp = width,
     modifier: Modifier = Modifier,
 ) {
     androidx.compose.material3.Icon(
         imageVector = vector,
         contentDescription = null,
         tint = tint,
-        modifier = modifier.size(size),
+        modifier = modifier.size(width = width, height = height),
     )
 }
 
