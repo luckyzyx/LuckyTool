@@ -91,6 +91,7 @@ in [TG Channel’s associated groups](https://t.me/LuckyTool)**
 - 修复「启用Docker背景显示」与「强制启用Docker背景模糊」在 C17 上不生效
 - 修复「允许锁定或解锁已排除活动」不生效 C17
 - 修复运行时切换界面风格后行两侧内缩沿用旧风格（COUI 切 Material 变大、Material 切 COUI 贴边，需重启才恢复）
+- 修复「移除图片保存水印」不生效 v40.10.19.1
 
 #### 适配
 
