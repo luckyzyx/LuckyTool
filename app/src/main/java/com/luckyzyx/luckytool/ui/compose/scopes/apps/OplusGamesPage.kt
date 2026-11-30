@@ -10,6 +10,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.ui.compose.components.AppPickerDialog
 import com.luckyzyx.luckytool.ui.compose.components.PrefRow
+import com.luckyzyx.luckytool.ui.compose.components.PrefRowChevron
 import com.luckyzyx.luckytool.ui.compose.components.PrefRowInset
 import com.luckyzyx.luckytool.ui.compose.PageSpec
 import com.luckyzyx.luckytool.utils.A14
@@ -41,6 +42,10 @@ object OplusGamesPage {
         val appVerInfo = appUtils.getAppVerInfo("com.oplus.games")
         val isNew = (AppUtils(c).getAppVersionName("com.oplus.games")
             ?.substringBefore(".")?.toIntOrNull() ?: 10) >= 10
+        // 游戏助手不一定内置开发者页面：没有该 Activity 时，开关与入口整项隐藏
+        val hasDeveloperPage = c.checkResolveActivity(
+            "com.oplus.games", "business.compact.activity.GameDevelopOptionsActivity"
+        )
 
         fun launchShell(component: String) {
             ShellUtils.fastCmd("am start -n $component")
@@ -57,6 +62,7 @@ object OplusGamesPage {
                 click(
                     title = c.getString(R.string.game_assistant_page),
                     summary = "(${appUtils.getAppLabel("com.oplus.games")})",
+                    trailing = { PrefRowChevron() },
                     onClick = {
                         launchShell("com.oplus.games/business.compact.activity.GameBoxCoverActivity")
                     },
@@ -73,6 +79,7 @@ object OplusGamesPage {
                 click(
                     title = c.getString(R.string.game_space_page),
                     summary = "(${appUtils.getAppLabel("com.nearme.gamecenter")})",
+                    trailing = { PrefRowChevron() },
                     onClick = {
                         launchShell(
                             "com.nearme.gamecenter/" +
@@ -117,14 +124,15 @@ object OplusGamesPage {
                 key = "enable_developer_page",
                 title = c.getString(R.string.enable_developer_page),
                 summary = c.getString(R.string.enable_developer_page_summary),
+                visible = hasDeveloperPage,
             )
             // 开发者页面入口：PrefState 驱动的可见性用 visible 表达，由行原地展开/收起
             click(
                 title = c.getString(R.string.game_assistant_develop_page),
                 summary = "(${appUtils.getAppLabel("com.oplus.games")})",
+                trailing = { PrefRowChevron() },
                 itemKey = "game_assistant_develop_page",
-                visible = state.getBoolean("enable_developer_page") &&
-                    c.checkPackName("com.oplus.games"),
+                visible = hasDeveloperPage && state.getBoolean("enable_developer_page"),
                 onClick = {
                     launchShell(
                         "com.oplus.games/" +
@@ -265,7 +273,3 @@ object OplusGamesPage {
         }
     }
 }
-import com.luckyzyx.luckytool.ui.compose.components.PrefRowChevron
-                    trailing = { PrefRowChevron() },
-                    trailing = { PrefRowChevron() },
-                trailing = { PrefRowChevron() },
