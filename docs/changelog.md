@@ -119,6 +119,7 @@ in [TG Channel’s associated groups](https://t.me/LuckyTool)**
 - 启用 Opex 本地安装 C17
 - 启用侧边栏后台挂机 C17
 - 移除电池限制插件 C17
+- 移除控制中心底部网络警告 C17
 - 移除保存与重命名文件字数限制 v17.9.16 (064a5da)
 - 移除乐划锁屏图片保存水印 v40.10.15.2 (4e15fb0)
 
