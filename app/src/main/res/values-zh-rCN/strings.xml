@@ -1535,4 +1535,8 @@
     <string name="back_during_app_launch_goes_to_app_summary">应用仍在打开时，返回手势在应用内返回上一页，而不是回到桌面</string>
     <string name="hide_floating_window_in_recents">在最近任务中隐藏小窗</string>
     <string name="hide_floating_window_in_recents_summary">小窗任务在悬浮期间不在最近任务中显示，恢复全屏后重新出现。切换后立即生效。</string>
+    <string name="show_airpods_left_right_battery">显示 AirPods 左右耳电量</string>
+    <string name="show_airpods_left_right_battery_summary">当 LibrePods 等应用提供电量时，在蓝牙设置中分别显示左右耳电量。仅改变显示，系统不会自行连接 AirPods。</string>
+    <string name="enable_native_airpods_support">启用原生 AirPods 支持</string>
+    <string name="enable_native_airpods_support_summary">开启 ColorOS 自带的 AirPods 支持（默认仅国内版）：在蓝牙设置中显示左右耳与充电盒电量；若「我的设备」包含 AirPods 页面，还可调节降噪等。更改后请重启蓝牙。</string>
 </resources>
