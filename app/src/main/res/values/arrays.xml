@@ -346,6 +346,12 @@
         <item>@string/right</item>
     </string-array>
     
+    <string-array name="statusbar_slide_control_mode_entries">
+        <item>@string/disable</item>
+        <item>@string/statusbar_slide_control_brightness</item>
+        <item>@string/statusbar_slide_control_volume</item>
+        <item>@string/statusbar_slide_control_split</item>
+    </string-array>
     <string-array name="set_click_statusbar_scroll_to_top_mode_entries">
         <item>@string/default_</item>
         <item>@string/disable</item>
