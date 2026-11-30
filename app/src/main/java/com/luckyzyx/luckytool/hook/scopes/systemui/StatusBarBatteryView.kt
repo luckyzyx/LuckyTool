@@ -9,6 +9,7 @@ import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.hookAll
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
+import com.luckyzyx.luckytool.hook.utils.firstMethodOrNullSafe
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.getOSVersionCode
 import com.luckyzyx.luckytool.utils.safeOfNull
@@ -67,7 +68,7 @@ object StatusBarBatteryView : YukiBaseHooker() {
             //Source StatBatteryMeterView
             "com.oplus.systemui.statusbar.pipeline.battery.ui.view.StatBatteryMeterView".toClass()
                 .resolve().apply {
-                    (firstMethodOrNull { name = "setTextTypeface" }
+                    (firstMethodOrNullSafe { name = "setTextTypeface" }
                         ?: firstMethod { name = "setFontTypeface" }).hook {
                         if (userTypeface) intercept()
                     }

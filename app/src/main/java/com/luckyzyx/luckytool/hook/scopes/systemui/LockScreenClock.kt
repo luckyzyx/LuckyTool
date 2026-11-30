@@ -26,6 +26,7 @@ import com.highcapable.yukihookapi.extension.kavaref.hookAll
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.extension.kavaref.toClassOrNull
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
+import com.luckyzyx.luckytool.hook.utils.firstMethodOrNullSafe
 import com.luckyzyx.luckytool.hook.utils.sysui.ClockSwitchHelper
 import com.luckyzyx.luckytool.hook.utils.sysui.WeatherInfoParseHelper
 import com.luckyzyx.luckytool.utils.A14
@@ -96,7 +97,7 @@ object LockScreenClock : YukiBaseHooker() {
                                 .get<View>()?.isVisible = false
                         }
                     }
-                    firstMethodOrNull { name = "updateLockScreenMode" }?.hook {
+                    firstMethodOrNullSafe { name = "updateLockScreenMode" }?.hook {
                         after {
                             firstField { name = "mSmallClockFrame" }.of(instance)
                                 .get<View>()?.isVisible = false
@@ -144,7 +145,7 @@ object LockScreenClock : YukiBaseHooker() {
                         }
                     }
                 }
-                (firstMethodOrNull { name = "updateKeyguardLandClock" }
+                (firstMethodOrNullSafe { name = "updateKeyguardLandClock" }
                     ?: firstMethod { name { it.contains("updateKeyguardLandClock") } }).hook {
                     after {
                         if (isCenter) instance<ViewGroup>().setPadding(0, 20.dp, 0, 0)
@@ -260,7 +261,7 @@ object LockScreenClock : YukiBaseHooker() {
                         }
                     }
                 }
-                (firstMethodOrNull { name = "setTextFont" }
+                (firstMethodOrNullSafe { name = "setTextFont" }
                     ?: firstMethod { name { it.contains("setTextFont") } }).hook {
                     if (userTypeface) intercept()
                 }
@@ -279,7 +280,7 @@ object LockScreenClock : YukiBaseHooker() {
                             }
                     }
                 }
-                val locateTime = firstMethodOrNull {
+                val locateTime = firstMethodOrNullSafe {
                     parameters { it.contains(timeInfoClazz) }
                     parameterCount = 3
                 }
