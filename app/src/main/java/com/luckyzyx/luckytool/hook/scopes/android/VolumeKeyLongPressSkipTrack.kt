@@ -20,7 +20,6 @@ import com.highcapable.yukihookapi.extension.kavaref.toClassOrNull
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.highcapable.yukihookapi.hook.log.YLog
 import com.luckyzyx.luckytool.utils.ModulePrefs
-import org.lsposed.lsparanoid.Obfuscate
 
 /**
  * 长按音量键切歌
@@ -34,7 +33,6 @@ import org.lsposed.lsparanoid.Obfuscate
  *  - 计时到达 = 长按，发送 MEDIA_NEXT / MEDIA_PREVIOUS 并振动反馈，松开时不再调节音量
  * 通话、响铃中或没有音乐播放时一律放行原生流程（不影响熄屏手电筒等原生音量键手势）。
  */
-@Obfuscate
 object VolumeKeyLongPressSkipTrack : YukiBaseHooker() {
 
     private const val TAG = "LuckyTool_VolumeSkipTrack"
