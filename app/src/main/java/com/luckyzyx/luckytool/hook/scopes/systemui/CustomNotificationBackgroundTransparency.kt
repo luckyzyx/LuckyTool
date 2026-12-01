@@ -26,7 +26,8 @@ object CustomNotificationBackgroundTransparency : YukiBaseHooker() {
 
     override fun onHook() {
         if (getOSVersionCode < 25) return
-        customAlpha = preferences(ModulePrefs).getInt("custom_notification_background_transparency", -1)
+        customAlpha =
+            preferences(ModulePrefs).getInt("custom_notification_background_transparency", -1)
         dataChannel.wait<Int>("custom_notification_background_transparency") {
             customAlpha = it
         }
@@ -38,14 +39,14 @@ object CustomNotificationBackgroundTransparency : YukiBaseHooker() {
 
         //Source OplusNotificationBackgroundView
         if (!isOld) OplusNotificationBackgroundView.toClass().resolve().apply {
-            (firstMethodOrNull { name = "drawRegionBlur";parameterCount = 2 }
-                ?: firstMethod { method { name = "draw";parameterCount = 2 } }).hook {
+            (firstMethodOrNull { name = "drawRegionBlur"; parameterCount = 2 }
+                ?: firstMethod { name = "draw"; parameterCount = 2 }).hook {
                 before {
                     if (customAlpha < 0) return@before
                     modifyNotifyPanelAlpha(instance(), lastArg().get<Drawable>())
                 }
             }
-            firstMethod { name = "draw";parameterCount = 2;superclass() }.hook {
+            firstMethod { name = "draw"; parameterCount = 2; superclass() }.hook {
                 before {
                     if (customAlpha < 0) return@before
                     modifyNotifyPanelAlpha(instance(), lastArg().get<Drawable>())
@@ -55,12 +56,12 @@ object CustomNotificationBackgroundTransparency : YukiBaseHooker() {
 
         //Source NotificationBackgroundView
         if (isOld) NotificationBackgroundView.toClass().resolve().apply {
-            firstMethod { name = "draw";parameterCount = 2 }.hook {
+            firstMethod { name = "draw"; parameterCount = 2 }.hook {
                 before {
                     modifyNotifyPanelAlpha(instance(), lastArg().get<Drawable>())
                 }
             }
-            firstMethodOrNull { name = "drawCustom";parameterCount = 2 }?.hook {
+            firstMethodOrNull { name = "drawCustom"; parameterCount = 2 }?.hook {
                 before {
                     modifyNotifyPanelAlpha(instance(), lastArg().get<Drawable>())
                 }
