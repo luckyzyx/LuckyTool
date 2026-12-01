@@ -24,9 +24,13 @@ import org.lsposed.lsparanoid.Obfuscate
  * 本 hook 让归档判定恒为不可用，并在刷新后把按钮置为 GONE；已归档应用需要"恢复"入口，
  * 那一支原生会 setEnabled(true)，因此保留显示。
  *
- * 归档按钮占用的正是原来"打开"按钮的位置，而 performOpenButton 在支持归档时是"无条件"隐藏"打开"：
- * if (isSupportArchingFeature() && mOpenButton != null) { setVisibility(GONE); return true; }
+ * 归档按钮占用的正是原来"打开"按钮的位置，而 performOpenButton 在开启 exp 归档界面时是"无条件"隐藏"打开"：
+ * if (isExpArchiveUiEnabled() && mOpenButton != null) { setVisibility(GONE); return true; }
  * 所以只隐藏归档按钮并不会让"打开"自己回来，必须一并把这次隐藏改回按可否启动决定。
+ *
+ * performOpenButton 有多个重载：单参 (Intent) 只是转调，真正干活的是带 (Intent, AppButtonsPreferenceController)
+ * 的双参重载，adaptor 直接调双参那个；只按方法名取第一个会命中没人调用的单参薄壳，hook 就形同失效。
+ * 所以按参数个数把已知重载都挂上，哪个被调用都拦得住。
  */
 @Obfuscate
 object DisableAppArchiveButton : YukiBaseHooker() {
@@ -51,13 +55,22 @@ object DisableAppArchiveButton : YukiBaseHooker() {
                 if (!button.isEnabled) button.visibility = View.GONE
                 ret
             }
-            firstMethodOrNull { name = "performOpenButton" }?.intercept {
-                if (!isEnable) return@intercept proceed()
-                val openButton = firstFieldOrNull { name = "mOpenButton" }?.of(instance)
-                    ?.get<TextView>() ?: return@intercept proceed()
-                //原生"支持归档就隐藏"改回"有启动意图才显示"
-                openButton.visibility = if (args.getOrNull(0) == null) View.GONE else View.VISIBLE
-                true
+            val openButtonMethods = listOfNotNull(
+                firstMethodOrNull { name = "performOpenButton"; parameters(condition = { it.size == 2 }) },
+                firstMethodOrNull { name = "performOpenButton"; parameters(condition = { it.size == 1 }) },
+            )
+            openButtonMethods.forEach { method ->
+                method.intercept {
+                    if (!isEnable) return@intercept proceed()
+                    //先让原生跑完，保留它对"打开"按钮可用性的判定
+                    val ret = proceed()
+                    if (ret == false) return@intercept ret
+                    val openButton = firstFieldOrNull { name = "mOpenButton" }?.of(instance)
+                        ?.get<TextView>() ?: return@intercept ret
+                    //原生"开启归档界面就隐藏"改回"有启动意图才显示"
+                    openButton.visibility = if (args.getOrNull(0) == null) View.GONE else View.VISIBLE
+                    ret
+                }
             }
         }
     }
