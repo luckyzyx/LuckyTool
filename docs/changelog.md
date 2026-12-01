@@ -68,6 +68,8 @@ in [TG Channel’s associated groups](https://t.me/LuckyTool)**
 - 重构浮窗贴边后台运行
 - 主题取色与暗色模式统一：固定色 / 调色风格 / 色彩规格两条外观线共用，暗色模式两线统一为连体图标按钮；COUI 需开启「跟随 Material 配色」后才显示动态取色与 Material 取色控件（默认使用 COUI 预设配色），COUI 深色与 AMOLED 页面底色已区分
 
+- 排序面板的反转改为标题行开关，长语种译文不再把开关挤出屏幕
+
 #### 修复
 
 - 修复「移除小布 Next Root 检测」v17.0.75

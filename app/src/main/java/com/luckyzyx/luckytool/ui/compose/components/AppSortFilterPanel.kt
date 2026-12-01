@@ -1,11 +1,16 @@
 package com.luckyzyx.luckytool.ui.compose.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.luckyzyx.luckytool.R
@@ -17,7 +22,8 @@ import com.luckyzyx.luckytool.R
  * 面板展开时列表跟着让位，调完直接能看到结果。
  *
  * 选中态都由调用方持有，本函数不缓存任何状态；[filterContent] 为 null 时不出筛选段。
- * 反向与排序项折行排在一起——两者都是「怎么排」；[sortMode] 越界时不选中任何一项。
+ * 反向是「怎么排」里的一个开/关，跟排序项那些互斥选项不是一类控件，所以不排在排序片的流式行里，
+ * 而是做成「排序方式」标题行尾的开关；[sortMode] 越界时不选中任何一项。
  *
  * 面板本身不带外边距，间距一律取自 [AppListHeadSpec]：与搜索框之间由父容器给（见该处 KDoc），
  * 内部各段之间的留白也走同一份标准，页面里不再出现字面量。
@@ -35,7 +41,25 @@ fun AppSortFilterPanel(
     Column(
         modifier = modifier.fillMaxWidth(),
     ) {
-        PrefRowTitle(stringResource(R.string.appinfo_sort_by), maxLines = 1)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // 标题与标签各占一半、各自单行省略：长语种（有的译文比原文长得多）不会把行尾开关挤出屏幕
+            Box(Modifier.weight(1f)) {
+                PrefRowTitle(stringResource(R.string.appinfo_sort_by), maxLines = 1)
+            }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                PrefRowSummary(stringResource(R.string.appinfo_reverse), maxLines = 1)
+            }
+            Spacer(Modifier.width(AppListHeadSpec.PanelChipGap))
+            currentPrefStyle().Switch(
+                checked = reverse,
+                onCheckedChange = { onReverseChange() },
+                modifier = Modifier,
+                enabled = true,
+            )
+        }
         FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
@@ -52,13 +76,6 @@ fun AppSortFilterPanel(
                     enabled = true,
                 )
             }
-            currentPrefStyle().FilterChip(
-                label = stringResource(R.string.appinfo_reverse),
-                selected = reverse,
-                onClick = onReverseChange,
-                modifier = Modifier,
-                enabled = true,
-            )
         }
         if (filterContent != null) {
             Column(Modifier.padding(top = AppListHeadSpec.PanelSectionGap)) {
