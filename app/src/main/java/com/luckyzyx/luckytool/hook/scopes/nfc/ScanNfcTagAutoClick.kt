@@ -9,9 +9,7 @@ import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.getOSVersionCode
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object ScanNfcTagAutoClick : YukiBaseHooker() {
     override fun onHook() {
         val osCode = getOSVersionCode
@@ -19,7 +17,6 @@ object ScanNfcTagAutoClick : YukiBaseHooker() {
         else loadHooker(NfcTagAutoClickV16)
     }
 
-    @Obfuscate
     object NfcTagAutoClick : YukiBaseHooker() {
         override fun onHook() {
             var isEnable = preferences(ModulePrefs).getBoolean("scan_nfc_tag_auto_click", false)
@@ -45,7 +42,6 @@ object ScanNfcTagAutoClick : YukiBaseHooker() {
         }
     }
 
-    @Obfuscate
     object NfcTagAutoClickV16 : YukiBaseHooker() {
         override fun onHook() {
             var isEnable = preferences(ModulePrefs).getBoolean("scan_nfc_tag_auto_click", false)

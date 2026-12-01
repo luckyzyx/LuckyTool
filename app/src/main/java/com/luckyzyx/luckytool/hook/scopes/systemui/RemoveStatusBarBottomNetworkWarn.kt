@@ -7,9 +7,7 @@ import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.getOSVersionCode
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object RemoveStatusBarBottomNetworkWarn : YukiBaseHooker() {
     override fun onHook() {
         val osCode = getOSVersionCode
@@ -20,7 +18,6 @@ object RemoveStatusBarBottomNetworkWarn : YukiBaseHooker() {
         }
     }
 
-    @Obfuscate
     object StatusBarBottomNetworkWarn : YukiBaseHooker() {
         override fun onHook() {
             var removeMode = preferences(ModulePrefs).getString("remove_control_center_networkwarn", "0")
@@ -38,7 +35,6 @@ object RemoveStatusBarBottomNetworkWarn : YukiBaseHooker() {
         }
     }
 
-    @Obfuscate
     object StatusBarBottomNetworkWarnC17 : YukiBaseHooker() {
         override fun onHook() {
             var removeMode = preferences(ModulePrefs).getString("remove_control_center_networkwarn", "0")
@@ -59,7 +55,6 @@ object RemoveStatusBarBottomNetworkWarn : YukiBaseHooker() {
         }
     }
 
-    @Obfuscate
     object StatusBarBottomNetworkWarnOld : YukiBaseHooker() {
         override fun onHook() {
             var removeMode = preferences(ModulePrefs).getString("remove_control_center_networkwarn", "0")

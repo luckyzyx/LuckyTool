@@ -25,9 +25,7 @@ import com.luckyzyx.luckytool.utils.LogUtils
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.getOSVersionCode
 import com.luckyzyx.luckytool.utils.startMirageWindow
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 @Suppress("LocalVariableName")
 object HookFloatMirageWindow : YukiBaseHooker() {
 
@@ -43,7 +41,6 @@ object HookFloatMirageWindow : YukiBaseHooker() {
         }
     }
 
-    @Obfuscate
     object FloatWindowBackRun : YukiBaseHooker() {
 
         private val Task = "com.android.server.wm.Task"
@@ -119,7 +116,6 @@ object HookFloatMirageWindow : YukiBaseHooker() {
         }
     }
 
-    @Obfuscate
     object MultiAppFloatWindowBackRun : YukiBaseHooker() {
         override fun onHook() {
             val activityTaskManagerService = "com.android.server.wm.ActivityTaskManagerService"
@@ -220,7 +216,6 @@ object HookFloatMirageWindow : YukiBaseHooker() {
  * 拉起到 mirage 虚拟屏上，同时给任务打保活标记、临时压住悬浮球的删除，应用继续在后台运行；
  * 从悬浮球恢复任务时清掉挂起标记并释放虚拟屏。
  */
-@Obfuscate
 object HangUpKeepAlive : YukiBaseHooker() {
 
     private const val TAG = MirageHangUpState.TAG
@@ -546,7 +541,6 @@ object HangUpKeepAlive : YukiBaseHooker() {
     }.getOrNull()
 }
 
-@Obfuscate
 object FloatHandleForeground : YukiBaseHooker() {
 
     override fun onHook() {

@@ -7,9 +7,7 @@ import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.A13
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.SDK
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object MediaVolumeLevel : YukiBaseHooker() {
     override fun onHook() {
         val mediaVolumeLevel = preferences(ModulePrefs).getInt("media_volume_level", 0)

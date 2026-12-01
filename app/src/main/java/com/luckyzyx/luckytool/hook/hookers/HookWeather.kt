@@ -8,9 +8,7 @@ import com.luckyzyx.luckytool.hook.utils.getAppVerInfo
 import com.luckyzyx.luckytool.utils.DexkitUtils
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.getOSVersionCode
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object HookWeather : YukiBaseHooker() {
     override fun onHook() {
         val osCode = getOSVersionCode

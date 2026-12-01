@@ -10,14 +10,12 @@ import com.highcapable.yukihookapi.extension.kavaref.toClassOrNull
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.hook.globals.HookGlobalFeatureConfig
 import com.luckyzyx.luckytool.utils.ModulePrefs
-import org.lsposed.lsparanoid.Obfuscate
 import kotlin.math.max
 
 /**
  * 全景工作台容器（com.oplus.pscanvas）：开关打开时伪装平板形态，
  * 并平移小窗的 VisualBounds/LaunchBounds 让三个小窗错位摆放。
  */
-@Obfuscate
 object HookPscanvas : YukiBaseHooker() {
 
     override fun onHook() {
@@ -31,7 +29,6 @@ object HookPscanvas : YukiBaseHooker() {
     }
 
     /** pscanvas 进程内的设备形态 feature */
-    @Obfuscate
     class HookFeature : YukiBaseHooker() {
         override fun onHook() {
             val features = mapOf(
@@ -68,7 +65,6 @@ object HookPscanvas : YukiBaseHooker() {
     }
 
     /** 布局策略判定：平板为真、手机为假 */
-    @Obfuscate
     class HookCanvasLayout : YukiBaseHooker() {
         override fun onHook() {
             "com.oplus.flexiblewindow.CanvasCalculateLayoutRect".toClassOrNull()?.resolve()?.apply {
@@ -85,7 +81,6 @@ object HookPscanvas : YukiBaseHooker() {
     }
 
     /** 设备形态助手：isTablet/isFold 为真，中屏判定为假 */
-    @Obfuscate
     class HookDeviceTypeHelper : YukiBaseHooker() {
         override fun onHook() {
             val helper = findDeviceTypeHelper() ?: return
@@ -135,7 +130,6 @@ object HookPscanvas : YukiBaseHooker() {
     }
 
     /** FlexibleWindowUtil：zoom 与平板能力为真，支持列表全开 */
-    @Obfuscate
     class HookFlexibleWindowUtil : YukiBaseHooker() {
         override fun onHook() {
             "com.oplus.pscanvas.canvasmode.canvas.util.FlexibleWindowUtil".toClassOrNull()?.resolve()?.apply {
@@ -163,7 +157,6 @@ object HookPscanvas : YukiBaseHooker() {
     }
 
     /** 平移小窗 VisualBounds/LaunchBounds，三个窗错位摆放 */
-    @Obfuscate
     class HookSmallWindowGeometry : YukiBaseHooker() {
         override fun onHook() {
             "f2.x".toClassOrNull()?.resolve()?.apply {

@@ -6,7 +6,6 @@ import com.highcapable.kavaref.KavaRef.Companion.asResolver
 import com.luckyzyx.luckytool.utils.LogUtils
 import com.oplus.miragewindow.OplusMirageOptions
 import com.oplus.miragewindow.OplusMirageWindowManager
-import org.lsposed.lsparanoid.Obfuscate
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -17,7 +16,6 @@ import java.util.concurrent.atomic.AtomicInteger
  * 之后靠 taskId 判定"这个任务正处于挂起中"，用于阻止 moveTaskToBack、临时压住悬浮球删除、
  * 以及恢复时释放虚拟屏。这里只维护状态与判定，不装任何 hook。
  */
-@Obfuscate
 object MirageHangUpState {
 
     const val TAG = "MirageHangUp"
@@ -216,7 +214,6 @@ object MirageHangUpState {
  * 与状态机分离：这里只管调得通还是调不通，状态由 [MirageHangUpState] 维护，
  * 在哪个 hook 点调用由 HookFloatMirageWindow 决定。
  */
-@Obfuscate
 object MirageHangUpUtils {
 
     //任务上的保活标记：各 ROM 只实现其中几个，逐个尝试

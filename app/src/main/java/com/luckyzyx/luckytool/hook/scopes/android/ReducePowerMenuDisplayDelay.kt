@@ -6,9 +6,7 @@ import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.ModulePrefs
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object ReducePowerMenuDisplayDelay : YukiBaseHooker() {
     override fun onHook() {
         var isEnable = preferences(ModulePrefs).getBoolean("reduce_power_menu_display_delay", false)

@@ -9,9 +9,7 @@ import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object RemoveUSBConnectDialog : YukiBaseHooker() {
     //同一轮插线里宿主会反复请求弹窗（服务重建、通知点击），静默期内只压弹窗、不重复切换 USB 模式
     private const val FORCE_INTERVAL = 3000L

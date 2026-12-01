@@ -6,9 +6,7 @@ import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.A13
 import com.luckyzyx.luckytool.utils.SDK
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object RemoveTopAccountDisplay : YukiBaseHooker() {
     override fun onHook() {
         //Source UserPreferenceController

@@ -8,13 +8,11 @@ import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.ModulePrefs
-import org.lsposed.lsparanoid.Obfuscate
 
 /** ConstraintLayout#PARENT_ID，写死 0 以免依赖 constraintlayout 编译期依赖 */
 private const val CONSTRAINT_PARENT_ID = 0
 
 /** 分离式（新版）通知中心头部：把顶部的日期与时钟改为居中显示 */
-@Obfuscate
 object CenterNotificationCenterHeaderDateTime : YukiBaseHooker() {
 
     private const val CENTER_DATETIME_KEY = "center_notification_center_header_datetime"

@@ -20,11 +20,9 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.highcapable.betterandroid.ui.extension.view.textColor
 import com.luckyzyx.luckytool.R
-import org.lsposed.lsparanoid.Obfuscate
 import java.io.File
 
 @SuppressLint("ViewConstructor")
-@Obfuscate
 internal class ApkDetailsView(context: Context, private val moduleResources: Resources) :
     LinearLayout(context) {
     private val dark =

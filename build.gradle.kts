@@ -13,7 +13,6 @@ plugins {
     alias(libs.plugins.android.library) apply false
     alias(libs.plugins.kotlin.android) apply false
     alias(libs.plugins.ksp) apply false
-    alias(libs.plugins.lsplugin.lsparanoid) apply false
 }
 
 extra["jdkVersion"] = 21

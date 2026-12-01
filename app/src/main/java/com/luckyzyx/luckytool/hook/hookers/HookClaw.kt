@@ -5,9 +5,7 @@ import com.luckyzyx.luckytool.hook.globals.HookGlobalSystemProperties
 import com.luckyzyx.luckytool.hook.scopes.claw.RemoveRootDetection
 import com.luckyzyx.luckytool.utils.DexkitUtils
 import com.luckyzyx.luckytool.utils.ModulePrefs
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object HookClaw : YukiBaseHooker() {
     override fun onHook() {
         loadHooker(HookGlobalSystemProperties)

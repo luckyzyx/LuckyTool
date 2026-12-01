@@ -12,9 +12,7 @@ import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.highcapable.yukihookapi.hook.log.YLog
 import com.luckyzyx.luckytool.utils.ModulePrefs
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object HookOplusWifiService : YukiBaseHooker() {
 
     //C17 起 oplus-wifi-service 被 APK 化，设备上的实际路径/后缀可能变化，
@@ -85,7 +83,6 @@ object HookOplusWifiService : YukiBaseHooker() {
         loadHooker(HookSlaAppList(loader))
     }
 
-    @Obfuscate
     class HookOplusSoftAp(val classLoader: ClassLoader?) : YukiBaseHooker() {
         override fun onHook() {
             //C13-C15：startSoftapEnableTimer 触发热点启用时长统计
@@ -112,7 +109,6 @@ object HookOplusWifiService : YukiBaseHooker() {
         }
     }
 
-    @Obfuscate
     class HookSlaAppList(val classLoader: ClassLoader?) : YukiBaseHooker() {
 
         private val whitelistKey = "custom_wlan_sla_whitelist"

@@ -5,9 +5,7 @@ import com.luckyzyx.luckytool.hook.scopes.cloudservice.DisableForcedBackupAppLis
 import com.luckyzyx.luckytool.hook.scopes.cloudservice.RemoveNetworkRestriction
 import com.luckyzyx.luckytool.utils.DexkitUtils
 import com.luckyzyx.luckytool.utils.ModulePrefs
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object HookCloudService : YukiBaseHooker() {
     override fun onHook() {
         DexkitUtils.create(appInfo.sourceDir) { dexKitBridge ->

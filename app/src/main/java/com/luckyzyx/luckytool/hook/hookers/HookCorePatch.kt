@@ -20,14 +20,12 @@ import org.lsposed.corepatch.hook.SigningDetailsHook
 import org.lsposed.corepatch.hook.StrictJarVerifierHook
 import org.lsposed.corepatch.hook.VerificationParamsHook
 import org.lsposed.corepatch.hook.VerifyingSessionHook
-import org.lsposed.lsparanoid.Obfuscate
 
 /**
  * 核心破解（安装校验绕过）的装载入口。
  *
  * 由 MainHook 在 system_server 进程 loadSystem，各子 hook 自行按配置开关决定是否生效。
  */
-@Obfuscate
 object HookCorePatch : YukiBaseHooker() {
 
     override fun onHook() {

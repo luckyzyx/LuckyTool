@@ -12,9 +12,7 @@ import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.A13
 import com.luckyzyx.luckytool.utils.AppUtils
 import com.luckyzyx.luckytool.utils.SDK
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object LongPressAppIconOpenAppDetails : YukiBaseHooker() {
 
     private const val TASK_HEADER = "com.oplus.quickstep.views.OplusTaskHeaderView"

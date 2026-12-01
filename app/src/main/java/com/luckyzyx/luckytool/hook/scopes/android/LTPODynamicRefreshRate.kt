@@ -7,9 +7,7 @@ import com.highcapable.yukihookapi.extension.kavaref.hookAll
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.ModulePrefs
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object LTPODynamicRefreshRate : YukiBaseHooker() {
 
     private const val BackLightBean = "com.oplus.vrr.bean.BackLightBean"

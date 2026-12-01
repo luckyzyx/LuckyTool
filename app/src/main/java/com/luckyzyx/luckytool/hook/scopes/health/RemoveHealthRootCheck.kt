@@ -5,7 +5,6 @@ import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.highcapable.yukihookapi.hook.log.YLog
-import org.lsposed.lsparanoid.Obfuscate
 import org.luckypray.dexkit.DexKitBridge
 import org.luckypray.dexkit.query.enums.StringMatchType
 
@@ -16,7 +15,6 @@ import org.luckypray.dexkit.query.enums.StringMatchType
  * 名字每次发版都可能变。该包内只有一个「只收 Activity、返回 void、不是构造器」的方法，就是
  * check(activity)：它只负责拉起检测协程，拦掉它等于不发起检测，弹窗自然不会出现。
  */
-@Obfuscate
 class RemoveHealthRootCheck(private val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
 
     override fun onHook() {

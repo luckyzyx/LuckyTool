@@ -4,9 +4,7 @@ import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.toClassOrNull
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object RemoveHolidayPageInformationFlow : YukiBaseHooker() {
     override fun onHook() {
         //Source SpecialHolidayWebViewDetailViewModel > V13.9.16

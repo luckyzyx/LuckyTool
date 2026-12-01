@@ -6,7 +6,6 @@ import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.ModulePrefs
-import org.lsposed.lsparanoid.Obfuscate
 
 /**
  * 《自动释放应用空间》默认关闭 - 设置页开关 UI 显示（settings 进程）
@@ -16,7 +15,6 @@ import org.lsposed.lsparanoid.Obfuscate
  * 显示开关为"开"，与 framework 判定不一致；本 hook 将 UI 显示改为与判定一致——
  * 仅 MODE_ALLOWED(0)（用户明确打开）显示开，默认态与显式关闭均显示关
  */
-@Obfuscate
 object DisableAppArchivingUI : YukiBaseHooker() {
 
     override fun onHook() {

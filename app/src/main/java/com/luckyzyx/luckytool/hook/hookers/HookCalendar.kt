@@ -5,9 +5,7 @@ import com.luckyzyx.luckytool.hook.scopes.calendar.RemoveAlmanacPageInformationF
 import com.luckyzyx.luckytool.hook.scopes.calendar.RemoveHolidayPageInformationFlow
 import com.luckyzyx.luckytool.hook.scopes.calendar.RemoveHoroscopePageInformationFlow
 import com.luckyzyx.luckytool.utils.ModulePrefs
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object HookCalendar : YukiBaseHooker() {
     override fun onHook() {
         //移除节假日页面信息流

@@ -9,9 +9,7 @@ import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.hook.utils.SettingsUtils
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object ForceEnableScreenOffMusicSupport : YukiBaseHooker() {
     override fun onHook() {
         val statisticUtil = VariousClass(

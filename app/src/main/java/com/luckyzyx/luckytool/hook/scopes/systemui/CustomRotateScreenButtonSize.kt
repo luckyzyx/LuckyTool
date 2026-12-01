@@ -11,12 +11,10 @@ import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.highcapable.yukihookapi.hook.log.YLog
 import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
 import com.luckyzyx.luckytool.utils.ModulePrefs
-import org.lsposed.lsparanoid.Obfuscate
 import org.luckypray.dexkit.DexKitBridge
 import java.util.WeakHashMap
 import kotlin.math.roundToInt
 
-@Obfuscate
 class CustomRotateScreenButtonSize(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
 
     internal companion object {

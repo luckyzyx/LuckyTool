@@ -6,9 +6,7 @@ import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import org.json.JSONObject
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object ForceEnableMediaMusicFluidCloudRipple : YukiBaseHooker() {
     override fun onHook() {
         var isEnable =

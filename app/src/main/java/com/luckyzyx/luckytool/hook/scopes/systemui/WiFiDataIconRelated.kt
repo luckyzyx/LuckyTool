@@ -33,11 +33,9 @@ import com.luckyzyx.luckytool.hook.utils.sysui.WifiStandardIconDrawable
 import com.luckyzyx.luckytool.hook.utils.sysui.WifiUtils
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.getOSVersionCode
-import org.lsposed.lsparanoid.Obfuscate
 import java.lang.ref.WeakReference
 import java.util.concurrent.CopyOnWriteArrayList
 
-@Obfuscate
 object WiFiDataIconRelated : YukiBaseHooker() {
     override fun onHook() {
         when (getOSVersionCode) {
@@ -46,7 +44,6 @@ object WiFiDataIconRelated : YukiBaseHooker() {
         }
     }
 
-    @Obfuscate
     object WiFiDataIcon : YukiBaseHooker() {
 
         private const val WIFI_LEFT_ID_NAME = "wifi_left"
@@ -435,7 +432,6 @@ object WiFiDataIconRelated : YukiBaseHooker() {
         }
     }
 
-    @Obfuscate
     object WiFiDataIconV14 : YukiBaseHooker() {
         override fun onHook() {
             val removeInout = preferences(ModulePrefs).getBoolean("remove_wifi_data_inout", false)

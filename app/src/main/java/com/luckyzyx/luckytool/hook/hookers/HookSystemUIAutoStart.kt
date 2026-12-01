@@ -16,10 +16,8 @@ import com.luckyzyx.luckytool.utils.GlobalKeyValue.keyHighBrightness
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.convertToMillis
 import kotlinx.coroutines.delay
-import org.lsposed.lsparanoid.Obfuscate
 import kotlin.time.Duration.Companion.milliseconds
 
-@Obfuscate
 object HookSystemUIAutoStart : YukiBaseHooker() {
     override fun onHook() {
         var nfcEnable = preferences(ModulePrefs).getBoolean("enable_nfc_delay_shutdown", false)

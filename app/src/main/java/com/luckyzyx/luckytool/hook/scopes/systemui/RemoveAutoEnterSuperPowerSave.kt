@@ -5,10 +5,8 @@ import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
 import com.luckyzyx.luckytool.utils.ModulePrefs
-import org.lsposed.lsparanoid.Obfuscate
 import org.luckypray.dexkit.DexKitBridge
 
-@Obfuscate
 class RemoveAutoEnterSuperPowerSave(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
     override fun onHook() {
         var isEnable = preferences(ModulePrefs)

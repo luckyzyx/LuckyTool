@@ -8,7 +8,6 @@ import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.highcapable.yukihookapi.hook.param.PackageParam
 import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
-import org.lsposed.lsparanoid.Obfuscate
 
 /**
  * 卡片点击重定向的 hook 层。
@@ -21,7 +20,6 @@ import org.lsposed.lsparanoid.Obfuscate
  *
  * 所有入口都必须原样放行原实现（proceed()），这里只负责把「打开哪个 App」换掉。
  */
-@Obfuscate
 object MetisTextIntentHook : YukiBaseHooker() {
 
     private const val TEXT_INTENT = "com.oplus.textintent.distribution.bean.TextIntent"

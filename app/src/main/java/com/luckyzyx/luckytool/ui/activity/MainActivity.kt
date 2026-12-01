@@ -48,12 +48,10 @@ import com.luckyzyx.luckytool.utils.putBoolean
 import com.luckyzyx.luckytool.utils.verityPackage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
-import org.lsposed.lsparanoid.Obfuscate
 
 /** 激活检测超时（ms）：框架服务绑定是异步的，超过这个时间仍未激活就按未激活处理 */
 private const val ActivationCheckTimeoutMillis = 3000L
 
-@Obfuscate
 @Suppress("PrivatePropertyName")
 open class MainActivity : AppCompatActivity() {
     //检测Prefs状态

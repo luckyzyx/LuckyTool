@@ -16,7 +16,6 @@ import com.highcapable.yukihookapi.extension.kavaref.toClassOrNull
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.highcapable.yukihookapi.hook.log.YLog
 import com.luckyzyx.luckytool.utils.ModulePrefs
-import org.lsposed.lsparanoid.Obfuscate
 
 /**
  * 状态栏图标位置排序（左 / 右两区域，区域内可排序、可跨区搬运）。
@@ -72,7 +71,6 @@ import org.lsposed.lsparanoid.Obfuscate
  * 运行期改动由 dataChannel 推送，重排后调用 `refreshStatusBarIconList()` 重建图标 view 立即生效。
  */
 @SuppressLint("StaticFieldLeak")
-@Obfuscate
 object StatusBarIconOrder : YukiBaseHooker() {
 
     /** 右区顺序（逗号分隔的槽位名；空 = 宿主默认顺序） */

@@ -9,9 +9,7 @@ import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.dp
 import com.luckyzyx.luckytool.utils.getScreenOrientation
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object EnableNotificationSideSpacing : YukiBaseHooker() {
 
     @SuppressLint("DiscouragedApi")

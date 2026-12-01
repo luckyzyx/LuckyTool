@@ -7,7 +7,6 @@ import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.ModulePrefs
-import org.lsposed.lsparanoid.Obfuscate
 
 /**
  * 隐藏应用详情页的"归档"按钮（settings 进程）
@@ -32,7 +31,6 @@ import org.lsposed.lsparanoid.Obfuscate
  * 的双参重载，adaptor 直接调双参那个；只按方法名取第一个会命中没人调用的单参薄壳，hook 就形同失效。
  * 所以按参数个数把已知重载都挂上，哪个被调用都拦得住。
  */
-@Obfuscate
 object DisableAppArchiveButton : YukiBaseHooker() {
 
     override fun onHook() {

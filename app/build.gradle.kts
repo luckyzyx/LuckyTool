@@ -6,13 +6,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.lsplugin.resopt)
-    alias(libs.plugins.lsplugin.lsparanoid)
     alias(libs.plugins.kotlin.serialization)
-}
-
-lsparanoid {
-    includeDependencies = false
-    variantFilter = { variant -> variant.name == "release" }
 }
 
 android {

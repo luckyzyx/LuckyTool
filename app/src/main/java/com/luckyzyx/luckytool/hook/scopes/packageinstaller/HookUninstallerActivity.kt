@@ -11,11 +11,9 @@ import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
 import com.luckyzyx.luckytool.utils.ModulePrefs
-import org.lsposed.lsparanoid.Obfuscate
 import org.luckypray.dexkit.DexKitBridge
 import org.luckypray.dexkit.result.MethodData
 
-@Obfuscate
 class HookUninstallerActivity(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
 
     val autoUninstall = preferences(ModulePrefs).getBoolean("auto_click_uninstall_button", false)

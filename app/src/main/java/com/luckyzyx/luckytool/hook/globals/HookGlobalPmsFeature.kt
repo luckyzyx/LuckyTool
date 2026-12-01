@@ -6,9 +6,7 @@ import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.getOSVersionCode
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object HookGlobalPmsFeature : YukiBaseHooker() {
     override fun onHook() {
         val osCode = getOSVersionCode
@@ -18,7 +16,6 @@ object HookGlobalPmsFeature : YukiBaseHooker() {
         loadHooker(PmsFeature(list))
     }
 
-    @Obfuscate
     class PmsFeature(private val features: Map<String, Boolean>) : YukiBaseHooker() {
         override fun onHook() {
             //Source PackageManagerService

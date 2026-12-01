@@ -8,9 +8,7 @@ import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.getOSVersionCode
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object RemoveSmallWindowReplyWhitelist : YukiBaseHooker() {
     override fun onHook() {
         val osCode = getOSVersionCode
@@ -18,7 +16,6 @@ object RemoveSmallWindowReplyWhitelist : YukiBaseHooker() {
         else loadHooker(SmallWindowReplyWhitelistV14)
     }
 
-    @Obfuscate
     object SmallWindowReplyWhitelist : YukiBaseHooker() {
         override fun onHook() {
             //Source HeadsUpToZoomUtils
@@ -30,7 +27,6 @@ object RemoveSmallWindowReplyWhitelist : YukiBaseHooker() {
         }
     }
 
-    @Obfuscate
     object SmallWindowReplyWhitelistV14 : YukiBaseHooker() {
         override fun onHook() {
             var set: Set<String> =

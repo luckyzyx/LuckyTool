@@ -5,9 +5,7 @@ import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.ModulePrefs
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object ForceEnable32BitSupport : YukiBaseHooker() {
     override fun onHook() {
         val isEnable = preferences(ModulePrefs).getBoolean("force_enable_32_bit_support", false)

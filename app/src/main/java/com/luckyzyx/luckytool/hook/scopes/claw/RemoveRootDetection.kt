@@ -10,10 +10,8 @@ import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.highcapable.yukihookapi.hook.log.YLog
 import com.luckyzyx.luckytool.utils.ModulePrefs
-import org.lsposed.lsparanoid.Obfuscate
 import org.luckypray.dexkit.DexKitBridge
 
-@Obfuscate
 class RemoveRootDetection(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
     override fun onHook() {
         var isEnable = preferences(ModulePrefs).getBoolean("remove_root_detection", false)

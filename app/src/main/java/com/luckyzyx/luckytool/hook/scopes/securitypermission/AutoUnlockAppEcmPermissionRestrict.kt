@@ -6,9 +6,7 @@ import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.EcmUtils
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object AutoUnlockAppEcmPermissionRestrict : YukiBaseHooker() {
     override fun onHook() {
         //Source PermissionGroupsActivity

@@ -23,7 +23,6 @@ lucide-icons = "2.2.1"
 libsu = "6.0.0"
 coil = "3.6.3"
 markwon = "4.6.2"
-lsparanoid = "0.6.0"
 
 junit = "4.13.2"
 robolectric = "4.18.1"
@@ -38,7 +37,6 @@ ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 
 lsplugin-resopt = { id = "org.lsposed.lsplugin.resopt", version = "1.6" }
-lsplugin-lsparanoid = { id = "org.lsposed.lsparanoid", version.ref = "lsparanoid" }
 
 [libraries]
 libxposed-api = { group = "io.github.libxposed", name = "api", version = "102.0.0" }

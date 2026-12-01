@@ -6,13 +6,11 @@ import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.toClassOrNull
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.ModulePrefs
-import org.lsposed.lsparanoid.Obfuscate
 
 /**
  * 全景工作台（平板三分屏）：开关打开时把 system_server 侧的分支判定伪装成平板，
  * 并把布局策略固定为 TabletCanvasLayoutPolicy、窗口数上限取用户配置。
  */
-@Obfuscate
 object PanoramaWorkStation : YukiBaseHooker() {
 
     override fun onHook() {
@@ -25,7 +23,6 @@ object PanoramaWorkStation : YukiBaseHooker() {
     }
 
     /** 全景工作台分支判定：平板/全景为真，折叠/小屏为假 */
-    @Obfuscate
     class HookPanoramaWorkBranch : YukiBaseHooker() {
         override fun onHook() {
             "com.android.server.wm.OplusPanoramaWorkBranchUtil".toClassOrNull()?.resolve()?.apply {
@@ -72,7 +69,6 @@ object PanoramaWorkStation : YukiBaseHooker() {
     }
 
     /** 布局策略固定为平板 + 收起 12 号 zoom 窗口 */
-    @Obfuscate
     class HookFlexibleWindow : YukiBaseHooker() {
         override fun onHook() {
             "com.android.server.wm.FlexibleWindowManagerService".toClassOrNull()?.resolve()?.apply {
@@ -104,7 +100,6 @@ object PanoramaWorkStation : YukiBaseHooker() {
     }
 
     /** 关闭「小窗切换到全屏」feature，并清掉启动期缓存的静态开关 */
-    @Obfuscate
     class HookMiniWindowFeature : YukiBaseHooker() {
         override fun onHook() {
             "com.oplus.content.OplusFeatureConfigManager".toClassOrNull()?.resolve()?.apply {
@@ -143,7 +138,6 @@ object PanoramaWorkStation : YukiBaseHooker() {
     }
 
     /** zoom 能力开关强制打开 */
-    @Obfuscate
     class HookZoomWindow : YukiBaseHooker() {
         override fun onHook() {
             "com.android.server.wm.OplusZoomWindowConfig".toClassOrNull()?.resolve()?.apply {
@@ -162,7 +156,6 @@ object PanoramaWorkStation : YukiBaseHooker() {
     }
 
     /** 布局策略判定 + 竖屏三屏方向 */
-    @Obfuscate
     class HookCanvasLayout : YukiBaseHooker() {
         override fun onHook() {
             "com.oplus.flexiblewindow.CanvasCalculateLayoutRect".toClassOrNull()?.resolve()?.apply {

@@ -8,9 +8,7 @@ import com.highcapable.kavaref.extension.isNotSubclassOf
 import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object EnableAutoCloseFolder : YukiBaseHooker() {
     /** 宿主没有声明文件夹类型位时的取值，与 Folder.isOfType 的判据（type and 1）一致 */
     private const val FOLDER_TYPE = 1

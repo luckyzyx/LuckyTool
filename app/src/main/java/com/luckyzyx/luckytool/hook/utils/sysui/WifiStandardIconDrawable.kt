@@ -8,7 +8,6 @@ import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
-import org.lsposed.lsparanoid.Obfuscate
 
 /**
  * 用系统字体绘制 Wi-Fi 标准数字（4 / 5 / 6 / 7），不再依赖模块里的矢量资源。
@@ -17,7 +16,6 @@ import org.lsposed.lsparanoid.Obfuscate
  * 字高约 5.5，这里换算成 22:17 视口内的相对位置；字号取高度的 0.45（系统字体数字高约 0.72em）。
  * 颜色跟随 ImageView 给的 tint，没有 tint 时用白色。
  */
-@Obfuscate
 class WifiStandardIconDrawable(
     private val digit: Char,
     private val widthPx: Int,

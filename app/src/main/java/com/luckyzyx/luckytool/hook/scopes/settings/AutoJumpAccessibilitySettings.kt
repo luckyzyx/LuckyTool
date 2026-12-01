@@ -11,9 +11,7 @@ import com.highcapable.kavaref.extension.createInstance
 import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object AutoJumpAccessibilitySettings : YukiBaseHooker() {
     override fun onHook() {
         //Source SettingsActivity

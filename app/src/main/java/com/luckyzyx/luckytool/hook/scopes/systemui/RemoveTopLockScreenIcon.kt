@@ -7,9 +7,7 @@ import com.highcapable.kavaref.extension.VariousClass
 import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.toClassOrNull
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object RemoveTopLockScreenIcon : YukiBaseHooker() {
     override fun onHook() {
         //Source LockIcon (C12 C13唯一实现)

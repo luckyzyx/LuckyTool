@@ -5,7 +5,6 @@ import com.luckyzyx.luckytool.hook.scopes.metis.MetisLog
 import com.luckyzyx.luckytool.hook.scopes.metis.MetisPolicy
 import com.luckyzyx.luckytool.hook.scopes.metis.MetisSettings
 import com.luckyzyx.luckytool.hook.scopes.metis.MetisTextIntentHook
-import org.lsposed.lsparanoid.Obfuscate
 
 /**
  * 流体云（com.oplus.metis）卡片重定向的装载入口。
@@ -17,7 +16,6 @@ import org.lsposed.lsparanoid.Obfuscate
  * 总开关这里只读一次决定是否装载，改完需要重启目标进程（流体云进程由系统托管，
  * 用户下次拉起卡片时会重新走这条路径）；目标浏览器与各规则开关在拦截器里读，改完即时生效。
  */
-@Obfuscate
 object HookMetis : YukiBaseHooker() {
 
     override fun onHook() {

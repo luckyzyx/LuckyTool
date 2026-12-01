@@ -8,9 +8,7 @@ import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.ModulePrefs
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object SetAodTypefaceMode : YukiBaseHooker() {
     override fun onHook() {
         val typefaceMode = preferences(ModulePrefs).getString("set_aod_typeface_mode", "0")

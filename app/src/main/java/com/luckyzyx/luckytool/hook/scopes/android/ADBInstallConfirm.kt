@@ -6,9 +6,7 @@ import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.ModulePrefs
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object ADBInstallConfirm : YukiBaseHooker() {
     override fun onHook() {
         val isEnable = preferences(ModulePrefs).getBoolean("remove_adb_install_confirm", false)

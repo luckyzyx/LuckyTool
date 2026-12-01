@@ -7,11 +7,9 @@ import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.extension.kavaref.toClassOrNull
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
-import org.lsposed.lsparanoid.Obfuscate
 import org.luckypray.dexkit.DexKitBridge
 import java.util.concurrent.atomic.AtomicBoolean
 
-@Obfuscate
 class RemoveMarketSplashPageAppRecommend(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
     override fun onHook() {
         val isV4 = "com.heytap.cdo.splash.domain.dto.v4.SplashDtoV4".toClassOrNull() != null
@@ -19,7 +17,6 @@ class RemoveMarketSplashPageAppRecommend(val dexKitBridge: DexKitBridge) : YukiB
         else loadHooker(MarketSplashPageV2(dexKitBridge))
     }
 
-    @Obfuscate
     class MarketSplashPageV4(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
         override fun onHook() {
             val splashDto = "com.heytap.cdo.splash.domain.dto.v4.SplashDtoV4"
@@ -61,7 +58,6 @@ class RemoveMarketSplashPageAppRecommend(val dexKitBridge: DexKitBridge) : YukiB
         }
     }
 
-    @Obfuscate
     class MarketSplashPageV2(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
         override fun onHook() {
             val splashDto = "com.heytap.cdo.splash.domain.dto.v2.SplashDto"

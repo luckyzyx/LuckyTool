@@ -63,7 +63,6 @@ import com.luckyzyx.luckytool.hook.scopes.otherapp.HookADM
 import com.luckyzyx.luckytool.hook.scopes.otherapp.HookAlphaBackupPro
 import com.luckyzyx.luckytool.hook.scopes.otherapp.HookFakeGpsJoyStick
 import com.luckyzyx.luckytool.hook.scopes.otherapp.HookKsWeb
-import org.lsposed.lsparanoid.Obfuscate
 import java.io.File
 
 @YukiHookLibXposedEntry(
@@ -146,7 +145,6 @@ import java.io.File
         "com.theappninjas.fakegpsjoystick",
     ],
 )
-@Obfuscate
 class MainHook : YukiHookXposedModule {
 
     override fun onInit() = configure {

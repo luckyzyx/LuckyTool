@@ -18,17 +18,14 @@ import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
 import com.luckyzyx.luckytool.utils.getOSVersionCode
-import org.lsposed.lsparanoid.Obfuscate
 import org.luckypray.dexkit.DexKitBridge
 
-@Obfuscate
 class EnableGoogleAutoFill(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
     override fun onHook() {
         if (getOSVersionCode >= 30) loadHooker(GoogleAutoFill)
         else loadHooker(GoogleAutoFillV13(dexKitBridge))
     }
 
-    @Obfuscate
     object GoogleAutoFill : YukiBaseHooker() {
         override fun onHook() {
             //Source DefaultAppInfo
@@ -105,7 +102,6 @@ class EnableGoogleAutoFill(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
         }
     }
 
-    @Obfuscate
     class GoogleAutoFillV13(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
         override fun onHook() {
             //Source DefaultAppInfo

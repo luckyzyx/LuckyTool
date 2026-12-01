@@ -5,9 +5,7 @@ import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.ModulePrefs
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object HookLauncherFeatureFlags : YukiBaseHooker() {
     override fun onHook() {
         val twoLine = preferences(ModulePrefs).getBoolean("enable_drawer_layout_double_line_names", false)

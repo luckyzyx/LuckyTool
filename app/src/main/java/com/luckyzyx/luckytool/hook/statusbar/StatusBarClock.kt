@@ -21,13 +21,11 @@ import com.luckyzyx.luckytool.utils.getOSVersionCode
 import com.luckyzyx.luckytool.utils.is24
 import com.luckyzyx.luckytool.utils.isZh
 import com.luckyzyx.luckytool.utils.safeOfNull
-import org.lsposed.lsparanoid.Obfuscate
 import java.util.Calendar
 import java.util.Date
 import java.util.Timer
 import java.util.TimerTask
 
-@Obfuscate
 class StatusBarClock : YukiBaseHooker() {
 
     val clockMode = preferences(ModulePrefs).getString("statusbar_clock_mode", "0")

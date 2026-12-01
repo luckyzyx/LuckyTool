@@ -7,9 +7,7 @@ import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.getOSVersionCode
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object RemoveStatusBarSecurePayment : YukiBaseHooker() {
     override fun onHook() {
         val osCode = getOSVersionCode
@@ -17,7 +15,6 @@ object RemoveStatusBarSecurePayment : YukiBaseHooker() {
         else loadHooker(StatusBarSecurePaymentV16)
     }
 
-    @Obfuscate
     object StatusBarSecurePayment : YukiBaseHooker() {
         override fun onHook() {
             //Source SecurePaymentRepository
@@ -33,7 +30,6 @@ object RemoveStatusBarSecurePayment : YukiBaseHooker() {
         }
     }
 
-    @Obfuscate
     object StatusBarSecurePaymentV16 : YukiBaseHooker() {
         override fun onHook() {
             //Source SecurePaymentController

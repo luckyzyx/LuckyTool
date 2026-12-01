@@ -5,9 +5,7 @@ import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.ModulePrefs
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object ScrollToTopWhiteList : YukiBaseHooker() {
     override fun onHook() {
         val mode = preferences(ModulePrefs).getString("set_click_statusbar_scroll_to_top_mode", "0")

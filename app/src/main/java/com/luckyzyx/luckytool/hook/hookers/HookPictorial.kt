@@ -5,9 +5,7 @@ import com.luckyzyx.luckytool.hook.scopes.pictorial.RemoveImageSaveWaterMark
 import com.luckyzyx.luckytool.hook.scopes.pictorial.RemoveVideoSaveWaterMark
 import com.luckyzyx.luckytool.utils.DexkitUtils
 import com.luckyzyx.luckytool.utils.ModulePrefs
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object HookPictorial : YukiBaseHooker() {
     override fun onHook() {
         DexkitUtils.create(appInfo.sourceDir) { dexKitBridge ->

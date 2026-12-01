@@ -5,9 +5,7 @@ import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.hookAll
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 class HookSystemProperties(private val props: Map<String, Any>) : YukiBaseHooker() {
     override fun onHook() {
         if (props.isEmpty()) return

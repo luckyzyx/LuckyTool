@@ -10,7 +10,6 @@ import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.highcapable.yukihookapi.hook.log.YLog
 import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
 import com.luckyzyx.luckytool.utils.ModulePrefs
-import org.lsposed.lsparanoid.Obfuscate
 import org.luckypray.dexkit.DexKitBridge
 import org.luckypray.dexkit.query.enums.StringMatchType
 
@@ -43,7 +42,6 @@ import org.luckypray.dexkit.query.enums.StringMatchType
  * 刻意不碰 `utils.h.j()`（折叠判断被分屏键盘、悬浮工具栏复用，`b()` 拦截后已无需它）与
  * `reflect.a.v()`（版本号还喂给 appcompat、应用更新等处，改它风险大于收益）。
  */
-@Obfuscate
 class ForceEnableOplusKeyboardBlur(private val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
 
     companion object {

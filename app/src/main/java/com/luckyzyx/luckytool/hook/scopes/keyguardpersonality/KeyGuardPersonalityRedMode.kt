@@ -5,9 +5,7 @@ import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.ModulePrefs
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object KeyGuardPersonalityRedMode : YukiBaseHooker() {
     override fun onHook() {
         var redMode = preferences(ModulePrefs).getString("lock_screen_clock_redone_mode", "0")

@@ -8,7 +8,6 @@ import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.ModulePrefs
-import org.lsposed.lsparanoid.Obfuscate
 
 /**
  * 《自动释放应用空间》默认关闭（空间不足时自动卸载应用但保留数据）
@@ -27,7 +26,6 @@ import org.lsposed.lsparanoid.Obfuscate
  * 设置侧开关（OplusHibernationSwitchPreferenceController）写的是同一个 op，
  * 用户手动打开后 op = 0，本判定放行，行为闭环。
  */
-@Obfuscate
 object DisableAppArchiving : YukiBaseHooker() {
 
     private const val TAG = "LuckyTool_DisableAppArchiving"

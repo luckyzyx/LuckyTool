@@ -22,10 +22,8 @@ import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.dp
-import org.lsposed.lsparanoid.Obfuscate
 import kotlin.math.pow
 
-@Obfuscate
 @Suppress("MemberVisibilityCanBePrivate")
 object StatusBarNetWorkSpeed : YukiBaseHooker() {
 
@@ -34,7 +32,6 @@ object StatusBarNetWorkSpeed : YukiBaseHooker() {
         loadHooker(NetWorkSpeedView)
     }
 
-    @Obfuscate
     object NetWorkSpeedDelay : YukiBaseHooker() {
 
         /** 自定义刷新间隔：-1 表示不开启，其余按 0.1 秒为单位（见 set_network_speed_interval） */
@@ -146,7 +143,6 @@ object StatusBarNetWorkSpeed : YukiBaseHooker() {
         }
     }
 
-    @Obfuscate
     object NetWorkSpeedView : YukiBaseHooker() {
         var layoutMode = preferences(ModulePrefs).getString("statusbar_network_layout", "0")
 

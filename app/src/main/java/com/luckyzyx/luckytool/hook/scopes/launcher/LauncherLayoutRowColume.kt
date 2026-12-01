@@ -11,10 +11,8 @@ import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.getOSVersionCode
-import org.lsposed.lsparanoid.Obfuscate
 import org.luckypray.dexkit.DexKitBridge
 
-@Obfuscate
 class LauncherLayoutRowColume(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
     override fun onHook() {
         val osCode = getOSVersionCode
@@ -23,7 +21,6 @@ class LauncherLayoutRowColume(val dexKitBridge: DexKitBridge) : YukiBaseHooker()
         else loadHooker(LayoutRowColumeV15)
     }
 
-    @Obfuscate
     class LayoutRowColume(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
         override fun onHook() {
             val maxRows = preferences(ModulePrefs).getInt("launcher_layout_max_rows", 6)
@@ -174,7 +171,6 @@ class LauncherLayoutRowColume(val dexKitBridge: DexKitBridge) : YukiBaseHooker()
         }
     }
 
-    @Obfuscate
     object LayoutRowColumeV16 : YukiBaseHooker() {
         override fun onHook() {
             val maxRows = preferences(ModulePrefs).getInt("launcher_layout_max_rows", 6)
@@ -213,7 +209,6 @@ class LauncherLayoutRowColume(val dexKitBridge: DexKitBridge) : YukiBaseHooker()
         }
     }
 
-    @Obfuscate
     object LayoutRowColumeV15 : YukiBaseHooker() {
         override fun onHook() {
             //Source UiConfig

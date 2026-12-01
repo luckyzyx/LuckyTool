@@ -44,7 +44,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.lsposed.lsparanoid.Obfuscate
 
 /**
  * 可 force-stop 重启的作用域：system/android 属框架作用域，重启/优化动作不覆盖它们，只留给重载 Hooker。
@@ -64,7 +63,6 @@ internal fun scopesForReload(scopes: Array<String>): Set<String> =
         }
     }.toSet()
 
-@Obfuscate
 object RestartMenuUtils {
 
     private val TAG = "RestartMenuUtils"

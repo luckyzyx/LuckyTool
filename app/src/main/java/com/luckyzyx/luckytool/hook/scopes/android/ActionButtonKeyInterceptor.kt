@@ -19,7 +19,6 @@ import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.oplus.os.ILinearmotorVibratorService
 import com.oplus.os.LinearmotorVibrator
 import com.oplus.os.WaveformEffect
-import org.lsposed.lsparanoid.Obfuscate
 
 /**
  * 快捷键（Action Button Key）拦截
@@ -49,7 +48,6 @@ import org.lsposed.lsparanoid.Obfuscate
  * 扩展方式：新增自定义 mode 时在 takeOverType 的 when 中扩展分支并返回新的接管类型，
  * 再在对应 hook 点按接管类型执行处理逻辑
  */
-@Obfuscate
 object ActionButtonKeyInterceptor : YukiBaseHooker() {
 
     private const val TAG = "LuckyTool_ActionButtonKey"

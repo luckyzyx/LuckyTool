@@ -2,7 +2,6 @@ package com.luckyzyx.luckytool.hook.scopes.metis
 
 import java.net.URI
 import java.net.URLDecoder
-import org.lsposed.lsparanoid.Obfuscate
 
 /**
  * 流体云卡片判定用的纯规则集合：包名与协议常量、内嵌地址提取、地址合法性校验。
@@ -10,7 +9,6 @@ import org.lsposed.lsparanoid.Obfuscate
  * 全部是不带副作用的纯函数，判定的各个入口共用同一套实现，改规则只改这里。
  * 用的时候注意：任何解析失败都返回 null / false 表示「不干预」，绝不要抛出异常给宿主。
  */
-@Obfuscate
 object MetisPolicy {
     /** 流体云服务包名 */
     const val TARGET_PACKAGE = "com.oplus.metis"

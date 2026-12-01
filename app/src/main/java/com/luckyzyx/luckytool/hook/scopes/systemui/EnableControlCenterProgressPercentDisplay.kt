@@ -12,9 +12,7 @@ import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.dp
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object EnableControlCenterProgressPercentDisplay : YukiBaseHooker() {
     override fun onHook() {
         var color = preferences(ModulePrefs).getString(

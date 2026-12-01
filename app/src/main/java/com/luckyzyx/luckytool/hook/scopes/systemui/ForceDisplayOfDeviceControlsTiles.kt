@@ -6,10 +6,8 @@ import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.getOSVersionCode
-import org.lsposed.lsparanoid.Obfuscate
 import java.util.concurrent.atomic.AtomicBoolean
 
-@Obfuscate
 object ForceDisplayOfDeviceControlsTiles : YukiBaseHooker() {
     override fun onHook() {
         //Source ControlsModule

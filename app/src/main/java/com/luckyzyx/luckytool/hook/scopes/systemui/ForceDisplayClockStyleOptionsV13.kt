@@ -8,9 +8,7 @@ import com.highcapable.kavaref.extension.VariousClass
 import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object ForceDisplayClockStyleOptionsV13 : YukiBaseHooker() {
     private const val flavorTwoFeatureOption =
         "com.oplusos.systemui.common.feature.FlavorTwoFeatureOption"

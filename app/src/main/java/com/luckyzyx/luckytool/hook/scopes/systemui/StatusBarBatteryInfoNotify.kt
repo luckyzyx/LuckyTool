@@ -29,12 +29,10 @@ import com.luckyzyx.luckytool.utils.getIntProperty
 import com.luckyzyx.luckytool.utils.getOSVersionCode
 import com.luckyzyx.luckytool.utils.getStringProperty
 import com.luckyzyx.luckytool.utils.safeOf
-import org.lsposed.lsparanoid.Obfuscate
 import java.io.StringReader
 import java.util.Properties
 import kotlin.math.abs
 
-@Obfuscate
 object StatusBarBatteryInfoNotify : YukiBaseHooker() {
     //battery
     private var status: String = ""

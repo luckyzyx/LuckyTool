@@ -9,10 +9,8 @@ import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.ModulePrefs
-import org.lsposed.lsparanoid.Obfuscate
 import java.io.File
 
-@Obfuscate
 object EnableRandomTextOnAod : YukiBaseHooker() {
     override fun onHook() {
         val mode = preferences(ModulePrefs).getString("set_random_text_display_mode", "0")

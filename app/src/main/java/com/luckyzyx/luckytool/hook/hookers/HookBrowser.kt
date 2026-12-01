@@ -7,9 +7,7 @@ import com.luckyzyx.luckytool.hook.scopes.browser.RemoveBrowserSearchBarAppPromo
 import com.luckyzyx.luckytool.hook.scopes.browser.RemoveBrowserWindowLimitNumber
 import com.luckyzyx.luckytool.utils.DexkitUtils
 import com.luckyzyx.luckytool.utils.ModulePrefs
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object HookBrowser : YukiBaseHooker() {
     override fun onHook() {
         DexkitUtils.create(appInfo.sourceDir) { dexKitBridge ->

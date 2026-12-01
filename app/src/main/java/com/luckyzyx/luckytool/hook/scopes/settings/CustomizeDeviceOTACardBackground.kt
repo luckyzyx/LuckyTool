@@ -30,11 +30,9 @@ import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.dp
 import com.luckyzyx.luckytool.utils.getOSVersionCode
 import com.luckyzyx.luckytool.utils.safeOfNull
-import org.lsposed.lsparanoid.Obfuscate
 import java.io.File
 import java.lang.ref.WeakReference
 
-@Obfuscate
 object CustomizeDeviceOTACardBackground : YukiBaseHooker() {
 
     //拦截 MediaPlayer.setOnCompletionListener 时，内部还要再调一次真注册，用它挡住自递归

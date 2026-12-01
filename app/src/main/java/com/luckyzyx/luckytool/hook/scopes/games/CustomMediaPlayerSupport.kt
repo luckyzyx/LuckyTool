@@ -9,10 +9,8 @@ import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.highcapable.yukihookapi.hook.log.YLog
 import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
 import com.luckyzyx.luckytool.utils.ModulePrefs
-import org.lsposed.lsparanoid.Obfuscate
 import org.luckypray.dexkit.DexKitBridge
 
-@Obfuscate
 class CustomMediaPlayerSupport(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
     override fun onHook() {
         val set = preferences(ModulePrefs).getStringSet("custom_media_player_support_list", ArraySet())

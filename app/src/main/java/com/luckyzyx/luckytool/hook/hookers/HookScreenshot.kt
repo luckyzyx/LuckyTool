@@ -7,9 +7,7 @@ import com.luckyzyx.luckytool.hook.scopes.screenshot.EnablePNGSaveFormat
 import com.luckyzyx.luckytool.hook.utils.getAppVerInfo
 import com.luckyzyx.luckytool.utils.DexkitUtils
 import com.luckyzyx.luckytool.utils.ModulePrefs
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object HookScreenshot : YukiBaseHooker() {
     override fun onHook() {
         val appVer = preferences(ModulePrefs).getAppVerInfo(packageName)

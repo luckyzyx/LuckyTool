@@ -9,11 +9,9 @@ import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.ModulePrefs
-import org.lsposed.lsparanoid.Obfuscate
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** 恢复 APK 的原生默认应用选择，不改写 Intent、调用方身份或 URI 授权。 */
-@Obfuscate
 object AllowThirdPartyInstaller : YukiBaseHooker() {
     override fun onHook() {
         val enabled = AtomicBoolean(

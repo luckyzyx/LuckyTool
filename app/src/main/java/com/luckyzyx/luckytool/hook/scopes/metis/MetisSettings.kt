@@ -2,7 +2,6 @@ package com.luckyzyx.luckytool.hook.scopes.metis
 
 import com.highcapable.yukihookapi.hook.param.PackageParam
 import com.luckyzyx.luckytool.utils.ModulePrefs
-import org.lsposed.lsparanoid.Obfuscate
 
 /**
  * 流体云 hook 的偏好读取入口。
@@ -11,7 +10,6 @@ import org.lsposed.lsparanoid.Obfuscate
  * 目标浏览器与各规则开关在拦截器执行时读，改完即时生效 ——
  * 所以这里的读取方法都要传入当前 hooker 实例（PackageParam），不要提前缓存成常量。
  */
-@Obfuscate
 object MetisSettings {
     const val KEY_REDIRECT_ENABLED = "metis_redirect_enabled"
     const val KEY_TARGET_BROWSER = "metis_target_browser"

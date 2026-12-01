@@ -4,9 +4,7 @@ import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.hook.scopes.speechassist.ForceEnableAISpeechAssistCall
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.getOSVersionCode
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object HookSpeechAssist : YukiBaseHooker() {
     override fun onHook() {
         val osCode = getOSVersionCode

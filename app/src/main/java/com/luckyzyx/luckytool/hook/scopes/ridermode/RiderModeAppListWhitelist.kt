@@ -10,7 +10,6 @@ import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
-import org.lsposed.lsparanoid.Obfuscate
 import org.luckypray.dexkit.DexKitBridge
 
 /**
@@ -20,7 +19,6 @@ import org.luckypray.dexkit.DexKitBridge
  *   这里保留官方名单条目（含原分区），把不在名单内的可启动应用追加到「其他」分区。
  * 混淆目标全部用 DexKit 按类内唯一字符串运行时定位，不写死混淆后的类名/方法名。
  */
-@Obfuscate
 class RiderModeAppListWhitelist(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
 
     override fun onHook() {

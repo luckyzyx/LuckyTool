@@ -13,9 +13,7 @@ import com.luckyzyx.luckytool.utils.A13
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.SDK
 import com.luckyzyx.luckytool.utils.safeOfNull
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object PageIndicator : YukiBaseHooker() {
 
     // 指示器上按下后移动超过这个距离才算「滑动」，避免把点击当成拖动

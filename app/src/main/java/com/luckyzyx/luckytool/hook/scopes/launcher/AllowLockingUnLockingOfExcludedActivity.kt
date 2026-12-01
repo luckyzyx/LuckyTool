@@ -10,7 +10,6 @@ import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.highcapable.yukihookapi.hook.log.YLog
 import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
-import org.lsposed.lsparanoid.Obfuscate
 import org.luckypray.dexkit.DexKitBridge
 
 /**
@@ -24,7 +23,6 @@ import org.luckypray.dexkit.DexKitBridge
  * 签名落空时再回退到旧版本的类名 + 方法名。
  * 两条路都落空时只记日志：这里抛出的异常会中断 HookLauncher 后续 hooker 的装载。
  */
-@Obfuscate
 class AllowLockingUnLockingOfExcludedActivity(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
 
     companion object {

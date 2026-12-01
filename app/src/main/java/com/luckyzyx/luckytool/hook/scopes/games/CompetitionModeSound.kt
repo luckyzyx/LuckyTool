@@ -10,10 +10,8 @@ import com.highcapable.yukihookapi.extension.kavaref.hookAll
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
-import org.lsposed.lsparanoid.Obfuscate
 import org.luckypray.dexkit.DexKitBridge
 
-@Obfuscate
 class CompetitionModeSound(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
     val key = "remove_competition_mode_sound"
     override fun onHook() {

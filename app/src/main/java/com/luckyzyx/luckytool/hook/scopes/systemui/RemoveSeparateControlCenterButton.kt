@@ -9,9 +9,7 @@ import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.hook.utils.FlowUtils
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.getOSVersionCode
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object RemoveSeparateControlCenterButton : YukiBaseHooker() {
     override fun onHook() {
         val osCode = getOSVersionCode
@@ -23,7 +21,6 @@ object RemoveSeparateControlCenterButton : YukiBaseHooker() {
         }
     }
 
-    @Obfuscate
     object RemoveSeparateControlCenterSettingsButton : YukiBaseHooker() {
         override fun onHook() {
             //Source OplusSeparateSettingsEntranceInteractor
@@ -44,7 +41,6 @@ object RemoveSeparateControlCenterButton : YukiBaseHooker() {
         }
     }
 
-    @Obfuscate
     object SeparateControlCenterButton : YukiBaseHooker() {
         override fun onHook() {
             val osCode = getOSVersionCode
@@ -93,7 +89,6 @@ object RemoveSeparateControlCenterButton : YukiBaseHooker() {
         }
     }
 
-    @Obfuscate
     object SeparateControlCenterButtonV15 : YukiBaseHooker() {
         override fun onHook() {
             val hideEdit =

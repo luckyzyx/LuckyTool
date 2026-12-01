@@ -7,7 +7,6 @@ import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.highcapable.yukihookapi.hook.log.YLog
-import org.lsposed.lsparanoid.Obfuscate
 import kotlin.reflect.KClass
 
 /**
@@ -16,7 +15,6 @@ import kotlin.reflect.KClass
  * 控制器的两个禁网入口第一个参数都是 restricted，true 表示禁网。把它改成 false 后控制器改为「清除禁网策略」，
  * 其余逻辑（包括用户手动改过的包）仍然照常执行，所以这里只改写参数、必须继续执行原方法，不能把原方法跳过。
  */
-@Obfuscate
 object KeepGoogleServicesNetwork : YukiBaseHooker() {
 
     /**

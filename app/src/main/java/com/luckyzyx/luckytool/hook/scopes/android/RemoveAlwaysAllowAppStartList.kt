@@ -7,9 +7,7 @@ import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.highcapable.yukihookapi.hook.log.YLog
 import com.luckyzyx.luckytool.utils.ModulePrefs
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object RemoveAlwaysAllowAppStartList : YukiBaseHooker() {
     override fun onHook() {
         val isEnable = preferences(ModulePrefs).getBoolean("enable_always_allow_app_start_dialog", false)

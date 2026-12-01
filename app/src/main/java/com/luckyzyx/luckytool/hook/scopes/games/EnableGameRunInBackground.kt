@@ -12,10 +12,8 @@ import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
 import com.luckyzyx.luckytool.utils.IntentUtils
 import com.luckyzyx.luckytool.utils.getOSVersionCode
 import com.luckyzyx.luckytool.utils.startMirageWindow
-import org.lsposed.lsparanoid.Obfuscate
 import org.luckypray.dexkit.DexKitBridge
 
-@Obfuscate
 class EnableGameRunInBackground(
     private val appVer: AppVerInfo?, val dexKitBridge: DexKitBridge
 ) : YukiBaseHooker() {

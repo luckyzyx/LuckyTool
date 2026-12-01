@@ -6,9 +6,7 @@ import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.ModulePrefs
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object CustomMusicFluidCloudWhitelist : YukiBaseHooker() {
     override fun onHook() {
         val disabled = preferences(ModulePrefs).getBoolean("disable_music_fluid_cloud_display", false)

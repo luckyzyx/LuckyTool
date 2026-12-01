@@ -14,12 +14,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.ui.compose.components.currentDialogStyle
-import org.lsposed.lsparanoid.Obfuscate
 
 /**
  * 捐赠二维码 Compose 对话框
  */
-@Obfuscate
 object DonateUtils {
 
     /**

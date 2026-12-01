@@ -11,10 +11,8 @@ import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.getOSVersionCode
 import com.oplus.multiapp.OplusMultiAppManager
-import org.lsposed.lsparanoid.Obfuscate
 import org.luckypray.dexkit.DexKitBridge
 
-@Obfuscate
 class HookAppBadge(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
     override fun onHook() {
         val osCode = getOSVersionCode
@@ -22,7 +20,6 @@ class HookAppBadge(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
         else loadHooker(AppBadgeC13)
     }
 
-    @Obfuscate
     class AppBadge(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
         override fun onHook() {
             val osCode = getOSVersionCode
@@ -116,7 +113,6 @@ class HookAppBadge(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
         }
     }
 
-    @Obfuscate
     object AppBadgeC13 : YukiBaseHooker() {
         override fun onHook() {
             val isShortcut = preferences(ModulePrefs).getBoolean("remove_app_shortcut_badge", false)

@@ -8,9 +8,7 @@ import com.highcapable.yukihookapi.extension.kavaref.toClassOrNull
 import com.highcapable.yukihookapi.hook.core.YukiHookCreator
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.ModulePrefs
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object HookCameraConfig : YukiBaseHooker() {
     override fun onHook() {
         val list = ArrayMap<String, Any>().apply {
@@ -157,7 +155,6 @@ object HookCameraConfig : YukiBaseHooker() {
         loadHooker(HookCameraVendorTag(list))
     }
 
-    @Obfuscate
     private class HookCameraVendorTag(val tags: Map<String, Any>) : YukiBaseHooker() {
 
         companion object {

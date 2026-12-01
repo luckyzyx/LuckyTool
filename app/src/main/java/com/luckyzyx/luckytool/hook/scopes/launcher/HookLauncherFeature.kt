@@ -9,7 +9,6 @@ import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.getOSVersionCode
-import org.lsposed.lsparanoid.Obfuscate
 import org.luckypray.dexkit.DexKitBridge
 
 class HookLauncherFeature(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
@@ -22,7 +21,6 @@ class HookLauncherFeature(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
         if (osCode >= 34) loadHooker(HookAppFeature(dexKitBridge))
     }
 
-    @Obfuscate
     class HookAppFeature(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
         override fun onHook() {
             val disableAutoSwitch =
@@ -124,7 +122,6 @@ class HookLauncherFeature(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
         }
     }
 
-    @Obfuscate
     class HookFeatureOption(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
         override fun onHook() {
             val appUpdateDot =
@@ -198,7 +195,6 @@ class HookLauncherFeature(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
         }
     }
 
-    @Obfuscate
     class HookLauncherSettings(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
         override fun onHook() {
             val appUpdateDot = preferences(ModulePrefs).getBoolean("enable_display_app_update_dot", false)

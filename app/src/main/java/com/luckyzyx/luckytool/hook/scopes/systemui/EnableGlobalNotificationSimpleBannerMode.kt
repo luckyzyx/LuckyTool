@@ -5,9 +5,7 @@ import com.highcapable.kavaref.extension.VariousClass
 import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object EnableGlobalNotificationSimpleBannerMode : YukiBaseHooker() {
     override fun onHook() {
         //Source FullScreenBannerHelper -> simple_banner_switch_state

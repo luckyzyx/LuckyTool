@@ -7,10 +7,8 @@ import com.luckyzyx.luckytool.hook.scopes.systemui.RemoveBackGestureConfirmation
 import com.luckyzyx.luckytool.hook.scopes.systemui.RemoveRotateScreenButton
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.getOSVersionCode
-import org.lsposed.lsparanoid.Obfuscate
 import org.luckypray.dexkit.DexKitBridge
 
-@Obfuscate
 class HookSystemUIGesture(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
     override fun onHook() {
         val osCode = getOSVersionCode

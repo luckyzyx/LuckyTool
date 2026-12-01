@@ -12,14 +12,12 @@ import com.luckyzyx.luckytool.ui.compose.PageRoute
 import com.luckyzyx.luckytool.ui.compose.pages.ThemeScreen
 import com.luckyzyx.luckytool.ui.theme.AppTheme
 import com.luckyzyx.luckytool.utils.ThemeUtils
-import org.lsposed.lsparanoid.Obfuscate
 
 /**
  * 二级页宿主：主题设置页与全部功能页共用一个 Activity，
  * 由 intent extra 决定本次实例渲染哪个页面；子页跳转再叠一个同类实例压栈，
  * 返回即 finish()，转场交给系统 Activity 动画。
  */
-@Obfuscate
 class PageActivity : AppCompatActivity() {
 
     companion object {

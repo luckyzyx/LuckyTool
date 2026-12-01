@@ -3,7 +3,6 @@ package com.luckyzyx.luckytool.hook.scopes.metis
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.resolver.FieldResolver
 import com.highcapable.kavaref.resolver.MethodResolver
-import org.lsposed.lsparanoid.Obfuscate
 
 /**
  * 流体云 TextIntent bean 的反射访问封装。
@@ -14,7 +13,6 @@ import org.lsposed.lsparanoid.Obfuscate
  *
  * 缓存里只放解析结果：解析器绑定实例后不能复用，每次取值都用 `copy()` 重新绑定。
  */
-@Obfuscate
 class ReflectedTextIntent private constructor(
     private val bean: Any,
     private val accessors: Accessors

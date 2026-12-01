@@ -9,9 +9,7 @@ import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.LogUtils
 import com.luckyzyx.luckytool.utils.startMirageWindow
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object RunFloatingWindowTasksInForeground : YukiBaseHooker() {
 
     private const val TAG = "MirageHangUp"

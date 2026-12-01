@@ -7,9 +7,7 @@ import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.A14
 import com.luckyzyx.luckytool.utils.SDK
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object ShowChargingRipple : YukiBaseHooker() {
     override fun onHook() {
         //Source WiredChargingRippleController -> flag_charging_ripple

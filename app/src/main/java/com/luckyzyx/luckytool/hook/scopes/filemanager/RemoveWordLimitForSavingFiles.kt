@@ -7,10 +7,8 @@ import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
 import com.luckyzyx.luckytool.utils.getOSVersionCode
-import org.lsposed.lsparanoid.Obfuscate
 import org.luckypray.dexkit.DexKitBridge
 
-@Obfuscate
 class RemoveWordLimitForSavingFiles(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
     override fun onHook() {
         val osCode = getOSVersionCode
@@ -19,7 +17,6 @@ class RemoveWordLimitForSavingFiles(val dexKitBridge: DexKitBridge) : YukiBaseHo
 
     }
 
-    @Obfuscate
     class WordLimitForSavingFiles(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
         override fun onHook() {
             //Source PickerInputView
@@ -60,7 +57,6 @@ class RemoveWordLimitForSavingFiles(val dexKitBridge: DexKitBridge) : YukiBaseHo
         }
     }
 
-    @Obfuscate
     class WordLimitForSavingFilesV16(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
         override fun onHook() {
             //Source ActionModeController（c16 及以下：限制字段在控制器，构造器 1 参）

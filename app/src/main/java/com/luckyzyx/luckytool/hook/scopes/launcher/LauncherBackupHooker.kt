@@ -42,7 +42,6 @@ import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.SnapshotCandidate
 import org.json.JSONArray
 import org.json.JSONObject
-import org.lsposed.lsparanoid.Obfuscate
 import java.io.File
 import java.util.concurrent.Executors
 
@@ -64,7 +63,6 @@ import java.util.concurrent.Executors
  *  uri 是 app 侧 FileProvider 的 content uri，app 已 grantUriPermission 把读/写权限授予桌面包名。
  * 没有回传：结果只落桌面 toast + 日志，app 侧靠备份文件长度判断 hook 是否真的执行。
  */
-@Obfuscate
 object LauncherBackupHooker : YukiBaseHooker() {
 
     private const val TAG = "LauncherBackup"

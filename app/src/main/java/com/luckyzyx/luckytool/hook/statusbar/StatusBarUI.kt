@@ -5,9 +5,7 @@ import com.luckyzyx.luckytool.hook.scopes.systemui.DoubleClickLockScreen
 import com.luckyzyx.luckytool.hook.scopes.systemui.VibrateWhenOpeningTheStatusBar
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.getOSVersionCode
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object StatusBarUI : YukiBaseHooker() {
     override fun onHook() {
         val osCode = getOSVersionCode

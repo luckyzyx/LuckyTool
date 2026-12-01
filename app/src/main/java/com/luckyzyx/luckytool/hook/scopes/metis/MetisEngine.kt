@@ -3,7 +3,6 @@ package com.luckyzyx.luckytool.hook.scopes.metis
 import android.content.Intent
 import android.net.Uri
 import com.highcapable.yukihookapi.hook.param.PackageParam
-import org.lsposed.lsparanoid.Obfuscate
 
 /**
  * 卡片重定向的判定与改写。
@@ -13,7 +12,6 @@ import org.lsposed.lsparanoid.Obfuscate
  *
  * 改写只动目标包名、action、data 与组件字段，宿主原方法一律照常放行 —— 这里只是把「点开哪个 App」换掉。
  */
-@Obfuscate
 object MetisEngine {
     const val RULE_PROTOCOL = "rule1_protocol"
     const val RULE_TEXT_SEARCH = "rule2_text_search"

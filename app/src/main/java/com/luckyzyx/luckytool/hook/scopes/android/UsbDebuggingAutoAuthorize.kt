@@ -5,14 +5,12 @@ import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.ModulePrefs
-import org.lsposed.lsparanoid.Obfuscate
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * USB调试自动授权：adbd 收到未知公钥后等待系统确认时，直接走官方 allowDebugging 流程，
  * 不启动确认界面。仅处理 USB 公钥入口，Wi-Fi 调试网络确认保持原样。
  */
-@Obfuscate
 object UsbDebuggingAutoAuthorize : YukiBaseHooker() {
     private const val TAG = "UsbDebuggingAutoAuthorize"
     private const val PREF_KEY = "usb_debugging_auto_authorize"
