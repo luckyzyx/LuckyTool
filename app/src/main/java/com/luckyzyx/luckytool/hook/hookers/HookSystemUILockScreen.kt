@@ -5,6 +5,7 @@ import com.luckyzyx.luckytool.hook.scopes.systemui.AutoWakeUpFaceUnlockNotificat
 import com.luckyzyx.luckytool.hook.scopes.systemui.ForceEnableScreenOffMusicSupport
 import com.luckyzyx.luckytool.hook.scopes.systemui.HideLockScreenStatusBarDisplay
 import com.luckyzyx.luckytool.hook.scopes.systemui.HidePanoramicAodStatusBar
+import com.luckyzyx.luckytool.hook.scopes.systemui.KeepSeenLockScreenNotifications
 import com.luckyzyx.luckytool.hook.scopes.systemui.LockScreenBottomButton
 import com.luckyzyx.luckytool.hook.scopes.systemui.LockScreenCarriers
 import com.luckyzyx.luckytool.hook.scopes.systemui.LockScreenChargingComponent
@@ -15,6 +16,7 @@ import com.luckyzyx.luckytool.hook.scopes.systemui.RemoveLockScreenBottomSOSButt
 import com.luckyzyx.luckytool.hook.scopes.systemui.RemoveLockScreenCloseNotificationButton
 import com.luckyzyx.luckytool.hook.scopes.systemui.RemoveTopLockScreenIcon
 import com.luckyzyx.luckytool.utils.A13
+import com.luckyzyx.luckytool.utils.A16
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.SDK
 import com.luckyzyx.luckytool.utils.getOSVersionCode
@@ -67,6 +69,10 @@ object HookSystemUILockScreen : YukiBaseHooker() {
         //强制启用息屏音乐支持
         if (preferences(ModulePrefs).getBoolean("force_enable_screen_off_music_support", false)) {
             if (osCode in 26..33) loadHooker(ForceEnableScreenOffMusicSupport)
+        }
+        //锁屏保留已查看的通知
+        if (preferences(ModulePrefs).getBoolean("keep_seen_lock_screen_notifications", false)) {
+            if (SDK >= A16) loadHooker(KeepSeenLockScreenNotifications)
         }
         //通知自动唤醒面部解锁
         if (preferences(ModulePrefs).getBoolean("auto_wake_up_face_unlock_notification", false)) {

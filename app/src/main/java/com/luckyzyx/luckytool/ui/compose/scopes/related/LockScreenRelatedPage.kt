@@ -4,6 +4,7 @@ import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.ui.compose.PageSpec
 import com.luckyzyx.luckytool.utils.A13
 import com.luckyzyx.luckytool.utils.A14
+import com.luckyzyx.luckytool.utils.A16
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.SDK
 import com.luckyzyx.luckytool.utils.arraySummaryLine
@@ -219,6 +220,13 @@ object LockScreenRelatedPage {
                 key = "auto_wake_up_face_unlock_notification",
                 title = c.getString(R.string.auto_wake_up_face_unlock_notification),
             )
+            if (SDK >= A16) {
+                switch(
+                    key = "keep_seen_lock_screen_notifications",
+                    title = c.getString(R.string.keep_seen_lock_screen_notifications),
+                    summary = c.getString(R.string.keep_seen_lock_screen_notifications_summary),
+                )
+            }
             switch(
                 key = "remove_72hour_password_verification",
                 title = c.getString(R.string.remove_72hour_password_verification),
