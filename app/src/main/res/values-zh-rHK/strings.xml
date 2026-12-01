@@ -1617,4 +1617,6 @@
     <string name="settings_enable_glass_summary">啟用懸浮底欄的液態玻璃效果</string>
     <string name="allow_third_party_installer">允許第三方安裝程式</string>
     <string name="allow_third_party_installer_summary">依系統預設選擇開啟 APK，允許記住第三方安裝程式</string>
+    <string name="back_during_app_launch_goes_to_app">應用程式開啟動畫期間返回手勢留在應用程式內</string>
+    <string name="back_during_app_launch_goes_to_app_summary">應用程式仍在開啟時，返回手勢在應用程式內返回上一頁，而不是回到主畫面</string>
 </resources>
