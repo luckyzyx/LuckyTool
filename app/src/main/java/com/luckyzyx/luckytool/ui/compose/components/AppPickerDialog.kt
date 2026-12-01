@@ -5,13 +5,9 @@ package com.luckyzyx.luckytool.ui.compose.components
 import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
-import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -43,21 +39,10 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
 import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.data.AppInfo
-import com.luckyzyx.luckytool.ui.compose.special.ScrollAppListToTopOnChange
 import com.luckyzyx.luckytool.utils.PackageUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
-
-/** AppInfo 排序模式：名称 / 包名 / 大小 / 安装时间 / 最近更新 / 目标 SDK 六个排序维度 */
-enum class AppSortMode(@StringRes val labelRes: Int) {
-    Name(R.string.appinfo_app_name),
-    Package(R.string.appinfo_package_name),
-    Size(R.string.appinfo_app_size),
-    InstallTime(R.string.appinfo_install_time),
-    LastInstallTime(R.string.appinfo_last_updated_time),
-    Target(R.string.appinfo_target_sdk),
-}
 
 /** 对话框内应用列表的高度上限：竖屏按设计上限，窗口变矮时由 dialogListMaxHeight 再压 */
 private val PickerListMaxHeight: Dp = 420.dp
@@ -88,19 +73,13 @@ fun rememberAppIconPainter(icon: Drawable?): Painter? {
     }
 }
 
-/** 应用选择对话框内部状态（搜索 / 排序 / 系统应用开关 / 多选集合 / 排序筛选面板开合）。 */
+/** 选择对话框自身的内状态：系统应用开关与多选集合（搜索 / 排序 / 面板开合在 [AppListState] 上）。 */
 private class AppPickerUiState(
     includeSystemApps: Boolean,
     enabledPackages: Set<String>,
 ) {
-    var query by mutableStateOf("")
-    var sortMode by mutableStateOf(AppSortMode.Name)
-    var reverse by mutableStateOf(false)
     var includeSystem by mutableStateOf(includeSystemApps)
     var selected by mutableStateOf(enabledPackages)
-
-    /** 排序/筛选面板开合：面板默认收起，避免常驻一排 chip 挤压列表 */
-    var sortFilterOpen by mutableStateOf(false)
 
     fun toggle(packageName: String) {
         selected = if (packageName in selected) selected - packageName else selected + packageName
@@ -144,18 +123,19 @@ fun AppPickerDialog(
     }
 
     val state = remember { AppPickerUiState(showSystemApps, enabledList) }
+    val listState = rememberAppListState()
 
-    val filtered = remember(apps, state.query, state.sortMode, state.reverse, state.includeSystem, enabledList) {
-        val q = state.query.trim().lowercase()
-        apps.asSequence()
-            .filter { !it.isOverlay }
-            .filter { state.includeSystem || !it.isSystem }
-            .filter { q.isEmpty() || it.name.lowercase().contains(q) || it.packageName.lowercase().contains(q) }
-            .sortedWith(
-                compareByDescending<AppInfo> { it.packageName in enabledList }
-                    .then(comparatorOf(state.sortMode, state.reverse))
-            )
-            .toList()
+    // 排序与搜索都交给列表引擎：预勾选的应用整体在前，两段各自排序
+    val filtered = remember(
+        apps,
+        listState.query,
+        listState.sortMode,
+        listState.reverse,
+        state.includeSystem,
+        enabledList,
+    ) {
+        val pool = apps.filter { !it.isOverlay && (state.includeSystem || !it.isSystem) }
+        searchAppInfos(sortedAppInfos(pool, enabledList, listState.sortMode, listState.reverse), listState.query)
     }
 
     val allVisibleSelected = filtered.isNotEmpty() && filtered.all { it.packageName in state.selected }
@@ -167,7 +147,10 @@ fun AppPickerDialog(
     // 确认返回「全量已选」并按当前排序排列：不能只取 filtered，
     // 否则先搜索勾选、再清空搜索时这些勾选会在确认时被丢掉
     val onConfirmSelected: () -> Unit = {
-        onConfirm(apps.filter { it.packageName in state.selected }.sortedWith(comparatorOf(state.sortMode, state.reverse)))
+        onConfirm(
+            apps.filter { it.packageName in state.selected }
+                .sortedWith(appInfoComparator(listState.sortMode, listState.reverse))
+        )
         onDismiss()
     }
     val onSelectAll: () -> Unit = { state.toggleAll(filtered.map { it.packageName }) }
@@ -189,6 +172,7 @@ fun AppPickerDialog(
     ) {
         AppPickerBody(
             state = state,
+            listState = listState,
             multiMode = multiMode,
             filtered = filtered,
             loading = loading,
@@ -211,6 +195,7 @@ fun AppPickerDialog(
 @Composable
 private fun AppPickerBody(
     state: AppPickerUiState,
+    listState: AppListState,
     multiMode: Boolean,
     filtered: List<AppInfo>,
     loading: Boolean,
@@ -218,45 +203,30 @@ private fun AppPickerBody(
     onSelect: (AppInfo) -> Unit,
     onSelectAll: () -> Unit,
 ) {
-    val listState = rememberLazyListState()
+    val scrollState = rememberLazyListState()
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 6.dp, bottom = 16.dp),
     ) {
-        AppSearchBar(
-            query = state.query,
-            onQueryChange = { state.query = it },
-            placeholder = stringResource(R.string.appinfo_search_hint),
+        // 搜索条与排序筛选面板与列表页共用一份：弹层里只是不接横向内缩（外壳已补 24dp）
+        AppListHead(
+            state = listState,
             enabled = !loading,
-            filterActive = state.sortFilterOpen,
-            onFilterClick = { state.sortFilterOpen = !state.sortFilterOpen },
-        )
-        AnimatedVisibility(visible = state.sortFilterOpen) {
-            AppSortFilterPanel(
-                modifier = Modifier.padding(top = AppListHeadSpec.FieldToPanelGap),
-                reverse = state.reverse,
-                sortMode = state.sortMode.ordinal,
-                sortLabels = AppSortMode.entries.map { stringResource(it.labelRes) },
-                onReverseChange = { state.reverse = !state.reverse },
-                onSortChange = { index -> state.sortMode = AppSortMode.entries[index] },
-                filterContent = {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(AppListHeadSpec.PanelChipGap),
-                        verticalArrangement = Arrangement.spacedBy(AppListHeadSpec.PanelChipGap),
-                    ) {
-                        currentPrefStyle().FilterChip(
+            filterContent = {
+                AppFilterChips(
+                    chips = listOf(
+                        AppFilterChip(
                             label = stringResource(R.string.appinfo_system_app),
                             selected = state.includeSystem,
                             onClick = { state.includeSystem = !state.includeSystem },
-                            modifier = Modifier,
                             enabled = !loading,
                         )
-                    }
-                },
-            )
-        }
+                    )
+                )
+            },
+        )
         PickerStatusRow(
             state = state,
             multiMode = multiMode,
@@ -278,14 +248,15 @@ private fun AppPickerBody(
 
             else -> AppFlatRows {
                 ScrollAppListToTopOnChange(
-                    listState,
-                    state.query,
-                    state.sortMode,
-                    state.reverse,
+                    scrollState,
+                    listState.query,
+                    listState.sortMode,
+                    listState.reverse,
                     state.includeSystem,
                 )
                 LazyColumn(
-                    state = listState,
+                    state = scrollState,
+                    // 正文的高度无界（弹窗外壳不套滚动），列表必须自己给上限，否则惰性列表量到无限高直接抛异常
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = dialogListMaxHeight(PickerListMaxHeight, chrome = 280.dp)),
@@ -417,17 +388,4 @@ private fun AppPickerRow(
     )
 }
 
-// 主键相同的行用包名兜底，得到与输入顺序无关的总序：同一排序方式与四个列表页
-// （AppListUi.sortedAppInfos）排出来一致，反复切换方向也不会让等值行漂移
-private fun comparatorOf(mode: AppSortMode, reverse: Boolean): Comparator<AppInfo> {
-    val primary: Comparator<AppInfo> = when (mode) {
-        AppSortMode.Name -> compareBy { it.name }
-        AppSortMode.Package -> compareBy { it.packageName }
-        AppSortMode.Size -> compareBy { it.size }
-        AppSortMode.InstallTime -> compareBy { it.installTime }
-        AppSortMode.LastInstallTime -> compareBy { it.lastInstallTime }
-        AppSortMode.Target -> compareBy { it.target }
-    }
-    val total = primary.thenBy { it.packageName }
-    return if (reverse) total.reversed() else total
-}
+
