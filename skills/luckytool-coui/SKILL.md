@@ -11,9 +11,10 @@ description: "LuckyTool 接入 COUI-Kit 的约定：JitPack 渠道与版本、�
 
 ## 依赖渠道与版本（硬事实）
 - 坐标走 JitPack：`com.github.itoseo.coui-kit`（coui / coui-material3 / coui-icons 三件套同版本）。
-- 当前版本：`gradle/libs.versions.toml` 中 `coui = "0.0.1-alpha22"`。
+- 当前版本：`gradle/libs.versions.toml` 中 `coui = "0.0.1-alpha23"`。
 - 不要回退到 Maven Central 的 `io.github.itoseo:coui-*`（该渠道止步 alpha17）。
 - 升级流程：先查 JitPack 构建状态与 GitHub tag diff（Release 未必有，以 tag 为准），再改 toml，然后一次 gradle 跑完验证（见「构建与红测」）。
+- alpha22→alpha23 只有新增与内部修复，没有移除或改签名的公开 API：新增 `ConicGlowProgressBar` / `CouiConicProgressDefaults` / `CouiConicProgressRenderer`（API33+，项目尚未使用），`CouiOverscrollEffect` 增加 ColorOS 长截图触摸源识别、`CouiSliderMotion` 内部改用 `CouiSeekBarFling`；升级不需要改调用点。
 
 ## 主题接线：保留当前方案，禁止改成全局 M3 适配
 - 禁用 `Coui.initialize(defaultStyle = CouiMaterial3Style())`：进程级一次性（重复调用抛「Coui 已初始化」），与 ui_mode 运行时可切换 COUI/Material 两条线的需求冲突。
@@ -41,8 +42,8 @@ description: "LuckyTool 接入 COUI-Kit 的约定：JitPack 渠道与版本、�
 - 浮层传 `visible` 常驻，禁止外包 `if (visible)` 条件组合。
 
 ## 已知红测基线（不要当回归）
-- `com.luckyzyx.luckytool.ui.compose.PageTopAppBarTest` 的 4 个 Coui 折叠标题栏用例在 Robolectric 下稳定失败（alpha16 起历代如此，alpha22 复测仍失败）：错误 `cannot swizzle value of type 'shader'` 或 `'color' is not a valid layout qualifier`，根因是 Robolectric 的 RuntimeShader 解析器不支持 COUI TopAppBarSurface 的 Compose 模糊 shader。
-- 真机不受影响。全量测试预期 217 tests / 4 failed；出现新增失败才需要排查。
+- `com.luckyzyx.luckytool.ui.compose.PageTopAppBarTest` 的 4 个 Coui 折叠标题栏用例在 Robolectric 下稳定失败（alpha16 起历代如此，alpha23 复测仍失败）：错误 `cannot swizzle value of type 'shader'` 或 `'color' is not a valid layout qualifier`，根因是 Robolectric 的 RuntimeShader 解析器不支持 COUI TopAppBarSurface 的 Compose 模糊 shader。
+- 真机不受影响。全量测试预期只有上述 4 个失败，总数随测试集变化（alpha22 基线 217 tests / 4 failed；alpha23 复测 234 / 4，多出的是当时未提交的新测试）；出现新增失败才需要排查。
 
 ## 构建与提交
 - 任何 gradle 任务都会让 `app/version.properties` 的 versionCode +1（`app/build.gradle.kts:28` 配置阶段自增，改写逻辑在 :191-201），验证时能一次跑完就别拆多次。
