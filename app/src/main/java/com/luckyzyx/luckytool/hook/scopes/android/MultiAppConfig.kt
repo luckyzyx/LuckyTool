@@ -48,7 +48,7 @@ object MultiAppConfig : YukiBaseHooker() {
             limitUser =
                 preferences(ModulePrefs).getBoolean("remove_multi_app_created_num_limit_for_users", false)
             limitApp =
-                preferences(ModulePrefs).getBoolean("remove_multi_app_created_num_limit_for_users", false)
+                preferences(ModulePrefs).getBoolean("remove_multi_app_created_num_limit_for_apps", false)
             YLog.debug("init multi app configs success -> ${list.size}")
         }
 
