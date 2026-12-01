@@ -67,6 +67,7 @@ Entries for versions before `1.3.5_beta` are currently only available in the
 - Settings backup/restore pickers default to Download/LuckyTool
 - Reworked keep-alive for docked floating windows, restored on ColorOS 15+ (ColorOS 14 uses the SystemUI path)
 - The reverse toggle in the sort panel now sits in the title row, so long translations no longer push it off screen
+- Donation list sorting and searching reuse the decoded data instead of re-reading the file
 
 #### Fixed
 

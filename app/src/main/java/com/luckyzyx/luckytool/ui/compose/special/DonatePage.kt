@@ -268,10 +268,14 @@ internal fun PrefPageBuilder.DonateBody(c: Context) {
     val showSheet = remember { mutableStateOf(false) }
 
     val develop = state.getBoolean(developKey, false)
+    // 解密后的捐赠数据只读一次盘：排序 / 方向 / 搜索词变化按这份缓存重排表格，不再读盘解密
+    var datas by remember { mutableStateOf<JSONArray?>(null) }
 
     // ---- 数据管线（网络/文件 IO 放 IO 调度器） ----
 
-    suspend fun loadJson(): String? {
+    /** 取捐赠数据：首次从 dd 读盘解密，之后直接用缓存。返回 null 表示数据读不出来（已提示并清掉坏文件）。 */
+    suspend fun loadDatas(): JSONArray? {
+        datas?.let { return it }
         val dd = File(appContext.filesDir, "dd")
         val jsonObject = withContext(Dispatchers.IO) {
             safeOfNull {
@@ -281,18 +285,26 @@ internal fun PrefPageBuilder.DonateBody(c: Context) {
         }
         if (jsonObject == null) {
             withContext(Dispatchers.IO) { dd.delete() }
+            datas = null
             c.showToast(decodeErrorText)
             return null
         }
+        return (jsonObject.optJSONArray("datas") ?: JSONArray()).also { datas = it }
+    }
+
+    /** 按当前排序方式、方向与搜索词把数据重建成 markdown 表格。 */
+    fun buildMarkdown(array: JSONArray): String {
         val markdownList = ArrayList<String>()
-        val datas = jsonObject.optJSONArray("datas") ?: JSONArray()
         if (!showDetail) {
-            formatUserInfo(datas, markdownList, otherCurrency, sortMode, isReverse, filterString, develop)
+            formatUserInfo(array, markdownList, otherCurrency, sortMode, isReverse, filterString, develop)
         } else {
-            formatUserDetailInfo(datas, markdownList, otherCurrency, sortMode, isReverse, filterString, develop)
+            formatUserDetailInfo(array, markdownList, otherCurrency, sortMode, isReverse, filterString, develop)
         }
         return formatStringAuto(markdownList, "\n")
     }
+
+    /** 读数据并渲染成当前视图的 markdown；排序 / 搜索变化走的也是这条路径，命中缓存时不碰磁盘。 */
+    suspend fun loadJson(): String? = loadDatas()?.let { buildMarkdown(it) }
 
     suspend fun downloadJson(date: String) {
         try {
@@ -306,6 +318,8 @@ internal fun PrefPageBuilder.DonateBody(c: Context) {
                     file.delete()
                 }
                 state.set(lastUpdateKey, date)
+                // 文件刚被覆盖，缓存作废后重新解密
+                datas = null
                 loadJson()?.let { markdown = it }
             } else {
                 c.showToast("Exception while download data!")
