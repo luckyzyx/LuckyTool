@@ -5,7 +5,6 @@ import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
-import org.lsposed.lsparanoid.Obfuscate
 import org.luckypray.dexkit.DexKitBridge
 
 /**
@@ -17,7 +16,6 @@ import org.luckypray.dexkit.DexKitBridge
  * 左右耳电量来自 LibrePods 等应用写入的电量。
  * 直接 hook 该方法而不是伪造系统属性：无线设置经 AOT 编译后属性读取可能被内联，属性 hook 不生效。
  */
-@Obfuscate
 class ForceAirPodsSupport(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
     override fun onHook() {
         //Source FeatureOption isSupportAirPods

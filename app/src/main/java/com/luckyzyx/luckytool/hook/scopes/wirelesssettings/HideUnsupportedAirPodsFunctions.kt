@@ -7,7 +7,6 @@ import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.toClassOrNull
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.highcapable.yukihookapi.hook.log.YLog
-import org.lsposed.lsparanoid.Obfuscate
 
 /**
  * 隐藏无法打开的「耳机功能」入口
@@ -17,7 +16,6 @@ import org.lsposed.lsparanoid.Obfuscate
  * 只声明支持（isMyDeviceSupportAirPods=true）却没有对应 Activity，点击没有反应。
  * 找不到该 Activity 时让 isTotallySupportAirPods 返回 false，入口不再显示。
  */
-@Obfuscate
 object HideUnsupportedAirPodsFunctions : YukiBaseHooker() {
 
     private const val ACTION_AIRPODS_SETTING = "com.oplus.mydevices.AIRPODS_SETTING"

@@ -6,9 +6,7 @@ import com.highcapable.yukihookapi.extension.kavaref.toClassOrNull
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.highcapable.yukihookapi.hook.log.YLog
 import com.luckyzyx.luckytool.utils.ModulePrefs
-import org.lsposed.lsparanoid.Obfuscate
 
-@Obfuscate
 object HookBluetooth : YukiBaseHooker() {
     override fun onHook() {
         //原生 AirPods 支持：启用系统自带的 AirPods 连接（默认仅国内版开启）
