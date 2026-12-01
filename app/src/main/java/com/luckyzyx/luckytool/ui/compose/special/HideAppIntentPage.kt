@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -161,6 +162,7 @@ internal fun LazyItemScope.HideAppIntentContent() {
     val pm = context.packageManager
     val packageUtils = remember { PackageUtils(pm) }
     val scope = rememberCoroutineScope()
+    val appListState = rememberLazyListState()
 
     var isReverse by remember { mutableStateOf(false) }
     var sortMode by remember { mutableIntStateOf(0) }
@@ -174,6 +176,15 @@ internal fun LazyItemScope.HideAppIntentContent() {
     var allResolveInfoMap by remember { mutableStateOf(ArrayMap<AppIntentInfo, ResolveInfo>()) }
     var allIntentInfos by remember { mutableStateOf(ArrayList<AppIntentInfo>()) }
     var allEnabledInfos by remember { mutableStateOf(ArrayList<AppIntentInfo>()) }
+    // 基线：查询结果与已启用集合的全量（所有类型、含系统应用）。筛选与排序只在内存里从基线派生，
+    // 这样切筛选项时不必重新查询 Intent，页面不会被加载罩顶替一次。
+    var baseAppInfos by remember { mutableStateOf(ArrayList<AppInfo>()) }
+    var baseIntentInfos by remember { mutableStateOf(ArrayList<AppIntentInfo>()) }
+    var baseEnabledInfos by remember { mutableStateOf(ArrayList<AppIntentInfo>()) }
+    var baseEnabledPacks by remember { mutableStateOf(ArraySet<String>()) }
+    // 按包名分组后的行内数据：行里 O(1) 取自己那份，重排时不逐行扫全量 Intent
+    var intentByPack by remember { mutableStateOf(mapOf<String, List<AppIntentInfo>>()) }
+    var enabledByPack by remember { mutableStateOf(mapOf<String, List<AppIntentInfo>>()) }
 
     val showSortSheet = remember { mutableStateOf(false) }
     var showClearDialog by remember { mutableStateOf(false) }
@@ -187,11 +198,38 @@ internal fun LazyItemScope.HideAppIntentContent() {
             }
         )
 
-    fun bump() {
-        // all* 已在写入点整体换成新集合（见 [saveAppIntentList]），这里只需按搜索词重算列表，
-        // 不能再靠「赋一个内容相等的副本」来触发重组：MutableState 的结构相等策略会丢弃该写入。
+    /**
+     * 从基线派生可见集合：类型筛选、系统应用开关、排序与搜索词全部在内存里算。
+     *
+     * 写入点（切筛选项、换排序、保存某个应用的条目）都只改基线或开关，然后调它重算一次，
+     * 因此不会重新查询应用与 Intent，页面不会闪一次加载罩。
+     */
+    fun applyFilters() {
+        val types = intentFilter
+        // 一个类型都没选时按「不过滤」处理，与加载时的默认行为一致
+        val visibleIntents = if (types.isEmpty()) ArrayList(baseIntentInfos)
+        else ArrayList(baseIntentInfos.filter { types.contains(it.type) })
+        val visibleEnabled = if (types.isEmpty()) ArrayList(baseEnabledInfos)
+        else ArrayList(baseEnabledInfos.filter { types.contains(it.type) })
+        val matched = visibleIntents.mapTo(ArraySet<String>()) { it.packName }
+        // 已启用的应用在当前类型下没有条目也照旧列出，只有未启用的应用按筛选隐藏
+        val keep = baseAppInfos.filter { info ->
+            (showSystemApps || !info.isSystem) &&
+                (types.isEmpty() || info.packageName in matched || info.packageName in baseEnabledPacks)
+        }
+        // 先整体赋值可见集合，行内的分组表与列表都从同一份派生，避免两次重组看到的集合不一致
+        intentByPack = visibleIntents.groupBy { it.packName }
+        enabledByPack = visibleEnabled.groupBy { it.packName }
+        allIntentInfos = visibleIntents
+        allEnabledInfos = visibleEnabled
+        allAppInfos = sortedAppInfos(keep, baseEnabledPacks, sortMode, isReverse)
         filterAppInfos = applyQuery(query)
     }
+
+    fun bump() = applyFilters()
+
+    // 排序方式/方向只改顺序：重排内存里的列表，不重新查询应用与 Intent，搜索词与筛选都留在原处
+    fun resort() = applyFilters()
 
     fun saveAppIntentList(
         packName: String, list: ArrayList<AppIntentInfo>, vararg types: IntentType
@@ -209,23 +247,12 @@ internal fun LazyItemScope.HideAppIntentContent() {
 
         // 先拷贝再改、最后整体赋值：就地改状态当前持有的集合后赋一个内容相等的副本，
         // MutableState 会判定「值没变」而丢弃写入，表现为点了没反应、重开页面才刷新。
-        val nextEnabled = ArrayList(allEnabledInfos)
+        // 这里只改基线，可见集合由调用点在批量写完之后的 [bump] 统一派生一次，
+        // 批量操作（[selectAllInfos]）逐包写入时就不会反复重算整张列表。
+        val nextEnabled = ArrayList(baseEnabledInfos)
         nextEnabled.removeIf { it.packName == packName }
         nextEnabled.addAll(appIntents)
-        var nextIntents = allIntentInfos
-        var nextAppInfos = allAppInfos
-        if (appIntents.isNotEmpty()) {
-            nextIntents = ArrayList(allIntentInfos).apply {
-                removeIf { !intentFilter.contains(it.type) }
-            }
-            nextEnabled.removeIf { !intentFilter.contains(it.type) }
-            nextAppInfos = ArrayList(allAppInfos).apply { removeIf { info ->
-                !nextIntents.map { it.packName }.contains(info.packageName)
-            } }
-        }
-        allEnabledInfos = nextEnabled
-        allIntentInfos = nextIntents
-        allAppInfos = nextAppInfos
+        baseEnabledInfos = nextEnabled
 
         if (appIntents.isEmpty()) {
             context.removeKey(IntentPrefs, packName)
@@ -248,6 +275,7 @@ internal fun LazyItemScope.HideAppIntentContent() {
             if (isAdd) add(packName)
         }
         context.putStringSet(IntentPrefs, HIDE_APP_INTENT_ENABLED_LIST_KEY, newList.toSet())
+        baseEnabledPacks = ArraySet(newList)
         context.sendPrefsValue(
             "android", "custom_config_app_intent_list_update_apps",
             Pair(packName, isAdd)
@@ -320,20 +348,12 @@ internal fun LazyItemScope.HideAppIntentContent() {
             val enabledApps =
                 context.getStringSet(IntentPrefs, HIDE_APP_INTENT_ENABLED_LIST_KEY, ArraySet())
 
-            val sortList = ArrayList<AppInfo>()
             val appInfos = ArrayList<AppInfo>()
             val enabledInfos = ArrayList<AppIntentInfo>()
             existIntentApps.forEach { packName ->
                 val info = packageUtils.getInstalledAppInfo(packName, 0)
                     ?: return@forEach
-
-                if (!showSystemApps && info.isSystem) {
-                    intentInfos.removeIf { it.packName == packName }
-                    return@forEach
-                }
-
-                if (enabledApps.contains(packName)) sortList.add(info)
-                else appInfos.add(info)
+                appInfos.add(info)
 
                 context.getStringSet(IntentPrefs, packName, ArraySet()).forEach { js ->
                     val i = safeOfNull { Json.decodeFromString<AppIntentInfo>(js) }
@@ -345,44 +365,15 @@ internal fun LazyItemScope.HideAppIntentContent() {
                     if (find != null) enabledInfos.add(find)
                 }
             }
-            sortList.apply {
-                when (sortMode) {
-                    0 -> sortBy { it.name }
-                    1 -> sortBy { it.packageName }
-                    2 -> sortBy { it.size }
-                    3 -> sortBy { it.installTime }
-                    4 -> sortBy { it.lastInstallTime }
-                    5 -> sortBy { it.target }
-                }
-                if (isReverse) reverse()
-            }
-            appInfos.apply {
-                when (sortMode) {
-                    0 -> sortBy { it.name }
-                    1 -> sortBy { it.packageName }
-                    2 -> sortBy { it.size }
-                    3 -> sortBy { it.installTime }
-                    4 -> sortBy { it.lastInstallTime }
-                    5 -> sortBy { it.target }
-                }
-                if (isReverse) reverse()
-                addAll(0, sortList)
-            }
-
-            if (intentFilter.isNotEmpty()) {
-                intentInfos.removeIf { !intentFilter.contains(it.type) }
-                enabledInfos.removeIf { !intentFilter.contains(it.type) }
-                appInfos.removeIf { info ->
-                    !intentInfos.map { it.packName }.contains(info.packageName)
-                }
-            }
-
+            // 基线只放全量：所有类型、含系统应用。系统应用开关与类型筛选都留给 applyFilters 派生，
+            // 这样切筛选项不必再走一次查询
             allResolveInfoMap = resolveMap
-            allIntentInfos = intentInfos
-            allEnabledInfos = enabledInfos
-            allAppInfos = appInfos
-            filterAppInfos = appInfos
+            baseIntentInfos = intentInfos
+            baseEnabledInfos = enabledInfos
+            baseAppInfos = appInfos
+            baseEnabledPacks = ArraySet(enabledApps)
         }
+        applyFilters()
         loading = false
     }
 
@@ -394,7 +385,7 @@ internal fun LazyItemScope.HideAppIntentContent() {
         val next = ArraySet(intentFilter)
         if (enabled) next.addAll(types.toList()) else next.removeAll(types.toList())
         intentFilter = next
-        scope.launch { reload() }
+        applyFilters()
     }
 
     hideAppIntentRefresh = { reload() }
@@ -474,11 +465,11 @@ internal fun LazyItemScope.HideAppIntentContent() {
                             .toList(),
                         onReverseChange = {
                             isReverse = !isReverse
-                            scope.launch { reload() }
+                            resort()
                         },
                         onSortChange = { mode ->
                             sortMode = mode
-                            scope.launch { reload() }
+                            resort()
                         },
                         filterContent = {
                             // 筛选项标签由调用方提供：状态与回调只建一次，承载控件交给样式位
@@ -488,7 +479,7 @@ internal fun LazyItemScope.HideAppIntentContent() {
                                     selected = showSystemApps,
                                     onClick = {
                                         showSystemApps = !showSystemApps
-                                        scope.launch { reload() }
+                                        applyFilters()
                         },
                                 ),
                                 FilterChipSpec(
@@ -550,7 +541,9 @@ internal fun LazyItemScope.HideAppIntentContent() {
                     )
                 }
             }
+            ScrollAppListToTopOnChange(appListState, sortMode, isReverse, query, showSystemApps, intentFilter)
             LazyColumn(
+                state = appListState,
                 modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(currentUiStyle().listRowSpacing),
@@ -562,8 +555,8 @@ internal fun LazyItemScope.HideAppIntentContent() {
                     AppItem(index = index, count = filterAppInfos.size) {
                         IntentAppRow(
                             info = info,
-                            allIntentInfos = allIntentInfos,
-                            allEnabledInfos = allEnabledInfos,
+                            intentByPack = intentByPack,
+                            enabledByPack = enabledByPack,
                             onOpenDialog = ::openSelectDialog,
                         )
                     }
@@ -616,12 +609,13 @@ internal fun LazyItemScope.HideAppIntentContent() {
 @Composable
 internal fun IntentAppRow(
     info: AppInfo,
-    allIntentInfos: List<AppIntentInfo>,
-    allEnabledInfos: List<AppIntentInfo>,
+    intentByPack: Map<String, List<AppIntentInfo>>,
+    enabledByPack: Map<String, List<AppIntentInfo>>,
     onOpenDialog: (String, List<AppIntentInfo>, List<AppIntentInfo>, Array<IntentType>) -> Unit,
 ) {
-    val intentInfo = allIntentInfos.filter { it.packName == info.packageName }
-    val enabledInfo = allEnabledInfos.filter { it.packName == info.packageName }
+    // 分组表由页面在派生可见集合时一次建好，行里只取自己那一份，重排时不再逐行扫全量 Intent
+    val intentInfo = intentByPack[info.packageName] ?: emptyList()
+    val enabledInfo = enabledByPack[info.packageName] ?: emptyList()
 
     val body: @Composable () -> Unit = {
         Column {
@@ -660,35 +654,37 @@ private fun RowScope.IntentTypeChips(
     onOpenDialog: (String, List<AppIntentInfo>, List<AppIntentInfo>, Array<IntentType>) -> Unit,
     packName: String,
 ) {
-    val shareTypes = arrayOf(IntentType.SINGLE_SHARE, IntentType.MULTI_SHARE)
-    val shareFilter = IntentUtils.getIntentFilter(*shareTypes)
-    val shareAll = intentInfo.filter(shareFilter)
-    val shareEnabled = enabledInfo.filter(shareFilter)
+    val shareAll = intentInfo.filter(ShareTypesFilter)
+    val shareEnabled = enabledInfo.filter(ShareTypesFilter)
     IntentCountChip(shareAll, shareEnabled) {
-        onOpenDialog(packName, shareAll, shareEnabled, shareTypes)
+        onOpenDialog(packName, shareAll, shareEnabled, ShareTypes)
     }
-    val textTypes = arrayOf(IntentType.PROCESS_TEXT)
-    val textFilter = IntentUtils.getIntentFilter(*textTypes)
-    val textAll = intentInfo.filter(textFilter)
-    val textEnabled = enabledInfo.filter(textFilter)
+    val textAll = intentInfo.filter(TextTypesFilter)
+    val textEnabled = enabledInfo.filter(TextTypesFilter)
     IntentCountChip(textAll, textEnabled) {
-        onOpenDialog(packName, textAll, textEnabled, textTypes)
+        onOpenDialog(packName, textAll, textEnabled, TextTypes)
     }
-    val openTypes = arrayOf(IntentType.CONTENT, IntentType.FILE)
-    val openFilter = IntentUtils.getIntentFilter(*openTypes)
-    val openAll = intentInfo.filter(openFilter)
-    val openEnabled = enabledInfo.filter(openFilter)
+    val openAll = intentInfo.filter(OpenTypesFilter)
+    val openEnabled = enabledInfo.filter(OpenTypesFilter)
     IntentCountChip(openAll, openEnabled) {
-        onOpenDialog(packName, openAll, openEnabled, openTypes)
+        onOpenDialog(packName, openAll, openEnabled, OpenTypes)
     }
-    val browserTypes = arrayOf(IntentType.HTTP_LINK, IntentType.HTTPS_LINK)
-    val browserFilter = IntentUtils.getIntentFilter(*browserTypes)
-    val browserAll = intentInfo.filter(browserFilter)
-    val browserEnabled = enabledInfo.filter(browserFilter)
+    val browserAll = intentInfo.filter(BrowserTypesFilter)
+    val browserEnabled = enabledInfo.filter(BrowserTypesFilter)
     IntentCountChip(browserAll, browserEnabled) {
-        onOpenDialog(packName, browserAll, browserEnabled, browserTypes)
+        onOpenDialog(packName, browserAll, browserEnabled, BrowserTypes)
     }
 }
+
+// 四组类型的定义与过滤器只在类加载时建一次：它们是纯判定，没必要每行每次重组都重建
+private val ShareTypes = arrayOf(IntentType.SINGLE_SHARE, IntentType.MULTI_SHARE)
+private val TextTypes = arrayOf(IntentType.PROCESS_TEXT)
+private val OpenTypes = arrayOf(IntentType.CONTENT, IntentType.FILE)
+private val BrowserTypes = arrayOf(IntentType.HTTP_LINK, IntentType.HTTPS_LINK)
+private val ShareTypesFilter = IntentUtils.getIntentFilter(*ShareTypes)
+private val TextTypesFilter = IntentUtils.getIntentFilter(*TextTypes)
+private val OpenTypesFilter = IntentUtils.getIntentFilter(*OpenTypes)
+private val BrowserTypesFilter = IntentUtils.getIntentFilter(*BrowserTypes)
 
 /** 行内计数按钮：text = 已启用/全部，无条目时不可点 */
 @Composable

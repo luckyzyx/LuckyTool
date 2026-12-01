@@ -97,6 +97,7 @@ Entries for versions before `1.3.5_beta` are currently only available in the
 - Fixed rows keeping the previous style's horizontal inset after switching the ui mode at runtime (wider when going COUI to Material, flush when going Material to COUI; only a restart restored it)
 - Fixed "Remove image save watermark" not taking effect v40.10.19.1
 - Fixed the first visible app row staying pinned in place after reversing, and the list pages disagreeing with the app picker
+- Fixed the app intent list repainting the whole page on every filter change
 
 #### Adapted
 
