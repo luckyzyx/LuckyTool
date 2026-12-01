@@ -19,7 +19,6 @@ import com.highcapable.yukihookapi.extension.kavaref.toClassOrNull
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.highcapable.yukihookapi.hook.log.YLog
 import com.luckyzyx.luckytool.utils.ModulePrefs
-import org.lsposed.lsparanoid.Obfuscate
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -37,7 +36,6 @@ import kotlin.math.min
  *
  * 亮度走 ColorOS 自己的 OplusBrightnessControllerExImpl（与控制中心亮度条同源，范围与保存逻辑一致）。
  */
-@Obfuscate
 object StatusBarSlideControl : YukiBaseHooker() {
 
     private const val TAG = "LuckyTool_SlideControl"
