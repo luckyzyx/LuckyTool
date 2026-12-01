@@ -16,7 +16,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,11 +27,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.itos.coui.theme.CouiTheme
 import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.data.MemcConfigActivity
 import com.luckyzyx.luckytool.data.MemcConfigPackage
@@ -46,6 +43,7 @@ import com.luckyzyx.luckytool.ui.compose.components.PrefNote
 import com.luckyzyx.luckytool.ui.compose.components.PrefRowSummary
 import com.luckyzyx.luckytool.ui.compose.components.PrefRowTitle
 import com.luckyzyx.luckytool.ui.compose.components.AppItem
+import com.luckyzyx.luckytool.ui.compose.components.AppSearchBar
 import com.luckyzyx.luckytool.ui.compose.components.AppListItem
 import com.luckyzyx.luckytool.ui.compose.components.currentDialogStyle
 import com.luckyzyx.luckytool.ui.compose.components.currentPrefStyle
@@ -392,31 +390,6 @@ private fun MemcTabRow(selected: Int, onSelect: (Int) -> Unit) {
 }
 
 /**
- * 面板搜索框：仅搜索（无排序按钮）。
- *
- * 控件与配色由样式位给；水平内缩留在调用点，与下面列表的内容内缩对齐。
- */
-@Composable
-private fun MemcSearchField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    enabled: Boolean,
-    placeholder: String,
-) {
-    currentPrefStyle().TextField(
-        value = value,
-        onValueChange = onValueChange,
-        placeholder = placeholder,
-        modifier = Modifier
-            .fillMaxWidth()
-            .pageInset(),
-        enabled = enabled,
-        singleLine = true,
-        leadingIcon = null,
-    )
-}
-
-/**
  * 包名前缀面板：搜索 + 新增卡 + 列表。
  *
  * 行内文字与空态走行层原语，两条线共用一份排版；新增卡的水平内缩由 containerInset() 给——
@@ -434,11 +407,13 @@ internal fun MemcPackagePanel(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        MemcSearchField(
-            value = state.pkgQuery,
-            onValueChange = { state.applyPkgQuery(it) },
-            enabled = !state.pkgLoading,
+        // 搜索框与四个应用列表页共用一条：只搜索、不排序筛选，所以不给 filterContent
+        AppSearchBar(
+            query = state.pkgQuery,
+            onQueryChange = { state.applyPkgQuery(it) },
             placeholder = "PackageName",
+            modifier = Modifier.pageInset(),
+            enabled = !state.pkgLoading,
         )
         PrefCard(
             title = "＋ Add",
@@ -502,11 +477,12 @@ internal fun MemcActivityPanel(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        MemcSearchField(
-            value = state.actQuery,
-            onValueChange = { state.applyActQuery(it) },
-            enabled = !state.actLoading,
+        AppSearchBar(
+            query = state.actQuery,
+            onQueryChange = { state.applyActQuery(it) },
             placeholder = "PackageName / ActivityName",
+            modifier = Modifier.pageInset(),
+            enabled = !state.actLoading,
         )
         PrefCard(
             title = "＋ Add",
@@ -761,32 +737,12 @@ private fun MemcActivityPickerDialog(
             // 动作列表语义：先按 key 还原选项再回调，关不关闭由调用点决定（原来是先动作后关闭）
             options.firstOrNull { it.name == item.key }?.let(onSelect)
         },
-        header = { MemcActivityQueryField(query = query, onQueryChange = { query = it }) },
-    )
-}
-
-/**
- * 弹层内搜索框：页面级的 [MemcSearchField] 带水平内边距语义、不适用于弹层正文，
- * 所以这里单独定义；放大镜图标作为 leadingIcon。
- *
- * 图标的着色由调用方给（样式位只透传槽位，两条线的输入框对图标默认色的处理不同）：
- * 这里统一取 COUI 的 onSurface，material 线因此不再随聚焦在 onSurfaceVariant 与 onSurface 之间切换。
- * 图标沿用 M3 的 Icon（COUI 没有等价图标原语）。
- */
-@Composable
-private fun MemcActivityQueryField(query: String, onQueryChange: (String) -> Unit) {
-    currentPrefStyle().TextField(
-        value = query,
-        onValueChange = onQueryChange,
-        placeholder = stringResource(R.string.activity_search_hint),
-        modifier = Modifier.fillMaxWidth(),
-        enabled = true,
-        singleLine = true,
-        leadingIcon = {
-            Icon(
-                painterResource(R.drawable.ic_baseline_search_24),
-                contentDescription = null,
-                tint = CouiTheme.colorScheme.onSurface,
+        header = {
+            AppSearchBar(
+                query = query,
+                onQueryChange = { query = it },
+                placeholder = stringResource(R.string.activity_search_hint),
+                modifier = Modifier.fillMaxWidth(),
             )
         },
     )
