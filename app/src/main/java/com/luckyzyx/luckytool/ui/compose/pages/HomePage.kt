@@ -226,7 +226,11 @@ fun HomePage(activity: MainActivity, isCurrentPage: Boolean = true) {
             message = stringResource(R.string.optimize_dex_after_system_update),
             // 「先不优化」不是危险操作，落在次级位而不是中性位
             secondaryLabel = stringResource(R.string.ignore),
-            onSecondary = { dexDialogVisible = false },
+            onSecondary = {
+                dexDialogVisible = false
+                // 忽略同样记录当前系统版本：本次更新不再提示，下次系统更新再提醒
+                settings.set("current_os_version", pendingOsVersion)
+            },
         )
     }
 
