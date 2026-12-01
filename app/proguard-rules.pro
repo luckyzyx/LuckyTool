@@ -25,6 +25,10 @@
 #不做预校验，preverify是proguard的四个步骤之一，Android不需要preverify，去掉这一步能够加快混淆速度。
 -dontpreverify
 
+#关闭名称混淆：类名、方法名、字段名保持源码原名，崩溃日志无需 mapping 还原。
+#只关混淆，代码压缩（shrink）与资源精简（shrinkResources）仍然生效。
+-dontobfuscate
+
 #指定代码优化级别，值在0-7之间，默认为5
 -optimizationpasses 7
 #混淆时不使用大小写混合类名
