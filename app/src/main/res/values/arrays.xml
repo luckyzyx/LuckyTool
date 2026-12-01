@@ -169,19 +169,7 @@
         <item>三十</item>
     </array>
     
-    <string-array name="sort_selector_chips">
-        <item>@string/appinfo_app_name</item>
-        <item>@string/appinfo_package_name</item>
-        <item>@string/appinfo_app_size</item>
-        <item>@string/appinfo_install_time</item>
-        <item>@string/appinfo_last_updated_time</item>
-        <item>@string/appinfo_target_sdk</item>
-    </string-array>
-    
-    <string-array name="filter_selector_chips">
-        <item>@string/appinfo_system_app</item>
-    </string-array>
-    
+
     <string-array name="dark_theme" translatable="false">
         <item>@string/dark_theme_follow_system</item>
         <item>@string/dark_theme_on</item>

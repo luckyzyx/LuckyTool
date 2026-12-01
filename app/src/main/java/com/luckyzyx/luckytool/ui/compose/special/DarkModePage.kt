@@ -2,28 +2,21 @@ package com.luckyzyx.luckytool.ui.compose.special
 
 import android.util.ArraySet
 import androidx.collection.ArrayMap
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,21 +26,24 @@ import androidx.compose.ui.unit.dp
 import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.data.AppInfo
 import com.luckyzyx.luckytool.data.DarkModeInfo
-import com.luckyzyx.luckytool.ui.compose.components.AppSearchPlaceholder
-import com.luckyzyx.luckytool.ui.compose.components.currentPrefStyle
-import com.luckyzyx.luckytool.ui.compose.components.pageInset
-import com.luckyzyx.luckytool.ui.compose.components.AppListHeadSpec
-import com.luckyzyx.luckytool.ui.compose.components.AppSearchBar
-import com.luckyzyx.luckytool.ui.compose.components.AppSortFilterPanel
-import com.luckyzyx.luckytool.ui.compose.components.AppSlider
-import com.luckyzyx.luckytool.ui.compose.components.PrefGroup
-import com.luckyzyx.luckytool.ui.compose.components.PrefRowValue
-import com.luckyzyx.luckytool.ui.compose.components.PrefPageBuilder
-import com.luckyzyx.luckytool.ui.compose.components.PrefSwitchRow
-import com.luckyzyx.luckytool.ui.compose.components.AppItem
 import com.luckyzyx.luckytool.ui.compose.PageAction
 import com.luckyzyx.luckytool.ui.compose.PageSpec
-import com.luckyzyx.luckytool.ui.compose.components.currentUiStyle
+import com.luckyzyx.luckytool.ui.compose.components.AppListHead
+import com.luckyzyx.luckytool.ui.compose.components.AppListHeadSpec
+import com.luckyzyx.luckytool.ui.compose.components.AppListLoadingContainer
+import com.luckyzyx.luckytool.ui.compose.components.AppListRows
+import com.luckyzyx.luckytool.ui.compose.components.AppSlider
+import com.luckyzyx.luckytool.ui.compose.components.AppToggleRow
+import com.luckyzyx.luckytool.ui.compose.components.PrefGroup
+import com.luckyzyx.luckytool.ui.compose.components.PrefPageBuilder
+import com.luckyzyx.luckytool.ui.compose.components.PrefRowValue
+import com.luckyzyx.luckytool.ui.compose.components.PrefSwitchRow
+import com.luckyzyx.luckytool.ui.compose.components.ScrollAppListToTopOnChange
+import com.luckyzyx.luckytool.ui.compose.components.currentPrefStyle
+import com.luckyzyx.luckytool.ui.compose.components.pageInset
+import com.luckyzyx.luckytool.ui.compose.components.rememberAppListState
+import com.luckyzyx.luckytool.ui.compose.components.searchAppInfos
+import com.luckyzyx.luckytool.ui.compose.components.sortedAppInfos
 import com.luckyzyx.luckytool.utils.IntentUtils
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.PackageUtils
@@ -59,7 +55,6 @@ import com.luckyzyx.luckytool.utils.safeOfNull
 import com.luckyzyx.luckytool.utils.sendPrefsKey
 import com.luckyzyx.luckytool.utils.sendPrefsValue
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
@@ -108,27 +103,33 @@ object DarkModePage {
 internal fun LazyItemScope.DarkModeContent(builder: PrefPageBuilder) {
     val context = LocalContext.current
     val packageUtils = remember { PackageUtils(context.packageManager) }
-    val scope = rememberCoroutineScope()
-    val appListState = rememberLazyListState()
+    val listState = rememberAppListState()
+    val appListScrollState = rememberLazyListState()
 
-    var isReverse by remember { mutableStateOf(false) }
-    var sortMode by remember { mutableIntStateOf(0) }
-    var query by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
 
     var allAppInfos by remember { mutableStateOf(ArrayList<AppInfo>()) }
-    var filterAppInfos by remember { mutableStateOf(ArrayList<AppInfo>()) }
     var allEnabledInfos by remember { mutableStateOf(ArrayMap<String, DarkModeInfo>()) }
 
-    val showSortSheet = remember { mutableStateOf(false) }
-
-    fun applyQuery(q: String): ArrayList<AppInfo> =
-        if (q.isBlank()) allAppInfos
-        else ArrayList(
-            allAppInfos.filter {
-                it.name.contains(q) || it.packageName.lowercase().contains(q)
-            }
+    // 可见列表由头部状态与启用集合派生：换排序、换方向、改搜索词都只重算这一份，
+    // 不重新枚举应用，也就不会闪一次加载罩、不会丢滚动进度
+    val visibleApps = remember(
+        allAppInfos,
+        allEnabledInfos,
+        listState.query,
+        listState.sortMode,
+        listState.reverse,
+    ) {
+        searchAppInfos(
+            sortedAppInfos(
+                allAppInfos,
+                allEnabledInfos.keys,
+                listState.sortMode,
+                listState.reverse,
+            ),
+            listState.query,
         )
+    }
 
     fun saveEnableList() {
         val data = allEnabledInfos.mapNotNull { (_, v) ->
@@ -158,15 +159,9 @@ internal fun LazyItemScope.DarkModeContent(builder: PrefPageBuilder) {
         saveEnableList()
     }
 
-    // 排序方式/方向只改顺序：重排内存里的列表，不重新枚举应用，页面不会闪一次加载罩，搜索词也保留
-    fun resort() {
-        allAppInfos = sortedAppInfos(allAppInfos, allEnabledInfos.keys, sortMode, isReverse)
-        filterAppInfos = applyQuery(query)
-    }
-
     suspend fun reload() {
         loading = true
-        query = ""
+        listState.query = ""
         withContext(Dispatchers.IO) {
             val enableData =
                 context.getStringSet(ModulePrefs, DarkModePage.SUPPORT_KEY, ArraySet())
@@ -181,10 +176,8 @@ internal fun LazyItemScope.DarkModeContent(builder: PrefPageBuilder) {
                     enabledInfos[info.packName] = info
                 }
             }
-            val sorted = sortedAppInfos(appInfos, enabledInfos.keys, sortMode, isReverse)
             allEnabledInfos = enabledInfos
-            allAppInfos = sorted
-            filterAppInfos = sorted
+            allAppInfos = appInfos
         }
         loading = false
     }
@@ -202,10 +195,7 @@ internal fun LazyItemScope.DarkModeContent(builder: PrefPageBuilder) {
         visible = loading,
         modifier = Modifier.fillParentMaxHeight(),
     ) {
-        Column(
-            modifier = Modifier.fillParentMaxHeight(),
-            verticalArrangement = Arrangement.spacedBy(AppListHeadSpec.HeadToListGap),
-        ) {
+        Column(modifier = Modifier.fillParentMaxHeight()) {
             // 开关卡的水平内缩由 PrefGroup 按外观线统一给，与下方搜索框、列表保持同一左右边界
             PrefGroup(state = builder.state) {
                 custom {
@@ -219,58 +209,27 @@ internal fun LazyItemScope.DarkModeContent(builder: PrefPageBuilder) {
                     )
                 }
             }
-            Spacer(Modifier.height(8.dp))
-            Column(
-                modifier = Modifier.pageInset(),
-                verticalArrangement = Arrangement.spacedBy(AppListHeadSpec.FieldToPanelGap),
-            ) {
-                AppSearchBar(
-                    query = query,
-                    onQueryChange = { q ->
-                        query = q
-                        filterAppInfos = applyQuery(q)
-                    },
-                    placeholder = AppSearchPlaceholder,
-                    enabled = !loading,
-                    filterActive = showSortSheet.value,
-                    onFilterClick = { showSortSheet.value = !showSortSheet.value },
+            AppListHead(
+                state = listState,
+                // 开关是这一组的标题行：与搜索条只隔一档，分组间距留给下面列表
+                modifier = Modifier.pageInset().padding(top = AppListHeadSpec.CardToFieldGap),
+                enabled = !loading,
+            )
+            Spacer(Modifier.height(AppListHeadSpec.HeadToListGap))
+            ScrollAppListToTopOnChange(
+                appListScrollState,
+                listState.sortMode,
+                listState.reverse,
+                listState.query,
+            )
+            AppListRows(visibleApps, appListScrollState, Modifier.weight(1f)) { _, info ->
+                DarkModeAppRow(
+                    info = info,
+                    enabled = allEnabledInfos.containsKey(info.packageName),
+                    curType = allEnabledInfos[info.packageName]?.curType ?: 0,
+                    onToggle = { v -> setEnabled(info.packageName, v) },
+                    onTypeChange = { t -> setType(info.packageName, t) },
                 )
-                AnimatedVisibility(visible = showSortSheet.value) {
-                    AppSortFilterPanel(
-                        reverse = isReverse,
-                        sortMode = sortMode,
-                        sortLabels = context.resources
-                            .getStringArray(R.array.sort_selector_chips)
-                            .toList(),
-                        onReverseChange = {
-                            isReverse = !isReverse
-                            resort()
-                        },
-                        onSortChange = { mode ->
-                            sortMode = mode
-                            resort()
-                        },
-                    )
-                }
-            }
-            ScrollAppListToTopOnChange(appListState, sortMode, isReverse, query)
-            LazyColumn(
-                state = appListState,
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(currentUiStyle().listRowSpacing),
-            ) {
-                itemsIndexed(filterAppInfos, key = { _, info -> info.packageName }) { index, info ->
-                    AppItem(index = index, count = filterAppInfos.size) {
-                        DarkModeAppRow(
-                            info = info,
-                            enabled = allEnabledInfos.containsKey(info.packageName),
-                            curType = allEnabledInfos[info.packageName]?.curType ?: 0,
-                            onToggle = { v -> setEnabled(info.packageName, v) },
-                            onTypeChange = { t -> setType(info.packageName, t) },
-                        )
-                    }
-                }
             }
         }
     }
@@ -283,8 +242,8 @@ internal fun LazyItemScope.DarkModeContent(builder: PrefPageBuilder) {
  * 只在启用后于同一张卡片内追加滑条（0..4 五档）与数值。
  *
  * 滑条走 [AppSlider] 分派，两条线共用一份排版；卡片载体交给样式位的 Container：
- * COUI 线的卡片底色由调用点的 [AppItem] 分段卡片提供，Container 只做纵向排布；material 线的
- * [AppItem] 只提供形状，追加的滑条行要靠 Container 补一块卡片底色。
+ * COUI 线的卡片底色由 [AppListRows] 分出的分段卡片提供，Container 只做纵向排布；material 线的
+ * 分段卡片只提供形状，追加的滑条行要靠 Container 补一块卡片底色。
  */
 @Composable
 internal fun DarkModeAppRow(

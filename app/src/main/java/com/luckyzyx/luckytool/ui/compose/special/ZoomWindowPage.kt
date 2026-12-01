@@ -1,51 +1,44 @@
 package com.luckyzyx.luckytool.ui.compose.special
 
 import android.util.ArraySet
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
-import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.data.AppInfo
-import com.luckyzyx.luckytool.ui.compose.components.AppSearchPlaceholder
-import com.luckyzyx.luckytool.ui.compose.components.pageInset
-import com.luckyzyx.luckytool.ui.compose.components.AppListHeadSpec
-import com.luckyzyx.luckytool.ui.compose.components.AppSearchBar
-import com.luckyzyx.luckytool.ui.compose.components.AppSortFilterPanel
-import com.luckyzyx.luckytool.ui.compose.components.AppItem
 import com.luckyzyx.luckytool.ui.compose.PageSpec
+import com.luckyzyx.luckytool.ui.compose.components.AppListHead
+import com.luckyzyx.luckytool.ui.compose.components.AppListHeadSpec
+import com.luckyzyx.luckytool.ui.compose.components.AppListLoadingContainer
+import com.luckyzyx.luckytool.ui.compose.components.AppListRows
+import com.luckyzyx.luckytool.ui.compose.components.AppToggleRow
 import com.luckyzyx.luckytool.ui.compose.components.PrefPageBuilder
-import com.luckyzyx.luckytool.ui.compose.components.currentUiStyle
+import com.luckyzyx.luckytool.ui.compose.components.ScrollAppListToTopOnChange
+import com.luckyzyx.luckytool.ui.compose.components.pageInset
+import com.luckyzyx.luckytool.ui.compose.components.rememberAppListState
+import com.luckyzyx.luckytool.ui.compose.components.searchAppInfos
+import com.luckyzyx.luckytool.ui.compose.components.sortedAppInfos
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.PackageUtils
 import com.luckyzyx.luckytool.utils.getStringSet
 import com.luckyzyx.luckytool.utils.putStringSet
 import com.luckyzyx.luckytool.utils.sendPrefsKey
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
  * P4 特殊页：自定义缩放窗口支持列表。
  *
- * 状态与数据加载逻辑只有一份，渲染统一走 material 件
- * （搜索框 [AppSearchField]、LazyColumn 骨架、条目容器 [MaterialItem]、应用行 [AppToggleRow]）。
+ * 列表数据只在本页加载与落库，搜索 / 排序 / 筛选 / 列表排版走应用列表引擎
+ * （[rememberAppListState]、[AppListHead]、[AppListRows]），与其余列表页保持同一套行为。
  */
 object ZoomWindowPage {
 
@@ -70,28 +63,26 @@ object ZoomWindowPage {
 internal fun LazyItemScope.ZoomWindowContent(builder: PrefPageBuilder) {
     val context = LocalContext.current
     val packageUtils = remember { PackageUtils(context.packageManager) }
-    val scope = rememberCoroutineScope()
-    val appListState = rememberLazyListState()
+    val listState = rememberAppListState()
+    val appListScrollState = rememberLazyListState()
 
-    var isReverse by remember { mutableStateOf(false) }
-    var sortMode by remember { mutableIntStateOf(0) }
-    var query by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
-
     var allAppInfos by remember { mutableStateOf(ArrayList<AppInfo>()) }
-    var filterAppInfos by remember { mutableStateOf(ArrayList<AppInfo>()) }
     var allEnabledInfos by remember { mutableStateOf(ArraySet<String>()) }
 
-    val showSortSheet = remember { mutableStateOf(false) }
-
-    fun applyQuery(q: String): ArrayList<AppInfo> =
-        if (q.isBlank()) allAppInfos
-        else ArrayList(
-            allAppInfos.filter {
-                it.name.lowercase().contains(q) ||
-                        it.packageName.lowercase().contains(q)
-            }
+    // 可见列表由头部状态与启用集合派生：换排序、换方向、改搜索词都只重算这份，不重新枚举应用
+    val visibleApps = remember(
+        allAppInfos,
+        allEnabledInfos,
+        listState.query,
+        listState.sortMode,
+        listState.reverse,
+    ) {
+        searchAppInfos(
+            sortedAppInfos(allAppInfos, allEnabledInfos, listState.sortMode, listState.reverse),
+            listState.query,
         )
+    }
 
     fun saveEnableList() {
         context.putStringSet(ModulePrefs, ZoomWindowPage.SUPPORT_KEY, allEnabledInfos.toSet())
@@ -110,39 +101,22 @@ internal fun LazyItemScope.ZoomWindowContent(builder: PrefPageBuilder) {
 
     suspend fun reload() {
         loading = true
-        query = ""
+        listState.query = ""
         withContext(Dispatchers.IO) {
             val enableData =
                 context.getStringSet(ModulePrefs, ZoomWindowPage.SUPPORT_KEY, ArraySet())
             val appInfos = packageUtils.getInstalledAppInfos(0)
             appInfos.removeIf { it.isOverlay }
-            val sorted = sortedAppInfos(appInfos, enableData, sortMode, isReverse)
             allEnabledInfos = ArraySet<String>().apply { addAll(enableData) }
-            allAppInfos = sorted
-            filterAppInfos = sorted
+            allAppInfos = appInfos
         }
         loading = false
-    }
-
-    // 排序方式/方向只改顺序：重排内存里的列表，不重新枚举应用，页面不会闪一次加载罩，搜索词也保留
-    fun resort() {
-        allAppInfos = sortedAppInfos(allAppInfos, allEnabledInfos, sortMode, isReverse)
-        filterAppInfos = applyQuery(query)
     }
 
     ZoomWindowPage.refresh = { reload() }
 
     LaunchedEffect(Unit) {
         if (allAppInfos.isEmpty()) reload()
-    }
-
-    val listItems: LazyListScope.() -> Unit = {
-        itemsIndexed(filterAppInfos, key = { _, info -> info.packageName }) { index, info ->
-            val enabled = allEnabledInfos.contains(info.packageName)
-            AppItem(index = index, count = filterAppInfos.size) {
-                AppToggleRow(info = info, enabled = enabled) { v -> toggle(info, v) }
-            }
-        }
     }
 
     AppListLoadingContainer(
@@ -153,46 +127,23 @@ internal fun LazyItemScope.ZoomWindowContent(builder: PrefPageBuilder) {
             modifier = Modifier.fillParentMaxHeight(),
             verticalArrangement = Arrangement.spacedBy(AppListHeadSpec.HeadToListGap),
         ) {
-            Column(
+            AppListHead(
+                state = listState,
                 modifier = Modifier.pageInset(),
-                verticalArrangement = Arrangement.spacedBy(AppListHeadSpec.FieldToPanelGap),
-            ) {
-                AppSearchBar(
-                    query = query,
-                    onQueryChange = { q ->
-                        query = q
-                        filterAppInfos = applyQuery(q)
-                    },
-                    placeholder = AppSearchPlaceholder,
-                    enabled = !loading,
-                    filterActive = showSortSheet.value,
-                    onFilterClick = { showSortSheet.value = !showSortSheet.value },
-                )
-                AnimatedVisibility(visible = showSortSheet.value) {
-                    AppSortFilterPanel(
-                        reverse = isReverse,
-                        sortMode = sortMode,
-                        sortLabels = context.resources
-                            .getStringArray(R.array.sort_selector_chips)
-                            .toList(),
-                        onReverseChange = {
-                            isReverse = !isReverse
-                            resort()
-                        },
-                        onSortChange = { mode ->
-                            sortMode = mode
-                            resort()
-                        },
-                    )
-                }
+                enabled = !loading,
+            )
+            ScrollAppListToTopOnChange(
+                appListScrollState,
+                listState.sortMode,
+                listState.reverse,
+                listState.query,
+            )
+            AppListRows(visibleApps, appListScrollState, Modifier.weight(1f)) { _, info ->
+                AppToggleRow(
+                    info = info,
+                    enabled = allEnabledInfos.contains(info.packageName),
+                ) { v -> toggle(info, v) }
             }
-            ScrollAppListToTopOnChange(appListState, sortMode, isReverse, query)
-            LazyColumn(
-                state = appListState,
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(currentUiStyle().listRowSpacing),
-            ) { listItems() }
         }
     }
 }

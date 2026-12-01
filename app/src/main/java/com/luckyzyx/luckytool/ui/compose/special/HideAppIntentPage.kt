@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@file:OptIn(ExperimentalMaterial3Api::class)
 
 package com.luckyzyx.luckytool.ui.compose.special
 
@@ -8,13 +8,8 @@ import android.content.pm.ResolveInfo
 import android.util.ArraySet
 import androidx.collection.ArrayMap
 import androidx.collection.arrayMapOf
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -22,16 +17,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -41,7 +32,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import androidx.core.net.toUri
@@ -49,24 +39,29 @@ import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.data.AppInfo
 import com.luckyzyx.luckytool.data.AppIntentInfo
 import com.luckyzyx.luckytool.enums.IntentType
+import com.luckyzyx.luckytool.ui.compose.components.AppFilterChip
+import com.luckyzyx.luckytool.ui.compose.components.AppFilterChips
+import com.luckyzyx.luckytool.ui.compose.components.AppListHead
 import com.luckyzyx.luckytool.ui.compose.components.AppListHeadSpec
-import com.luckyzyx.luckytool.ui.compose.components.AppSearchBar
-import com.luckyzyx.luckytool.ui.compose.components.AppSortFilterPanel
 import com.luckyzyx.luckytool.ui.compose.components.pageInset
-import com.luckyzyx.luckytool.ui.compose.components.AppSearchPlaceholder
+import com.luckyzyx.luckytool.ui.compose.components.ScrollAppListToTopOnChange
+import com.luckyzyx.luckytool.ui.compose.components.rememberAppListState
+import com.luckyzyx.luckytool.ui.compose.components.searchAppInfos
+import com.luckyzyx.luckytool.ui.compose.components.sortedAppInfos
 import com.luckyzyx.luckytool.ui.compose.components.ChoiceItem
 import com.luckyzyx.luckytool.ui.compose.components.MultiChoiceDialog
 import com.luckyzyx.luckytool.ui.compose.components.PrefGroup
 import com.luckyzyx.luckytool.ui.compose.components.PrefRowSummary
 import com.luckyzyx.luckytool.ui.compose.components.PrefRowTitle
 import com.luckyzyx.luckytool.ui.compose.components.PrefSwitchRow
-import com.luckyzyx.luckytool.ui.compose.components.AppItem
 import com.luckyzyx.luckytool.ui.compose.components.AppListItem
+import com.luckyzyx.luckytool.ui.compose.components.AppListLoadingContainer
+import com.luckyzyx.luckytool.ui.compose.components.AppListRows
+import com.luckyzyx.luckytool.ui.compose.components.AppRowIconSize
 import com.luckyzyx.luckytool.ui.compose.components.currentDialogStyle
 import com.luckyzyx.luckytool.ui.compose.components.currentPrefStyle
 import com.luckyzyx.luckytool.ui.compose.PageAction
 import com.luckyzyx.luckytool.ui.compose.PageSpec
-import com.luckyzyx.luckytool.ui.compose.components.currentUiStyle
 import com.luckyzyx.luckytool.utils.IntentPrefs
 import com.luckyzyx.luckytool.utils.IntentUtils
 import com.luckyzyx.luckytool.utils.PackageUtils
@@ -89,7 +84,7 @@ import kotlinx.serialization.json.Json
  * 使用 PageScreen 的 fullContent 全屏自定义渲染 + onRefresh 下拉刷新。
  *
  * 单文件承载：状态/加载/写值逻辑只有一份，渲染集中在 [HideAppIntentContent]——开关独占一张卡
- * （[PrefGroup] 内 [PrefSwitchRow]）、搜索框复用 [AppSearchField]、
+ * （[PrefGroup] 内 [PrefSwitchRow]）、搜索 / 排序 / 筛选由 [AppListHead] 一次给出、
  * 应用行 [IntentAppRow] 与多选对话框 [IntentInfoSelectDialog]。
  * 批量操作（按 Intent 类型分别全选、清空全部）声明为 [PageAction] 进顶栏溢出菜单：
  * 它们作用于整份数据而非某一项，放进正文选项行会与单个开关混排。
@@ -154,7 +149,8 @@ internal fun intentTypeLabel(type: IntentType): String = stringResource(
 /**
  * 页面渲染体：状态/加载逻辑唯一一份，渲染集中在此：
  * 顶部开关独占一张卡（[PrefGroup] 内 [PrefSwitchRow]，批量操作已移回顶栏溢出菜单）、
- * 搜索框 [AppSearchField]，列表容器与行、清空对话框、多选对话框、排序过滤弹层。
+ * 列表头 [AppListHead]（搜索 / 排序 / 类型筛选）、列表容器 [AppListRows] 与行、
+ * 清空对话框、多选对话框。
  */
 @Composable
 internal fun LazyItemScope.HideAppIntentContent() {
@@ -162,74 +158,60 @@ internal fun LazyItemScope.HideAppIntentContent() {
     val pm = context.packageManager
     val packageUtils = remember { PackageUtils(pm) }
     val scope = rememberCoroutineScope()
-    val appListState = rememberLazyListState()
+    val listState = rememberAppListState()
+    val appListScrollState = rememberLazyListState()
 
-    var isReverse by remember { mutableStateOf(false) }
-    var sortMode by remember { mutableIntStateOf(0) }
     var showSystemApps by remember { mutableStateOf(true) }
     var intentFilter by remember { mutableStateOf(ArraySet<IntentType>()) }
-    var query by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
 
-    var allAppInfos by remember { mutableStateOf(ArrayList<AppInfo>()) }
-    var filterAppInfos by remember { mutableStateOf(ArrayList<AppInfo>()) }
     var allResolveInfoMap by remember { mutableStateOf(ArrayMap<AppIntentInfo, ResolveInfo>()) }
-    var allIntentInfos by remember { mutableStateOf(ArrayList<AppIntentInfo>()) }
-    var allEnabledInfos by remember { mutableStateOf(ArrayList<AppIntentInfo>()) }
     // 基线：查询结果与已启用集合的全量（所有类型、含系统应用）。筛选与排序只在内存里从基线派生，
     // 这样切筛选项时不必重新查询 Intent，页面不会被加载罩顶替一次。
     var baseAppInfos by remember { mutableStateOf(ArrayList<AppInfo>()) }
     var baseIntentInfos by remember { mutableStateOf(ArrayList<AppIntentInfo>()) }
     var baseEnabledInfos by remember { mutableStateOf(ArrayList<AppIntentInfo>()) }
     var baseEnabledPacks by remember { mutableStateOf(ArraySet<String>()) }
-    // 按包名分组后的行内数据：行里 O(1) 取自己那份，重排时不逐行扫全量 Intent
-    var intentByPack by remember { mutableStateOf(mapOf<String, List<AppIntentInfo>>()) }
-    var enabledByPack by remember { mutableStateOf(mapOf<String, List<AppIntentInfo>>()) }
-
-    val showSortSheet = remember { mutableStateOf(false) }
     var showClearDialog by remember { mutableStateOf(false) }
     var selectDialog by remember { mutableStateOf<IntentDialogData?>(null) }
 
-    fun applyQuery(q: String): ArrayList<AppInfo> =
-        if (q.isBlank()) allAppInfos
-        else ArrayList(
-            allAppInfos.filter {
-                it.name.contains(q) || it.packageName.lowercase().contains(q)
-            }
-        )
+    // 类型筛选：一个类型都没选时按「不过滤」处理，与加载时的默认行为一致
+    val noTypeFilter = intentFilter.isEmpty()
+    val visibleIntents = remember(baseIntentInfos, intentFilter) {
+        if (noTypeFilter) ArrayList(baseIntentInfos)
+        else ArrayList(baseIntentInfos.filter { intentFilter.contains(it.type) })
+    }
+    val visibleEnabled = remember(baseEnabledInfos, intentFilter) {
+        if (noTypeFilter) ArrayList(baseEnabledInfos)
+        else ArrayList(baseEnabledInfos.filter { intentFilter.contains(it.type) })
+    }
+    // 按包名分组后的行内数据：行里 O(1) 取自己那份，重排时不逐行扫全量 Intent
+    val intentByPack = remember(visibleIntents) { visibleIntents.groupBy { it.packName } }
+    val enabledByPack = remember(visibleEnabled) { visibleEnabled.groupBy { it.packName } }
 
-    /**
-     * 从基线派生可见集合：类型筛选、系统应用开关、排序与搜索词全部在内存里算。
-     *
-     * 写入点（切筛选项、换排序、保存某个应用的条目）都只改基线或开关，然后调它重算一次，
-     * 因此不会重新查询应用与 Intent，页面不会闪一次加载罩。
-     */
-    fun applyFilters() {
-        val types = intentFilter
-        // 一个类型都没选时按「不过滤」处理，与加载时的默认行为一致
-        val visibleIntents = if (types.isEmpty()) ArrayList(baseIntentInfos)
-        else ArrayList(baseIntentInfos.filter { types.contains(it.type) })
-        val visibleEnabled = if (types.isEmpty()) ArrayList(baseEnabledInfos)
-        else ArrayList(baseEnabledInfos.filter { types.contains(it.type) })
+    // 可见列表从基线派生：系统应用开关与类型筛选决定留下哪些应用，
+    // 排序与搜索词只改顺序和可见性——都不重新查询应用与 Intent，也就不会闪一次加载罩
+    val visibleApps = remember(
+        baseAppInfos,
+        baseEnabledPacks,
+        visibleIntents,
+        showSystemApps,
+        noTypeFilter,
+        listState.sortMode,
+        listState.reverse,
+        listState.query,
+    ) {
         val matched = visibleIntents.mapTo(ArraySet<String>()) { it.packName }
         // 已启用的应用在当前类型下没有条目也照旧列出，只有未启用的应用按筛选隐藏
         val keep = baseAppInfos.filter { info ->
             (showSystemApps || !info.isSystem) &&
-                (types.isEmpty() || info.packageName in matched || info.packageName in baseEnabledPacks)
+                (noTypeFilter || info.packageName in matched || info.packageName in baseEnabledPacks)
         }
-        // 先整体赋值可见集合，行内的分组表与列表都从同一份派生，避免两次重组看到的集合不一致
-        intentByPack = visibleIntents.groupBy { it.packName }
-        enabledByPack = visibleEnabled.groupBy { it.packName }
-        allIntentInfos = visibleIntents
-        allEnabledInfos = visibleEnabled
-        allAppInfos = sortedAppInfos(keep, baseEnabledPacks, sortMode, isReverse)
-        filterAppInfos = applyQuery(query)
+        searchAppInfos(
+            sortedAppInfos(keep, baseEnabledPacks, listState.sortMode, listState.reverse),
+            listState.query,
+        )
     }
-
-    fun bump() = applyFilters()
-
-    // 排序方式/方向只改顺序：重排内存里的列表，不重新查询应用与 Intent，搜索词与筛选都留在原处
-    fun resort() = applyFilters()
 
     fun saveAppIntentList(
         packName: String, list: ArrayList<AppIntentInfo>, vararg types: IntentType
@@ -284,8 +266,8 @@ internal fun LazyItemScope.HideAppIntentContent() {
 
     fun selectAllInfos(vararg type: IntentType) {
         val filte = IntentUtils.getIntentFilter(*type)
-        val allIntents = allIntentInfos.filter(filte)
-        val enabledIntents = allEnabledInfos.filter(filte)
+        val allIntents = visibleIntents.filter(filte)
+        val enabledIntents = visibleEnabled.filter(filte)
         val isAll = allIntents.size == enabledIntents.size
         allIntents.map { it.packName }.forEach { packName ->
             if (isAll) {
@@ -297,7 +279,6 @@ internal fun LazyItemScope.HideAppIntentContent() {
                 saveEnabledAppList(packName, ArrayList(intents))
             }
         }
-        bump()
     }
 
     fun openSelectDialog(
@@ -311,7 +292,7 @@ internal fun LazyItemScope.HideAppIntentContent() {
 
     suspend fun reload() {
         loading = true
-        query = ""
+        listState.query = ""
         withContext(Dispatchers.IO) {
             val allIntentFilter = arrayMapOf(
                 IntentType.SINGLE_SHARE to Intent(Intent.ACTION_SEND),
@@ -365,7 +346,7 @@ internal fun LazyItemScope.HideAppIntentContent() {
                     if (find != null) enabledInfos.add(find)
                 }
             }
-            // 基线只放全量：所有类型、含系统应用。系统应用开关与类型筛选都留给 applyFilters 派生，
+            // 基线只放全量：所有类型、含系统应用。系统应用开关与类型筛选都由下方派生值处理，
             // 这样切筛选项不必再走一次查询
             allResolveInfoMap = resolveMap
             baseIntentInfos = intentInfos
@@ -373,7 +354,6 @@ internal fun LazyItemScope.HideAppIntentContent() {
             baseAppInfos = appInfos
             baseEnabledPacks = ArraySet(enabledApps)
         }
-        applyFilters()
         loading = false
     }
 
@@ -385,7 +365,6 @@ internal fun LazyItemScope.HideAppIntentContent() {
         val next = ArraySet(intentFilter)
         if (enabled) next.addAll(types.toList()) else next.removeAll(types.toList())
         intentFilter = next
-        applyFilters()
     }
 
     hideAppIntentRefresh = { reload() }
@@ -411,23 +390,15 @@ internal fun LazyItemScope.HideAppIntentContent() {
     }
 
     LaunchedEffect(Unit) {
-        if (allAppInfos.isEmpty() || allIntentInfos.isEmpty()) reload()
+        if (baseAppInfos.isEmpty() || visibleIntents.isEmpty()) reload()
     }
 
-    // 两条线共用的搜索回调：搜索词与列表同源，渲染分支里各写一份会分叉
-    val onQueryChange: (String) -> Unit = { q ->
-        query = q
-        filterAppInfos = applyQuery(q)
-    }
 
     AppListLoadingContainer(
         visible = loading,
         modifier = Modifier.fillParentMaxHeight(),
     ) {
-        Column(
-            modifier = Modifier.fillParentMaxHeight(),
-            verticalArrangement = Arrangement.spacedBy(AppListHeadSpec.HeadToListGap),
-        ) {
+        Column(modifier = Modifier.fillParentMaxHeight()) {
             // 开关卡的水平内缩由 PrefGroup 按外观线统一给，与下方搜索框、列表保持同一左右边界
             // 本页的偏好文件（IntentPrefs）：分组体只用展示行，也要一个 state 承接行 API
             val prefsState = remember { PrefState.of(context.applicationContext, IntentPrefs) }
@@ -443,124 +414,80 @@ internal fun LazyItemScope.HideAppIntentContent() {
                     )
                 }
             }
-            Spacer(Modifier.height(8.dp))
-            Column(
-                modifier = Modifier.pageInset(),
-                verticalArrangement = Arrangement.spacedBy(AppListHeadSpec.FieldToPanelGap),
-            ) {
-                AppSearchBar(
-                    query = query,
-                    onQueryChange = onQueryChange,
-                    placeholder = AppSearchPlaceholder,
-                    enabled = !loading,
-                    filterActive = showSortSheet.value,
-                    onFilterClick = { showSortSheet.value = !showSortSheet.value },
-                )
-                AnimatedVisibility(visible = showSortSheet.value) {
-                    AppSortFilterPanel(
-                        reverse = isReverse,
-                        sortMode = sortMode,
-                        sortLabels = context.resources
-                            .getStringArray(R.array.sort_selector_chips)
-                            .toList(),
-                        onReverseChange = {
-                            isReverse = !isReverse
-                            resort()
-                        },
-                        onSortChange = { mode ->
-                            sortMode = mode
-                            resort()
-                        },
-                        filterContent = {
-                            // 筛选项标签由调用方提供：状态与回调只建一次，承载控件交给样式位
-                            val chips = listOf(
-                                FilterChipSpec(
-                                    label = stringResource(R.string.appinfo_system_app),
-                                    selected = showSystemApps,
-                                    onClick = {
-                                        showSystemApps = !showSystemApps
-                                        applyFilters()
-                        },
-                                ),
-                                FilterChipSpec(
-                                    label = stringResource(R.string.intent_share),
-                                    selected = intentFilter.contains(IntentType.SINGLE_SHARE),
-                                    onClick = {
-                                        setFilterTypes(
-                                            arrayOf(IntentType.SINGLE_SHARE, IntentType.MULTI_SHARE),
-                                            !intentFilter.contains(IntentType.SINGLE_SHARE),
-                                        )
-                        },
-                                ),
-                                FilterChipSpec(
-                                    label = stringResource(R.string.intent_text),
-                                    selected = intentFilter.contains(IntentType.PROCESS_TEXT),
-                                    onClick = {
-                                        setFilterTypes(
-                                            arrayOf(IntentType.PROCESS_TEXT),
-                                            !intentFilter.contains(IntentType.PROCESS_TEXT),
-                                        )
-                        },
-                                ),
-                                FilterChipSpec(
-                                    label = stringResource(R.string.intent_open),
-                                    selected = intentFilter.contains(IntentType.CONTENT),
-                                    onClick = {
-                                        setFilterTypes(
-                                            arrayOf(IntentType.CONTENT, IntentType.FILE),
-                                            !intentFilter.contains(IntentType.CONTENT),
-                                        )
-                        },
-                                ),
-                                FilterChipSpec(
-                                    label = stringResource(R.string.intent_browser),
-                                    selected = intentFilter.contains(IntentType.HTTP_LINK),
-                                    onClick = {
-                                        setFilterTypes(
-                                            arrayOf(IntentType.HTTP_LINK, IntentType.HTTPS_LINK),
-                                            !intentFilter.contains(IntentType.HTTP_LINK),
-                                        )
-                        },
-                                ),
-                            )
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(AppListHeadSpec.PanelChipGap),
-                                verticalArrangement = Arrangement.spacedBy(AppListHeadSpec.PanelChipGap),
-                            ) {
-                                chips.forEach { chip ->
-                                    currentPrefStyle().FilterChip(
-                                        label = chip.label,
-                                        selected = chip.selected,
-                                        onClick = chip.onClick,
-                                        modifier = Modifier,
-                                        enabled = true,
+            AppListHead(
+                state = listState,
+                // 开关是这一组的标题行：与搜索条只隔一档，分组间距留给下面列表
+                modifier = Modifier.pageInset().padding(top = AppListHeadSpec.CardToFieldGap),
+                enabled = !loading,
+                filterContent = {
+                    // 筛选项标签由调用方提供，承载控件与排布交给引擎
+                    AppFilterChips(
+                        chips = listOf(
+                            AppFilterChip(
+                                label = stringResource(R.string.appinfo_system_app),
+                                selected = showSystemApps,
+                                onClick = { showSystemApps = !showSystemApps },
+                            ),
+                            AppFilterChip(
+                                label = stringResource(R.string.intent_share),
+                                selected = intentFilter.contains(IntentType.SINGLE_SHARE),
+                                onClick = {
+                                    setFilterTypes(
+                                        arrayOf(IntentType.SINGLE_SHARE, IntentType.MULTI_SHARE),
+                                        !intentFilter.contains(IntentType.SINGLE_SHARE),
                                     )
-                                }
-                            }
-                        },
+                                },
+                            ),
+                            AppFilterChip(
+                                label = stringResource(R.string.intent_text),
+                                selected = intentFilter.contains(IntentType.PROCESS_TEXT),
+                                onClick = {
+                                    setFilterTypes(
+                                        arrayOf(IntentType.PROCESS_TEXT),
+                                        !intentFilter.contains(IntentType.PROCESS_TEXT),
+                                    )
+                                },
+                            ),
+                            AppFilterChip(
+                                label = stringResource(R.string.intent_open),
+                                selected = intentFilter.contains(IntentType.CONTENT),
+                                onClick = {
+                                    setFilterTypes(
+                                        arrayOf(IntentType.CONTENT, IntentType.FILE),
+                                        !intentFilter.contains(IntentType.CONTENT),
+                                    )
+                                },
+                            ),
+                            AppFilterChip(
+                                label = stringResource(R.string.intent_browser),
+                                selected = intentFilter.contains(IntentType.HTTP_LINK),
+                                onClick = {
+                                    setFilterTypes(
+                                        arrayOf(IntentType.HTTP_LINK, IntentType.HTTPS_LINK),
+                                        !intentFilter.contains(IntentType.HTTP_LINK),
+                                    )
+                                },
+                            ),
+                        ),
                     )
-                }
-            }
-            ScrollAppListToTopOnChange(appListState, sortMode, isReverse, query, showSystemApps, intentFilter)
-            LazyColumn(
-                state = appListState,
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(currentUiStyle().listRowSpacing),
-            ) {
-                itemsIndexed(
-                    filterAppInfos,
-                    key = { _, info -> info.packageName },
-                ) { index, info ->
-                    AppItem(index = index, count = filterAppInfos.size) {
-                        IntentAppRow(
-                            info = info,
-                            intentByPack = intentByPack,
-                            enabledByPack = enabledByPack,
-                            onOpenDialog = ::openSelectDialog,
-                        )
-                    }
-                }
+                },
+            )
+            Spacer(Modifier.height(AppListHeadSpec.HeadToListGap))
+            ScrollAppListToTopOnChange(
+                appListScrollState,
+                listState.sortMode,
+                listState.reverse,
+                listState.query,
+                showSystemApps,
+                intentFilter,
+            )
+            AppListRows(visibleApps, appListScrollState, Modifier.weight(1f)) { _, info ->
+                IntentAppRow(
+                    info = info,
+                    intentByPack = intentByPack,
+                    enabledByPack = enabledByPack,
+                    onOpenDialog = ::openSelectDialog,
+                )
             }
         }
     }
@@ -590,7 +517,6 @@ internal fun LazyItemScope.HideAppIntentContent() {
                 selectDialog = null
                 saveAppIntentList(data.packName, list, *data.types)
                 saveEnabledAppList(data.packName, list)
-                bump()
             },
         )
     }
@@ -603,7 +529,7 @@ internal fun LazyItemScope.HideAppIntentContent() {
  * `(packName, 全部条目, 已启用条目, 类型组)`。
  *
  * 行内文字走行层原语，两条线共用一份排版；卡片载体交给样式位的 Container：COUI 线的卡片底色
- * 由调用点的 [AppItem] 分段卡片给出，样式位只排纵向内容；material 线的 [AppItem] 只提供形状，
+ * 由 [AppListRows] 分出的分段卡片给出，样式位只排纵向内容；material 线的分段卡片只提供形状，
  * 由样式位补一块卡片表面，否则计数行会露在页面背景上。
  */
 @Composable
@@ -776,13 +702,4 @@ private fun IntentQueryField(query: String, onQueryChange: (String) -> Unit) {
     )
 }
 
-/**
- * 排序过滤弹层里的一个筛选项：文案在这里算好，选中态与回调由调用方持有，
- * 承载控件按渲染线交给样式位的 FilterChip。
- */
-private class FilterChipSpec(
-    val label: String,
-    val selected: Boolean,
-    val onClick: () -> Unit,
-)
 

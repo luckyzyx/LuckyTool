@@ -50,12 +50,13 @@ import com.luckyzyx.luckytool.ui.theme.UiMode
  * - [onFilterClick] 为 null 时不出筛选入口（只搜索、不排序时用）。
  * - 输入非空才出清除键，点击即回调空串，清空动作由页面自己落库。
  * - [filterActive] 只影响着色：面板展开时强调色，收起时次级色。
+ * - [placeholder] 为 null 时用统一的本地化提示语（应用名或包名），页面不必各写一句。
  */
 @Composable
 internal fun AppSearchBar(
     query: String,
     onQueryChange: (String) -> Unit,
-    placeholder: String,
+    placeholder: String? = null,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     filterActive: Boolean = false,
@@ -79,7 +80,7 @@ internal fun AppSearchBar(
         Box(Modifier.weight(1f)) {
             if (query.isEmpty()) {
                 Text(
-                    text = placeholder,
+                    text = placeholder ?: stringResource(R.string.appinfo_search_hint),
                     style = colors.text.copy(color = colors.hint),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -253,9 +254,4 @@ private fun SearchSlotIcon(
     }
 }
 
-/**
- * 应用列表页搜索条的统一提示语。
- *
- * 这些页面搜的都是应用名或包名，同一句文案只写一处，免得换个页面就换个说法。
- */
-internal const val AppSearchPlaceholder = "Name / PackageName"
+

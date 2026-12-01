@@ -53,6 +53,14 @@ internal object AppListHeadSpec {
     val FieldClearGlyphSize = 10.dp
 
     /**
+     * 搜索条与它上方那张卡片（本列表的开关行）之间。
+     *
+     * 比分组间距小一档：开关是这一组内容的标题行，和搜索条读作一个整体。
+     * 页面不要再各自补 Spacer —— 分类留白与手写留白叠起来，这段会变成 32dp。
+     */
+    val CardToFieldGap = 8.dp
+
+    /**
      * 搜索条与排序筛选面板之间。
      *
      * 面板本身不带外边距，由父容器给这段间隔：列表页用它 Column 的 spacedBy，
