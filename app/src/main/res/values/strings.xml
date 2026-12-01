@@ -1272,6 +1272,7 @@
     <string name="donate_info_time">Time</string>
     <string name="donate_info_money">Money</string>
     <string name="donate_info_order">Number Of Order</string>
+    <string name="donate_search_hint">Search Name</string>
     
     <!-- Other -->
     <string name="quick_entry">System Quick Entry</string>

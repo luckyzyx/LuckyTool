@@ -1102,6 +1102,7 @@
     <string name="donate_info_time">时间</string>
     <string name="donate_info_money">金额</string>
     <string name="donate_info_order">订单数</string>
+    <string name="donate_search_hint">搜索昵称</string>
     <!-- Other -->
     <string name="quick_entry">系统快捷入口</string>
     <string name="quick_entry_summary">例如系统界面调节工具,进程管理,工程模式等</string>

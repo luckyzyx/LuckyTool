@@ -1,11 +1,9 @@
 package com.luckyzyx.luckytool.ui.compose.special
 
 import android.content.Context
-import androidx.compose.animation.AnimatedVisibility
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -25,10 +23,12 @@ import com.drake.net.Get
 import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.data.DonateDetailInfo
 import com.luckyzyx.luckytool.data.DonateInfo
+import com.luckyzyx.luckytool.ui.compose.components.AppFilterChip
+import com.luckyzyx.luckytool.ui.compose.components.AppFilterChips
 import com.luckyzyx.luckytool.ui.compose.components.AppListHeadSpec
-import com.luckyzyx.luckytool.ui.compose.components.AppSearchBar
-import com.luckyzyx.luckytool.ui.compose.components.AppSortFilterPanel
-import com.luckyzyx.luckytool.ui.compose.components.currentPrefStyle
+import com.luckyzyx.luckytool.ui.compose.components.SortFilterHead
+import com.luckyzyx.luckytool.ui.compose.components.matchesSearch
+import com.luckyzyx.luckytool.ui.compose.components.normalizeSearchQuery
 import com.luckyzyx.luckytool.ui.compose.components.pageInset
 import com.luckyzyx.luckytool.ui.compose.components.PrefPageBuilder
 import com.luckyzyx.luckytool.ui.compose.PageSpec
@@ -43,7 +43,6 @@ import io.noties.markwon.Markwon
 import io.noties.markwon.ext.tables.TablePlugin
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -56,9 +55,27 @@ import java.text.DecimalFormat
  * Markwon(+TablePlugin) 渲染为 Markdown 表格；筛选/排序选项在排序过滤弹层中。
  * 下拉刷新（onRefresh）重跑 initData 管线。
  *
- * 数据管线与渲染都集中在 [DonateBody]：搜索框复用 [AppSearchBar]，
- * 排序过滤弹层的形态由样式位决定。
+ * 数据管线与渲染都集中在 [DonateBody]：头部（搜索条 + 漏斗开合的排序筛选面板）与四个应用列表
+ * 共用 [SortFilterHead]，本页只提供自己的排序维度 [DonateSortMode] 与两个筛选片；
+ * 表格由数据与头部状态派生，见 [buildDonateMarkdown]。
  */
+
+/**
+ * 捐赠表的排序维度：片上标签的唯一来源。
+ *
+ * [Time] 不是一次真正的排序——donate.json 的明细本身按时间先后给出，选它即回到数据原序；
+ * [Order]（笔数）只在简表里有意义，详表没有这一列。
+ */
+internal enum class DonateSortMode(@StringRes val labelRes: Int) {
+    Time(R.string.donate_info_time),
+    Money(R.string.donate_info_money),
+    Order(R.string.donate_info_order),
+}
+
+/** 当前视图可选的排序维度：详表去掉「笔数」这一片。 */
+internal fun visibleDonateSortModes(showDetail: Boolean): List<DonateSortMode> =
+    if (showDetail) DonateSortMode.entries.filter { it != DonateSortMode.Order }
+    else DonateSortMode.entries.toList()
 
 internal val showDetailedKey = "show_detailed_donate_data"
 internal val showOtherCurrencyKey = "show_other_currency_donate_data"
@@ -114,14 +131,14 @@ object DonatePage {
     }
 }
 
-/** 简表：按用户聚合（Name/Money） */
+/** 简表：按用户聚合（Name/Money）；排序维度与搜索匹配与详表同源 */
 internal fun formatUserInfo(
     jsonArray: JSONArray,
     markdownList: ArrayList<String>,
     otherCurrency: Boolean,
-    sortMode: Int,
+    sortMode: DonateSortMode,
     isReverse: Boolean,
-    filterString: String,
+    query: String,
     develop: Boolean,
 ) {
     markdownList.add("| Name | Money |")
@@ -165,8 +182,9 @@ internal fun formatUserInfo(
         }
     }
     when (sortMode) {
-        1 -> userInfoList.sortBy { it.money }
-        2 -> userInfoList.sortBy { it.details }
+        DonateSortMode.Money -> userInfoList.sortBy { it.money }
+        DonateSortMode.Order -> userInfoList.sortBy { it.details }
+        DonateSortMode.Time -> Unit
     }
     if (isReverse) userInfoList.reverse()
     if (develop && userInfoList.isNotEmpty()) {
@@ -177,21 +195,22 @@ internal fun formatUserInfo(
             userInfoList.add(1, DonateInfo("develop", formatOth, totalOtherDetailCount, "$"))
         }
     }
+    val normalizedQuery = normalizeSearchQuery(query)
     for (info in userInfoList) {
-        if (filterString.isBlank() || info.name.contains(filterString, true)) {
+        if (info.name.matchesSearch(normalizedQuery)) {
             markdownList.add("| ${info.name} | ${info.money} ${info.unit} |")
         }
     }
 }
 
-/** 详表：逐条明细（Name/Time/Money/Channel） */
+/** 详表：逐条明细（Name/Time/Money/Channel）；详表没有「笔数」维度，[DonateSortMode.Order] 按原序处理 */
 internal fun formatUserDetailInfo(
     jsonArray: JSONArray,
     markdownList: ArrayList<String>,
     otherCurrency: Boolean,
-    sortMode: Int,
+    sortMode: DonateSortMode,
     isReverse: Boolean,
-    filterString: String,
+    query: String,
     develop: Boolean,
 ) {
     markdownList.add("| Name | Time | Money | Channel |")
@@ -228,7 +247,7 @@ internal fun formatUserDetailInfo(
             }
         }
     }
-    if (sortMode == 1) userInfoList.sortBy { it.money }
+    if (sortMode == DonateSortMode.Money) userInfoList.sortBy { it.money }
     if (isReverse) userInfoList.reverse()
     if (develop) {
         val formatRmb = DecimalFormat("0.00").format(totalRmbCount).toDouble()
@@ -238,38 +257,74 @@ internal fun formatUserDetailInfo(
             userInfoList.add(1, DonateDetailInfo("develop", "all", "all", formatOth, "null", "$"))
         }
     }
+    val normalizedQuery = normalizeSearchQuery(query)
     for (info in userInfoList) {
-        if (filterString.isBlank() || info.name.contains(filterString)) {
+        if (info.name.matchesSearch(normalizedQuery)) {
             markdownList.add("| ${info.name} | ${info.time} | ${info.money} ${info.unit} | ${info.channel} |")
         }
     }
 }
 
 /**
- * Donate 页渲染体：数据管线与渲染都在此。
- * 搜索框复用 [AppSearchBar]（label 传入 "Name"）；排序过滤面板复用 [AppSortFilterPanel]，
- * 由搜索框的漏斗按钮内联展开，不进弹层。
+ * 表格渲染：按当前视图、排序维度、方向与搜索词把捐赠数据排成 Markdown 表格。
+ *
+ * 纯函数、不碰 IO：头部任一维度变化只是重算这段文本，表格与头部状态因此天然同步。
  */
-@OptIn(ExperimentalLayoutApi::class)
+internal fun buildDonateMarkdown(
+    jsonArray: JSONArray,
+    showDetail: Boolean,
+    otherCurrency: Boolean,
+    sortMode: DonateSortMode,
+    isReverse: Boolean,
+    query: String,
+    develop: Boolean,
+): String {
+    val markdownList = ArrayList<String>()
+    if (showDetail) {
+        formatUserDetailInfo(jsonArray, markdownList, otherCurrency, sortMode, isReverse, query, develop)
+    } else {
+        formatUserInfo(jsonArray, markdownList, otherCurrency, sortMode, isReverse, query, develop)
+    }
+    return formatStringAuto(markdownList, "\n")
+}
+
+/**
+ * Donate 页渲染体：数据管线与渲染都在此。
+ *
+ * 头部与四个应用列表共用 [SortFilterHead]（搜索条 + 漏斗开合的排序筛选面板），本页只给出自己的
+ * 排序维度与两个筛选片；表格由数据与头部状态派生，没有「改词后再异步重排」这一步。
+ */
 @Composable
 internal fun PrefPageBuilder.DonateBody(c: Context) {
     val appContext = LocalContext.current.applicationContext
     // 资源文本提到 composable 顶层，避免在普通函数里经 LocalContext 取串
     val decodeErrorText = stringResource(R.string.donate_data_decode_error)
+    val searchHint = stringResource(R.string.donate_search_hint)
     val scope = rememberCoroutineScope()
 
-    var filterString by remember { mutableStateOf("") }
+    var query by remember { mutableStateOf("") }
     var isReverse by remember { mutableStateOf(false) }
-    var sortMode by remember { mutableStateOf(0) }
+    var sortMode by remember { mutableStateOf(DonateSortMode.Time) }
     var showDetail by remember { mutableStateOf(state.getBoolean(showDetailedKey, false)) }
     var otherCurrency by remember { mutableStateOf(state.getBoolean(showOtherCurrencyKey, false)) }
-    var markdown by remember { mutableStateOf("") }
+    var panelOpen by remember { mutableStateOf(false) }
     var ready by remember { mutableStateOf(false) }
-    val showSheet = remember { mutableStateOf(false) }
 
     val develop = state.getBoolean(developKey, false)
     // 解密后的捐赠数据只读一次盘：排序 / 方向 / 搜索词变化按这份缓存重排表格，不再读盘解密
     var datas by remember { mutableStateOf<JSONArray?>(null) }
+
+    // 详表没有「笔数」这一片：切过去时该维度折回原序，选中的片不会消失，表格也总有确定的顺序
+    val sortModes = visibleDonateSortModes(showDetail)
+    val activeSortMode = if (sortMode in sortModes) sortMode else DonateSortMode.Time
+    val sortLabels = sortModes.map { stringResource(it.labelRes) }
+
+    // 表格由数据与头部状态派生：任一维度变化只重算这段文本，既不碰磁盘，也没有异步重排的先后问题
+    val markdown = remember(datas, showDetail, otherCurrency, activeSortMode, isReverse, query, develop) {
+        datas?.let {
+            buildDonateMarkdown(it, showDetail, otherCurrency, activeSortMode, isReverse, query, develop)
+        } ?: ""
+    }
 
     // ---- 数据管线（网络/文件 IO 放 IO 调度器） ----
 
@@ -292,20 +347,6 @@ internal fun PrefPageBuilder.DonateBody(c: Context) {
         return (jsonObject.optJSONArray("datas") ?: JSONArray()).also { datas = it }
     }
 
-    /** 按当前排序方式、方向与搜索词把数据重建成 markdown 表格。 */
-    fun buildMarkdown(array: JSONArray): String {
-        val markdownList = ArrayList<String>()
-        if (!showDetail) {
-            formatUserInfo(array, markdownList, otherCurrency, sortMode, isReverse, filterString, develop)
-        } else {
-            formatUserDetailInfo(array, markdownList, otherCurrency, sortMode, isReverse, filterString, develop)
-        }
-        return formatStringAuto(markdownList, "\n")
-    }
-
-    /** 读数据并渲染成当前视图的 markdown；排序 / 搜索变化走的也是这条路径，命中缓存时不碰磁盘。 */
-    suspend fun loadJson(): String? = loadDatas()?.let { buildMarkdown(it) }
-
     suspend fun downloadJson(date: String) {
         try {
             val tempDir = File(appContext.cacheDir, "dTemp")
@@ -318,9 +359,9 @@ internal fun PrefPageBuilder.DonateBody(c: Context) {
                     file.delete()
                 }
                 state.set(lastUpdateKey, date)
-                // 文件刚被覆盖，缓存作废后重新解密
+                // 文件刚被覆盖，缓存作废后重新解密，表格跟着 datas 重算
                 datas = null
-                loadJson()?.let { markdown = it }
+                loadDatas()
             } else {
                 c.showToast("Exception while download data!")
             }
@@ -336,8 +377,12 @@ internal fun PrefPageBuilder.DonateBody(c: Context) {
             val date = JSONObject(getJson).optString("name", "")
             if (date.isBlank()) return
             val lastUpdateDate = state.getString(lastUpdateKey, "null")
-            if (date != lastUpdateDate) downloadJson(date)
-            else loadJson()?.let { markdown = it }
+            if (date != lastUpdateDate) {
+                downloadJson(date)
+            } else {
+                datas = null
+                loadDatas()
+            }
         } catch (e: Exception) {
             c.showToast("Exception while checking data!")
             LogUtils.e("checkDonateData", "checking", e.toString(), true)
@@ -365,88 +410,47 @@ internal fun PrefPageBuilder.DonateBody(c: Context) {
     }
     LaunchedEffect(Unit) { reload() }
 
-    // ---- UI（搜索框在上，Markdown 内容在下） ----
-
-    val rerunFilter: () -> Unit = {
-        scope.launch { loadJson()?.let { markdown = it } }
-    }
-
-    // 两条线共用同一次搜索回调：改词后立即按新词重算 markdown
-    val onQueryChange: (String) -> Unit = {
-        filterString = it
-        rerunFilter()
-    }
-
-    // 排序项在 remember 计算块里组装（那里没有 Composer），字符串先在这里取一次
-    val sortTimeText = stringResource(R.string.donate_info_time)
-    val sortMoneyText = stringResource(R.string.donate_info_money)
-    val sortOrderText = stringResource(R.string.donate_info_order)
-    val sorts = remember(showDetail, sortTimeText, sortMoneyText, sortOrderText) {
-        val list = arrayListOf(
-            sortTimeText,
-            sortMoneyText,
-            sortOrderText,
-        )
-        if (showDetail) list.removeLastOrNull()
-        list
-    }
+    // ---- UI（头部在上，Markdown 内容在下） ----
 
     Column(
         modifier = Modifier.fillMaxWidth().pageInset().padding(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(AppListHeadSpec.FieldToPanelGap),
     ) {
-        AppSearchBar(
-            query = filterString,
-            onQueryChange = onQueryChange,
-            placeholder = "Name",
+        SortFilterHead(
+            query = query,
+            onQueryChange = { query = it },
+            sortLabels = sortLabels,
+            sortIndex = sortModes.indexOf(activeSortMode),
+            onSortIndexChange = { index -> sortMode = sortModes[index] },
+            reverse = isReverse,
+            onReverseChange = { isReverse = !isReverse },
+            panelOpen = panelOpen,
+            onPanelToggle = { panelOpen = !panelOpen },
             enabled = ready,
-            filterActive = showSheet.value,
-            onFilterClick = { showSheet.value = !showSheet.value },
-        )
-        AnimatedVisibility(visible = showSheet.value) {
-            AppSortFilterPanel(
-                reverse = isReverse,
-                sortMode = sortMode,
-                sortLabels = sorts,
-                onReverseChange = {
-                    isReverse = !isReverse
-                    rerunFilter()
-                },
-                onSortChange = { mode ->
-                    sortMode = mode
-                    rerunFilter()
-                },
-                filterContent = {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(AppListHeadSpec.PanelChipGap),
-                        verticalArrangement = Arrangement.spacedBy(AppListHeadSpec.PanelChipGap),
-                    ) {
-                        currentPrefStyle().FilterChip(
+            placeholder = searchHint,
+            filterContent = {
+                AppFilterChips(
+                    chips = listOf(
+                        AppFilterChip(
                             label = stringResource(R.string.donate_detailed_data),
                             selected = showDetail,
                             onClick = {
                                 showDetail = !showDetail
                                 state.set(showDetailedKey, showDetail)
-                                rerunFilter()
                             },
-                            modifier = Modifier,
-                            enabled = true,
-                        )
-                        currentPrefStyle().FilterChip(
+                        ),
+                        AppFilterChip(
                             label = stringResource(R.string.donate_other_currency),
                             selected = otherCurrency,
                             onClick = {
                                 otherCurrency = !otherCurrency
                                 state.set(showOtherCurrencyKey, otherCurrency)
-                                rerunFilter()
                             },
-                            modifier = Modifier,
-                            enabled = true,
-                        )
-                    }
-                },
-            )
-        }
+                        ),
+                    ),
+                )
+            },
+        )
 
         val markwon = remember {
             Markwon.builder(appContext).usePlugin(TablePlugin.create(appContext)).build()
@@ -456,7 +460,7 @@ internal fun PrefPageBuilder.DonateBody(c: Context) {
             modifier = Modifier.fillMaxWidth(),
             update = { tv ->
                 tv.setTextIsSelectable(true)
-                if (markdown.isNotBlank()) markwon.setMarkdown(tv, markdown)
+                markwon.setMarkdown(tv, markdown)
             },
         )
     }
