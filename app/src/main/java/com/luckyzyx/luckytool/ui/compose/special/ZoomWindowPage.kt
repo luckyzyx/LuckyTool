@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -70,6 +71,7 @@ internal fun LazyItemScope.ZoomWindowContent(builder: PrefPageBuilder) {
     val context = LocalContext.current
     val packageUtils = remember { PackageUtils(context.packageManager) }
     val scope = rememberCoroutineScope()
+    val appListState = rememberLazyListState()
 
     var isReverse by remember { mutableStateOf(false) }
     var sortMode by remember { mutableIntStateOf(0) }
@@ -114,40 +116,18 @@ internal fun LazyItemScope.ZoomWindowContent(builder: PrefPageBuilder) {
                 context.getStringSet(ModulePrefs, ZoomWindowPage.SUPPORT_KEY, ArraySet())
             val appInfos = packageUtils.getInstalledAppInfos(0)
             appInfos.removeIf { it.isOverlay }
-            appInfos.apply {
-                when (sortMode) {
-                    0 -> sortBy { it.name }
-                    1 -> sortBy { it.packageName }
-                    2 -> sortBy { it.size }
-                    3 -> sortBy { it.installTime }
-                    4 -> sortBy { it.lastInstallTime }
-                    5 -> sortBy { it.target }
-                }
-                if (isReverse) reverse()
-            }
-            val sortDatas = ArrayList<AppInfo>()
-            enableData.forEach { k ->
-                val find = appInfos.find { it.packageName == k } ?: return@forEach
-                sortDatas.add(find)
-            }
-            sortDatas.apply {
-                when (sortMode) {
-                    0 -> sortBy { it.name }
-                    1 -> sortBy { it.packageName }
-                    2 -> sortBy { it.size }
-                    3 -> sortBy { it.installTime }
-                    4 -> sortBy { it.lastInstallTime }
-                    5 -> sortBy { it.target }
-                }
-                if (isReverse) reverse()
-            }
-            appInfos.removeAll(sortDatas.toSet())
-            appInfos.addAll(0, sortDatas)
+            val sorted = sortedAppInfos(appInfos, enableData, sortMode, isReverse)
             allEnabledInfos = ArraySet<String>().apply { addAll(enableData) }
-            allAppInfos = appInfos
-            filterAppInfos = appInfos
+            allAppInfos = sorted
+            filterAppInfos = sorted
         }
         loading = false
+    }
+
+    // 排序方式/方向只改顺序：重排内存里的列表，不重新枚举应用，页面不会闪一次加载罩，搜索词也保留
+    fun resort() {
+        allAppInfos = sortedAppInfos(allAppInfos, allEnabledInfos, sortMode, isReverse)
+        filterAppInfos = applyQuery(query)
     }
 
     ZoomWindowPage.refresh = { reload() }
@@ -197,16 +177,18 @@ internal fun LazyItemScope.ZoomWindowContent(builder: PrefPageBuilder) {
                             .toList(),
                         onReverseChange = {
                             isReverse = !isReverse
-                            scope.launch { reload() }
+                            resort()
                         },
                         onSortChange = { mode ->
                             sortMode = mode
-                            scope.launch { reload() }
+                            resort()
                         },
                     )
                 }
             }
+            ScrollAppListToTopOnChange(appListState, sortMode, isReverse, query)
             LazyColumn(
+                state = appListState,
                 modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(currentUiStyle().listRowSpacing),

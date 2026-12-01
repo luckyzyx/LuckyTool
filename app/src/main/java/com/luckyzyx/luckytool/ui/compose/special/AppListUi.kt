@@ -5,7 +5,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -106,4 +108,66 @@ internal fun AppToggleRow(
             )
         },
     )
+}
+
+/**
+ * 排序方式、方向或筛选条件变化后把列表拉回顶部。
+ *
+ * 列表项都带 key，Compose 在数据重排后按 key 把「第一个可见项」钉在原处：反转后屏幕上
+ * 第一行还是原来那个应用，只有它下面的数据换了顺序，看起来像没生效、也和数据对不上。
+ * 先滚回顶部，首行就总是排完序的首条，和 App 选择器展开时看到的观感一致。
+ */
+@Composable
+internal fun ScrollAppListToTopOnChange(state: LazyListState, vararg keys: Any?) {
+    LaunchedEffect(*keys) {
+        if (state.firstVisibleItemIndex != 0 || state.firstVisibleItemScrollOffset != 0) {
+            state.scrollToItem(0)
+        }
+    }
+}
+
+/**
+ * 按排序方式与方向重排应用列表：已启用的应用整体在前，两段各自排序。
+ *
+ * 排序方式与方向只改顺序、不改数据来源，切换时重排内存里的这份列表即可：不重新枚举已装应用，
+ * 页面因此不会闪一次加载罩，搜索词与筛选条件也留在原处。
+ * 启用状态传包名集合，因为各页持有它的结构不同（字符串集合、包名到配置的映射、Intent 条目列表）。
+ */
+internal fun sortedAppInfos(
+    appInfos: Collection<AppInfo>,
+    enabledPackages: Collection<String>,
+    sortMode: Int,
+    reverse: Boolean,
+): ArrayList<AppInfo> {
+    val comparator = appInfoComparator(sortMode).let { if (reverse) it.reversed() else it }
+    val enabled = ArrayList<AppInfo>()
+    val others = ArrayList<AppInfo>()
+    appInfos.forEach {
+        if (it.packageName in enabledPackages) enabled.add(it) else others.add(it)
+    }
+    enabled.sortWith(comparator)
+    others.sortWith(comparator)
+    return ArrayList<AppInfo>(appInfos.size).apply {
+        addAll(enabled)
+        addAll(others)
+    }
+}
+
+/**
+ * 排序方式下标 → 比较器；下标与 `sort_selector_chips` 的字面顺序一一对应，越界按名称排序。
+ *
+ * 主键相同的行用包名兜底，得到与输入顺序无关的总序：同一排序方式在四个列表页与
+ * App 选择器（[com.luckyzyx.luckytool.ui.compose.components.AppPickerDialog]）里排出来一致，
+ * 反复切换方向也不会让等值行漂移。
+ */
+private fun appInfoComparator(sortMode: Int): Comparator<AppInfo> {
+    val primary: Comparator<AppInfo> = when (sortMode) {
+        1 -> compareBy { it.packageName }
+        2 -> compareBy { it.size }
+        3 -> compareBy { it.installTime }
+        4 -> compareBy { it.lastInstallTime }
+        5 -> compareBy { it.target }
+        else -> compareBy { it.name }
+    }
+    return primary.thenBy { it.packageName }
 }

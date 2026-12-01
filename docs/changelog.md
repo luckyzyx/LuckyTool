@@ -96,6 +96,7 @@ in [TG Channel’s associated groups](https://t.me/LuckyTool)**
 - 修复运行时切换界面风格后行两侧内缩沿用旧风格（COUI 切 Material 变大、Material 切 COUI 贴边，需重启才恢复）
 - 修复「移除图片保存水印」不生效 v40.10.19.1
 - 修复「隐藏应用归档按钮」后「打开」按钮不显示 C17
+- 修复反转后应用列表首行被钉在原地，各列表页与 App 选择器排出来对不上
 
 #### 适配
 

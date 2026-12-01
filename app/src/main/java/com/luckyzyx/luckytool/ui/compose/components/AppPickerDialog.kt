@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -42,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
 import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.data.AppInfo
+import com.luckyzyx.luckytool.ui.compose.special.ScrollAppListToTopOnChange
 import com.luckyzyx.luckytool.utils.PackageUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -216,6 +218,8 @@ private fun AppPickerBody(
     onSelect: (AppInfo) -> Unit,
     onSelectAll: () -> Unit,
 ) {
+    val listState = rememberLazyListState()
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -273,7 +277,15 @@ private fun AppPickerBody(
             }
 
             else -> AppFlatRows {
+                ScrollAppListToTopOnChange(
+                    listState,
+                    state.query,
+                    state.sortMode,
+                    state.reverse,
+                    state.includeSystem,
+                )
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = dialogListMaxHeight(PickerListMaxHeight, chrome = 280.dp)),
@@ -405,8 +417,10 @@ private fun AppPickerRow(
     )
 }
 
+// 主键相同的行用包名兜底，得到与输入顺序无关的总序：同一排序方式与四个列表页
+// （AppListUi.sortedAppInfos）排出来一致，反复切换方向也不会让等值行漂移
 private fun comparatorOf(mode: AppSortMode, reverse: Boolean): Comparator<AppInfo> {
-    val base: Comparator<AppInfo> = when (mode) {
+    val primary: Comparator<AppInfo> = when (mode) {
         AppSortMode.Name -> compareBy { it.name }
         AppSortMode.Package -> compareBy { it.packageName }
         AppSortMode.Size -> compareBy { it.size }
@@ -414,5 +428,6 @@ private fun comparatorOf(mode: AppSortMode, reverse: Boolean): Comparator<AppInf
         AppSortMode.LastInstallTime -> compareBy { it.lastInstallTime }
         AppSortMode.Target -> compareBy { it.target }
     }
-    return if (reverse) base.reversed() else base
+    val total = primary.thenBy { it.packageName }
+    return if (reverse) total.reversed() else total
 }
