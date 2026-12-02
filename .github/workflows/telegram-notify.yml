@@ -28,7 +28,6 @@ jobs:
           TG_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           TG_TOPIC_ID: ${{ secrets.TELEGRAM_TOPIC_ID }}
           EVENT_NAME: ${{ github.event_name }}
-          EVENT_PATH: ${{ github.event_path }}
         run: |
           set -euo pipefail
 
@@ -43,16 +42,20 @@ jobs:
             # 手动触发用于验证 bot token / chat id 是否配对
             text="✅ <b>${GITHUB_REPOSITORY:-Telegram}</b> · 通知已接通"
           else
-            action=$(jq -r '.action // ""' "$EVENT_PATH")
-            repo=$(jq -r '.repository.full_name' "$EVENT_PATH")
-            sender=$(jq -r '.sender.login // ""' "$EVENT_PATH")
+            if [[ ! -f "${GITHUB_EVENT_PATH:-}" ]]; then
+              echo "找不到事件 payload：GITHUB_EVENT_PATH=${GITHUB_EVENT_PATH:-<空>}" >&2
+              exit 1
+            fi
+            action=$(jq -r '.action // ""' "$GITHUB_EVENT_PATH")
+            repo=$(jq -r '.repository.full_name' "$GITHUB_EVENT_PATH")
+            sender=$(jq -r '.sender.login // ""' "$GITHUB_EVENT_PATH")
 
             if [[ "$EVENT_NAME" == "issues" ]]; then
               kind="Issue"
             else
               kind="PR"
             fi
-            item=$(jq '.issue // .pull_request' "$EVENT_PATH")
+            item=$(jq '.issue // .pull_request' "$GITHUB_EVENT_PATH")
 
             number=$(jq -r '.number' <<<"$item")
             title=$(jq -r '.title' <<<"$item")
