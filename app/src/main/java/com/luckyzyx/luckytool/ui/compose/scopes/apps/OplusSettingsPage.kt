@@ -209,6 +209,11 @@ object OplusSettingsPage {
                 key = "enable_swipe_up_navigation_gesture",
                 title = c.getString(R.string.enable_swipe_up_navigation_gesture),
             )
+            switch(
+                key = "fix_developer_tile_long_press",
+                title = c.getString(R.string.fix_developer_tile_long_press),
+                summary = c.getString(R.string.fix_developer_tile_long_press_summary),
+            )
             if (osCode >= 30) {
                 switch(
                     key = "enable_touch_membrane_protector_mode",
