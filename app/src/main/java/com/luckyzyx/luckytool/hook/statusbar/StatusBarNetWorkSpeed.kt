@@ -62,7 +62,7 @@ object StatusBarNetWorkSpeed : YukiBaseHooker() {
                 "com.oplus.systemui.statusbar.phone.netspeed.OplusNetworkSpeedControllExImpl", //C13
                 "com.oplus.systemui.statusbar.phone.netspeed.OplusNetworkSpeedControllerExImpl" //C14 C15
             ).toClass().resolve().apply {
-                val updateNetworkSpeed = firstMethodOrNull { name = "updateNetworkSpeed" }
+                val updateNetworkSpeed = optional().firstMethodOrNull { name = "updateNetworkSpeed" }
                 if (updateNetworkSpeed == null) {
                     // ColorOS 17 将更新逻辑合入静态 access$updateNetworkSpeed。
                     // 只调整调度间隔，保留系统新增的暂停、挂起与销售模式判断。
