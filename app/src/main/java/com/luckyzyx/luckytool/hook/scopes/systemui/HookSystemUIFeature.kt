@@ -189,6 +189,13 @@ class HookSystemUIFeature(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
                         intercept(false)
                     }
                 }
+                //C17 移除 isVolumeBlurDisabled，改由 VolumeMaterialCapability.resolveBlurDisabled 判断：
+                //低模糊等级且未开启动态模糊时禁用模糊（超级省电仍禁用）
+                firstMethodOrNull { name = "isVolumeDynamicBlurEnable" }?.hook {
+                    if (volumeBlur > -1) {
+                        intercept(true)
+                    }
+                }
             }
         }
     }
