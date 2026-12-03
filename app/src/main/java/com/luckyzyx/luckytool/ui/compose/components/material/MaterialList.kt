@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
@@ -64,7 +65,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -78,6 +78,9 @@ import com.itos.coui.text.Text as CouiText
 import com.itos.coui.theme.CouiTheme
 import com.luckyzyx.luckytool.ui.compose.components.currentUiStyle
 import com.luckyzyx.luckytool.ui.compose.components.coui.CouiTextField
+import com.luckyzyx.luckytool.ui.compose.components.handlerFor
+import com.luckyzyx.luckytool.ui.compose.components.lineLimitsFor
+import com.luckyzyx.luckytool.ui.compose.components.rememberSyncedTextFieldState
 import com.luckyzyx.luckytool.ui.theme.DesignTokens
 import com.luckyzyx.luckytool.ui.theme.LocalUiMode
 import com.luckyzyx.luckytool.ui.theme.UiMode
@@ -530,7 +533,6 @@ fun MaterialTextField(
     singleLine: Boolean = false,
     maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
     minLines: Int = 1,
-    visualTransformation: VisualTransformation = VisualTransformation.None,
     onTextLayout: (TextLayoutResult) -> Unit = {},
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     cursorBrush: Brush = SolidColor(colorScheme.primary),
@@ -567,7 +569,6 @@ fun MaterialTextField(
             singleLine = singleLine,
             maxLines = maxLines,
             minLines = minLines,
-            visualTransformation = visualTransformation,
             onTextLayout = onTextLayout,
             interactionSource = interactionSource,
             cursorBrush = cursorBrush,
@@ -590,7 +591,6 @@ fun MaterialTextField(
             keyboardActions = keyboardActions,
             singleLine = singleLine,
             maxLines = maxLines,
-            visualTransformation = visualTransformation,
             interactionSource = interactionSource,
             placeholder = placeholder,
             leadingContent = leadingContent,
@@ -623,7 +623,6 @@ private fun MaterialTextRow(
     singleLine: Boolean,
     maxLines: Int,
     minLines: Int,
-    visualTransformation: VisualTransformation,
     onTextLayout: (TextLayoutResult) -> Unit,
     interactionSource: MutableInteractionSource,
     cursorBrush: Brush,
@@ -652,8 +651,7 @@ private fun MaterialTextRow(
                     Text(text = label, color = if (isError) colorScheme.error else colors.contentColor)
                 }
                 BasicTextField(
-                    value = value,
-                    onValueChange = onValueChange,
+                    state = rememberSyncedTextFieldState(value, onValueChange),
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(focusRequester)
@@ -672,15 +670,16 @@ private fun MaterialTextRow(
                         lineHeight = MaterialTheme.typography.bodyMedium.lineHeight
                     ),
                     keyboardOptions = keyboardOptions,
-                    keyboardActions = keyboardActions,
-                    singleLine = singleLine,
-                    maxLines = maxLines,
-                    minLines = minLines,
-                    visualTransformation = visualTransformation,
-                    onTextLayout = onTextLayout,
+                    onKeyboardAction = keyboardActions.handlerFor(keyboardOptions.imeAction),
+                    lineLimits = lineLimitsFor(
+                        singleLine = singleLine,
+                        maxLines = maxLines,
+                        minLines = minLines,
+                    ),
+                    onTextLayout = { getResult -> getResult()?.let { onTextLayout(it) } },
                     interactionSource = interactionSource,
                     cursorBrush = cursorBrush,
-                    decorationBox = { innerTextField ->
+                    decorator = TextFieldDecorator { innerTextField ->
                         if (value.isEmpty() && placeholder != null) {
                             Box(contentAlignment = Alignment.CenterStart) {
                                 CompositionLocalProvider(
@@ -693,7 +692,7 @@ private fun MaterialTextRow(
                             }
                         }
                         innerTextField()
-                    }
+                    },
                 )
             }
         }
@@ -709,8 +708,8 @@ private fun MaterialTextRow(
  * 与 Material 行的差异：
  * - 输入框用 [CouiTextField]，自带描边、胶囊形状与 48dp 最小高度；
  * - COUI 没有 error 配色角色，[isError] 用 onSurface 满强度表达（标题与描边一起变）；
- * - CouiTextField 没有只读、minLines、onTextLayout 参数：[readOnly] 用「吞掉编辑」实现，
- *   另外两项是 Material 行专有的排版细节，COUI 行不参与。
+ * - [readOnly] 直接转给 CouiTextField 的只读态；minLines、onTextLayout 是 Material 行专有的
+ *   排版细节，COUI 行不参与（CouiTextField 只按 singleLine / maxLines 决定行数）。
  */
 @Composable
 private fun CouiTextRow(
@@ -724,7 +723,6 @@ private fun CouiTextRow(
     keyboardActions: KeyboardActions,
     singleLine: Boolean,
     maxLines: Int,
-    visualTransformation: VisualTransformation,
     interactionSource: MutableInteractionSource,
     placeholder: @Composable (() -> Unit)?,
     leadingContent: @Composable (() -> Unit)?,
@@ -764,18 +762,17 @@ private fun CouiTextRow(
         Box(modifier = Modifier.fillMaxWidth()) {
             CouiTextField(
                 value = value,
-                // 只读等价于吞掉编辑：CouiTextField 没有 readOnly 参数
-                onValueChange = { if (!readOnly) onValueChange(it) },
+                onValueChange = onValueChange,
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(focusRequester),
                 enabled = enabled,
+                readOnly = readOnly,
                 isError = isError,
                 singleLine = singleLine,
                 maxLines = maxLines,
                 keyboardOptions = keyboardOptions,
                 keyboardActions = keyboardActions,
-                visualTransformation = visualTransformation,
                 leadingIcon = leadingContent,
                 trailingIcon = trailingContent,
                 interactionSource = interactionSource,

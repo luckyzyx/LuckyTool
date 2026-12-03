@@ -18,7 +18,7 @@ navigationevent = "1.2.0"
 navigation = "2.10.2"
 
 miuix = "0.9.4"
-coui = "0.0.1-alpha23"
+coui = "0.0.1-alpha25"
 lucide-icons = "2.2.1"
 libsu = "6.0.0"
 coil = "3.6.3"
@@ -52,7 +52,7 @@ kavaref-core = { group = "com.highcapable.kavaref", name = "kavaref-core", versi
 kavaref-android = { group = "com.highcapable.kavaref", name = "kavaref-android", version.ref = "kavaref" }
 kavaref-extension = { group = "com.highcapable.kavaref", name = "kavaref-extension", version.ref = "kavaref" }
 
-dexkit = { group = "org.luckypray", name = "dexkit", version = "2.3.0" }
+dexkit = { group = "org.luckypray", name = "dexkit", version = "2.3.1" }
 hiddenapibypass = { group = "org.lsposed.hiddenapibypass", name = "hiddenapibypass", version = "6.2" }
 
 betterandroid-ui-component = { group = "com.highcapable.betterandroid", name = "ui-component", version.ref = "betterandroid" }

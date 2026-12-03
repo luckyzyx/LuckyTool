@@ -72,8 +72,9 @@ internal interface DialogStyle {
     /**
      * 单值输入弹窗：值、占位、校验与落盘时机仍由调用方持有。
      *
-     * COUI 的输入弹窗固定单行，[maxLines] 与 [keyboardType] 只对 material 线生效。
-     * [clearContentDescription] 是 COUI 线输入框清空键的无障碍描述，material 线用不上。
+     * [maxLines] > 1 时两条线都换成可换行的多行输入框；COUI 库自带的输入弹窗只有单行，
+     * 多行由通用弹窗外壳承载，因此多行下没有清空键。
+     * [clearContentDescription] 是 COUI 线单行输入框清空键的无障碍描述，material 线与多行用不上。
      */
     @Composable
     fun Input(
