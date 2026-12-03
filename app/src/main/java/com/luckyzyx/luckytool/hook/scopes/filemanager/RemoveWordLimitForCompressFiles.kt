@@ -1,7 +1,5 @@
 package com.luckyzyx.luckytool.hook.scopes.filemanager
 
-import android.text.InputFilter
-import android.widget.EditText
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.extension.classOf
 import com.highcapable.yukihookapi.extension.kavaref.hook
@@ -12,18 +10,17 @@ import org.luckypray.dexkit.DexKitBridge
 
 class RemoveWordLimitForCompressFiles(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
     override fun onHook() {
-        //Source CompressConfirmDialog
+        //压缩、解压与改名对话框的字符上限都由类里一个无参方法返回，超限时拿返回值截断输入
         dexKitBridge.findClass {
             matcher {
                 methods {
                     add { name("onTextChanged") }
-                    add { paramTypes(classOf<EditText>(), classOf<InputFilter>()) }
                 }
-                usingStrings("CompressConfirmDialog")
             }
         }.apply {
-            checkDataList("CompressConfirmDialog")
+            checkDataList("TextWatcher", onlyOne = false)
 
+            //只在输入监听类里找返回 50 的无参方法
             findMethod {
                 matcher {
                     paramCount(0)
@@ -31,15 +28,17 @@ class RemoveWordLimitForCompressFiles(val dexKitBridge: DexKitBridge) : YukiBase
                     usingNumbers(50)
                 }
             }.apply {
-                checkDataList("MaxCount")
+                checkDataList("MaxCount", onlyOne = false)
 
-                single().className.toClass().resolve().apply {
-                    firstMethod {
-                        name = single().methodName
-                        emptyParameters()
-                        returnType = Int::class
-                    }.hook {
-                        intercept(9999)
+                forEach { data ->
+                    data.className.toClass().resolve().apply {
+                        firstMethod {
+                            name = data.methodName
+                            emptyParameters()
+                            returnType = Int::class
+                        }.hook {
+                            intercept(9999)
+                        }
                     }
                 }
             }

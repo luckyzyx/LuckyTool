@@ -16,7 +16,7 @@ object HookFileManager : YukiBaseHooker() {
 
             //移除文件保存字数限制
             if (preferences(ModulePrefs).getBoolean("remove_word_limit_for_saving_files", false)) {
-                if (osCode >= 37) loadHooker(RemoveWordLimitForSavingFiles(dexKitBridge))
+                if (osCode >= 33) loadHooker(RemoveWordLimitForSavingFiles(dexKitBridge))
             }
             //移除压缩文件字数限制
             if (preferences(ModulePrefs).getBoolean("remove_word_limit_for_compress_files", false)) {
