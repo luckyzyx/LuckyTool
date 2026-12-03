@@ -1,5 +1,6 @@
 package com.luckyzyx.luckytool.ui.compose.components.style
 
+import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -8,18 +9,30 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import com.itos.coui.dialog.CouiDialogAction
 import com.itos.coui.dialog.CouiDialogActionStyle
 import com.itos.coui.dialog.CouiDialogDefaults
+import com.itos.coui.dialog.CouiDialogPlacement
 import com.itos.coui.dialog.InputDialog as CouiInputDialog
 import com.itos.coui.shape.CouiShape
 import com.itos.coui.text.CouiTextKind
@@ -28,6 +41,9 @@ import com.itos.coui.theme.CouiTheme
 import com.luckyzyx.luckytool.ui.compose.components.DialogStyle
 import com.luckyzyx.luckytool.ui.compose.components.coui.CouiAlertDialog
 import com.luckyzyx.luckytool.ui.compose.components.coui.CouiProgressDialog
+import com.luckyzyx.luckytool.ui.compose.components.coui.CouiTextField
+import com.luckyzyx.luckytool.ui.compose.components.rememberSyncedTextFieldState
+import kotlinx.coroutines.flow.first
 
 /** COUI 弹窗：按钮行由库按自身规范绘制，主操作是 Primary 样式 */
 internal object CouiDialogStyle : DialogStyle {
@@ -128,7 +144,23 @@ internal object CouiDialogStyle : DialogStyle {
         keyboardType: KeyboardType,
         maxLines: Int,
     ) {
-        // COUI 的输入弹窗固定单行，多行内容只能在输入框里整体编辑
+        if (maxLines > 1) {
+            MultilineInputDialog(
+                title = title,
+                value = value,
+                onValueChange = onValueChange,
+                onDismissRequest = onDismissRequest,
+                confirmLabel = confirmLabel,
+                onConfirm = onConfirm,
+                message = message,
+                hint = hint,
+                dismissLabel = dismissLabel,
+                keyboardType = keyboardType,
+                maxLines = maxLines,
+            )
+            return
+        }
+        // COUI 的输入弹窗固定单行，多行内容走 MultilineInputDialog
         CouiInputDialog(
             value = TextFieldValue(value),
             onValueChange = { onValueChange(it.text) },
@@ -152,6 +184,81 @@ internal object CouiDialogStyle : DialogStyle {
         )
     }
 }
+
+/**
+ * COUI 线的多行输入弹窗。
+ *
+ * 库的输入弹窗把输入框写死成单行（BasicTextField singleLine = true），换行只能盲输、看不见后面的行，
+ * 所以 maxLines > 1 时换成普通弹窗外壳：标题、说明与按钮仍由 COUI 画，正文槽里放可换行的 [CouiTextField]。
+ *
+ * 编辑态存在 [rememberSyncedTextFieldState] 给出的 TextFieldState 里（光标与撤销栈都在其中），
+ * 只用 [onValueChange] 把纯文本交回调用方；只有外部值变化时才回写输入层，输入过程中的重组不会挪走光标。
+ */
+@Composable
+private fun MultilineInputDialog(
+    title: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    onDismissRequest: () -> Unit,
+    confirmLabel: String,
+    onConfirm: () -> Unit,
+    message: String?,
+    hint: String?,
+    dismissLabel: String?,
+    keyboardType: KeyboardType,
+    maxLines: Int,
+) {
+    val field = rememberSyncedTextFieldState(value, onValueChange)
+    val focusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val windowInfo = LocalWindowInfo.current
+    // 弹窗是独立窗口：窗口拿到焦点前请求焦点不会接上输入法，所以先等窗口焦点，再请求焦点并显式拉起键盘
+    LaunchedEffect(Unit) {
+        snapshotFlow { windowInfo.isWindowFocused }.first { it }
+        if (focusRequester.requestFocus()) keyboard?.show()
+    }
+    // 多行输入框比键盘高：让弹窗窗口随输入法缩高，输入区才不会被键盘整个盖住；同时直接要求输入法弹出，
+    // 个别 ROM 上只 requestFocus 不会自动弹键盘
+    val view = LocalView.current
+    SideEffect {
+        (view.parent as? DialogWindowProvider)?.window?.setSoftInputMode(
+            WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
+                WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE,
+        )
+    }
+    CouiAlertDialog(
+        onDismissRequest = onDismissRequest,
+        confirmAction = CouiDialogAction(
+            text = confirmLabel,
+            onClick = onConfirm,
+            style = CouiDialogActionStyle.Primary,
+            colors = CouiDialogDefaults.primaryActionColors(CouiTheme.colorScheme.accent),
+        ),
+        title = title,
+        message = message,
+        dismissAction = dismissLabel?.let { label ->
+            CouiDialogAction(text = label, onClick = onDismissRequest)
+        },
+        // 与库的输入弹窗一致从底部弹出，换行输入时视线不用上下跳
+        placement = CouiDialogPlacement.Bottom,
+        content = {
+            CouiTextField(
+                state = field,
+                // 正文槽只给 message 留左右白，自定义内容自己补；底部留白对齐库输入框的 18dp
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = CouiDialogDefaults.contentPadding)
+                    .padding(bottom = 18.dp),
+                fieldModifier = Modifier.focusRequester(focusRequester),
+                placeholder = hint,
+                singleLine = false,
+                maxLines = maxLines,
+                keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+            )
+        },
+    )
+}
+
 /**
  * 没有任何按钮的展示型弹层：一张 COUI 配色卡片，标题在上、正文在下，不留按钮区。
  *
