@@ -15,6 +15,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.IBinder
@@ -783,46 +784,37 @@ fun getManifestEndVersion(string: String?): String {
  */
 fun startMirageWindow(intent: Intent?): Int = MirageHangUpUtils.startMirageWindow(intent)
 
-fun createTextDrawable(context: Context, text: String): Drawable {
-    // 创建一个 Paint 对象来设置文本的样式
-    val paint = Paint().apply {
-        color = Color.WHITE // 文本颜色为白色
+/**
+ * 把充电技术名称绘制成 drawable
+ *
+ * 官方技术图标是固定高度的矢量图 (如 os15_charge_tech_super_vooc_en 为 78x12dp),
+ * 直接按字号绘制会比它高出半个字, 把下面的瓦数胶囊顶得更低; 这里按墨迹高度缩放到
+ * [heightDp], 让 drawable 的占位与官方图标一致.
+ */
+fun createTextDrawable(context: Context, text: String, heightDp: Float = 12F): Drawable {
+    val paint = TextPaint().apply {
+        color = Color.WHITE // 技术名称与官方图标同为白色
         textSize = 14F.dp
         isAntiAlias = true
         textAlign = Paint.Align.LEFT
     }
 
-    // 使用 TextPaint 测量文本的宽度和高度
-    val textPaint = TextPaint(paint)
+    //先量一次墨迹高度, 再按目标高度反推字号
+    val ink = Rect()
+    paint.getTextBounds(text, 0, text.length, ink)
+    if (ink.height() > 0) paint.textSize = paint.textSize * heightDp.dp / ink.height()
 
-    // 测量文本的宽度
-    val textWidth = textPaint.measureText(text)
+    val textWidth = paint.measureText(text)
+    paint.getTextBounds(text, 0, text.length, ink)
+    val padding = 0.5F.dp //只留抗锯齿所需的留白
 
-    // 测量文本的高度
-    val fontMetrics = paint.fontMetrics
-    val textHeight = fontMetrics.bottom - fontMetrics.top
-
-    // 创建一个足够大的 Bitmap 来容纳文本
-    val bitmapWidth = (textWidth + 20f).toInt()  // 增加一些边距
-    val bitmapHeight = (textHeight + 20f).toInt()  // 增加一些边距
-
+    val bitmapWidth = (textWidth + padding * 2).toInt()
+    val bitmapHeight = (ink.height() + padding * 2).toInt()
     val bitmap = createBitmap(bitmapWidth, bitmapHeight)
     val canvas = Canvas(bitmap)
+    //按墨迹左上角对齐, 墨迹之外的空白不带进 drawable
+    canvas.drawText(text, padding - ink.left, padding - ink.top, paint)
 
-    // 设置背景为透明
-    val backgroundPaint = Paint().apply {
-        color = Color.TRANSPARENT
-        isAntiAlias = true
-    }
-    canvas.drawRect(0f, 0f, bitmapWidth.toFloat(), bitmapHeight.toFloat(), backgroundPaint)
-
-    val x = (bitmapWidth - textWidth) / 2f  // 水平居中
-    val y = bitmapHeight / 2f - (fontMetrics.ascent + fontMetrics.descent) / 2f  // 垂直居中
-
-    // 在 Canvas 上绘制文本
-    canvas.drawText(text, x, y, paint)
-
-    // 返回 BitmapDrawable，背景是透明的
     return bitmap.toDrawable(context.resources)
 }
 
