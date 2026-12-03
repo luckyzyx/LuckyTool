@@ -701,5 +701,3 @@ private fun IntentQueryField(query: String, onQueryChange: (String) -> Unit) {
         leadingIcon = null,
     )
 }
-
-

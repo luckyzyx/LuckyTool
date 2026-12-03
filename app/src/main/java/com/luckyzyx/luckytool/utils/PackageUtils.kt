@@ -248,4 +248,3 @@ class PackageUtils(private val packageManager: PackageManager) {
         return appInfoList
     }
 }
-

@@ -14,4 +14,3 @@ public interface IPowerManager extends IInterface {
     void rebootSafeMode(boolean confirm, boolean wait) throws RemoteException;
     
 }
-

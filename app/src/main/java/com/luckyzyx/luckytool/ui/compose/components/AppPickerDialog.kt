@@ -387,5 +387,3 @@ private fun AppPickerRow(
         trailingContent = indicator,
     )
 }
-
-

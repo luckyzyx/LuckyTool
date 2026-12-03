@@ -166,4 +166,3 @@ val getFingerPrintBrand: String get() = safeOf(Build.MODEL) { Build.FINGERPRINT.
  * @return String
  */
 val getFingerPrintModel get(): String = safeOf(Build.BRAND) { Build.FINGERPRINT.split("/")[1] }
-

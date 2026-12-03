@@ -127,4 +127,3 @@ private suspend fun PagerState.settle(velocity: Float, minimumVelocity: Float) {
     if (pageCount == 0) return
     animateScrollToPage(target.coerceIn(0, pageCount - 1), animationSpec = PagerSnapSpring)
 }
-
