@@ -323,6 +323,8 @@
     <string name="disable_music_fluid_cloud_display">Disable music fluid cloud display</string>
     <string name="set_custom_music_fluid_cloud_whitelist">Set up music fluid cloud whitelist</string>
     <string name="disable_media_music_fluid_cloud_blacklist">Disable music fluid cloud blacklist</string>
+    <string name="show_media_card_in_notification_panel">Show the media player in the notification panel</string>
+    <string name="show_media_card_in_notification_panel_summary">Shows the lock screen media player at the top of the pulled-down notification panel too</string>
     <string name="force_enable_media_music_fluid_cloud_ripple">Force enable media music fluid cloud ripple</string>
     
     <!--StatusBarIcon-->
