@@ -52,6 +52,7 @@ Entries for versions before `1.3.5_beta` are currently only available in the
 - Selected state for COUI bottom bar icons (outlined when idle, filled when selected)
 - Center the date and clock at the top of the separated notification center C17
 - COUI contour glow switch in the theme settings (on by default)
+- Keep seen notifications on the lock screen C16+ (@oenderg)
 
 #### Optimized
 
@@ -99,6 +100,11 @@ Entries for versions before `1.3.5_beta` are currently only available in the
 - Fixed "Remove image save watermark" not taking effect v40.10.19.1
 - Fixed the first visible app row staying pinned in place after reversing, and the list pages disagreeing with the app picker
 - Fixed the app intent list repainting the whole page on every filter change
+- Fixed the "Re-optimize all scope Dex" prompt reappearing after being ignored (@oenderg)
+- Fixed the very dark mode tile showing the wrong state after the first press (@oenderg)
+- Fixed "How many apps can be cloned" reading the preference key of "The number of clones a single application can have"
+- Fixed the game assistant background hang-up not working V10.44.6
+- Fixed the status bar clock custom format field refusing line breaks and showing a single line only
 
 #### Adapted
 
