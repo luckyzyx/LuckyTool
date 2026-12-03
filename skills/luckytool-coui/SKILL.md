@@ -11,10 +11,15 @@ description: "LuckyTool 接入 COUI-Kit 的约定：JitPack 渠道与版本、�
 
 ## 依赖渠道与版本（硬事实）
 - 坐标走 JitPack：`com.github.itoseo.coui-kit`（coui / coui-material3 / coui-icons 三件套同版本）。
-- 当前版本：`gradle/libs.versions.toml` 中 `coui = "0.0.1-alpha23"`。
+- 当前版本：`gradle/libs.versions.toml` 中 `coui = "0.0.1-alpha25"`。
 - 不要回退到 Maven Central 的 `io.github.itoseo:coui-*`（该渠道止步 alpha17）。
 - 升级流程：先查 JitPack 构建状态与 GitHub tag diff（Release 未必有，以 tag 为准），再改 toml，然后一次 gradle 跑完验证（见「构建与红测」）。
-- alpha22→alpha23 只有新增与内部修复，没有移除或改签名的公开 API：新增 `ConicGlowProgressBar` / `CouiConicProgressDefaults` / `CouiConicProgressRenderer`（API33+，项目尚未使用），`CouiOverscrollEffect` 增加 ColorOS 长截图触摸源识别、`CouiSliderMotion` 内部改用 `CouiSeekBarFling`；升级不需要改调用点。
+- alpha23→alpha25 没有移除或改签名的公开 API，调用点无需改动：
+  - alpha24：`Menu` 新增带 `showSelectionCheckmark: Boolean` 的重载，不带该参数的原重载保留、默认 `false`；开启后选中项改在行尾显示勾选图标，可配合 `checked` 做多选（项目 `AppKit.kt:68` 以 `Menu as CouiMenu` 调用的是原重载，行为不变）。
+  - alpha24：`CouiScrollPhysics` 修复长时间 fling 后衰减指数溢出产生 `NaN` 的边界问题——`sinh`/`cosh` 拆成正负指数合并，先判是否到点再判速度。
+  - alpha25：`CouiFloatingRenderer` 改为共享 `FloatingShaderProgram`（uniform 写入 `synchronized`），`CouiShadowRenderer` 每个 slot 复用同一个 `capsuleClip` shader；纯内部实现，公开 API 不变。
+  - alpha25：`ChipTabRow` 的 `renderers` 默认值改为按 item key 逐个 `remember`（签名不变）。
+  - alpha25：`CouiSearchBarState.active` 由计算属性（展开 / 运行中 / 宽度进度 > 0）改成 `mutableStateOf` + `private set`，收起时等各 spring 回落进度判定后才置 `false`；`CollapsingTopAppBar` 的 `backgroundAlpha` 改为 `max(内容偏移比例, p)`，修复 #43「关闭搜索条后折叠标题栏回不到顶、模糊丢失」。项目只读 `state.active`（`SearchPage.kt:147` 交给浮层），不写它。
 
 ## 主题接线：保留当前方案，禁止改成全局 M3 适配
 - 禁用 `Coui.initialize(defaultStyle = CouiMaterial3Style())`：进程级一次性（重复调用抛「Coui 已初始化」），与 ui_mode 运行时可切换 COUI/Material 两条线的需求冲突。
@@ -43,7 +48,7 @@ description: "LuckyTool 接入 COUI-Kit 的约定：JitPack 渠道与版本、�
 
 ## 已知红测基线（不要当回归）
 - `com.luckyzyx.luckytool.ui.compose.PageTopAppBarTest` 的 4 个 Coui 折叠标题栏用例在 Robolectric 下稳定失败（alpha16 起历代如此，alpha23 复测仍失败）：错误 `cannot swizzle value of type 'shader'` 或 `'color' is not a valid layout qualifier`，根因是 Robolectric 的 RuntimeShader 解析器不支持 COUI TopAppBarSurface 的 Compose 模糊 shader。
-- 真机不受影响。全量测试预期只有上述 4 个失败，总数随测试集变化（alpha22 基线 217 tests / 4 failed；alpha23 复测 234 / 4，多出的是当时未提交的新测试）；出现新增失败才需要排查。
+- 真机不受影响。全量测试预期只有上述 4 个失败，总数随测试集变化（alpha22 基线 217 tests / 4 failed；alpha23 复测 234 / 4，多出的是当时未提交的新测试；alpha25 复测 234 / 4，仍是同一 4 例、错误同上）；出现新增失败才需要排查。
 
 ## 构建与提交
 - 任何 gradle 任务都会让 `app/version.properties` 的 versionCode +1（`app/build.gradle.kts:28` 配置阶段自增，改写逻辑在 :191-201），验证时能一次跑完就别拆多次。
