@@ -1,7 +1,6 @@
 package com.luckyzyx.luckytool.hook.scopes.securitypermission
 
 import android.app.Activity
-import android.content.ComponentCallbacks
 import android.content.DialogInterface
 import android.content.res.Configuration
 import android.os.Bundle
@@ -25,9 +24,9 @@ class EnableAlwaysAllowAppStartDialog(val dexKitBridge: DexKitBridge) : YukiBase
             //Source COUIAlertDialogBuilder
             dexKitBridge.findClass {
                 matcher {
+                    //17.0.2 起 COUIAlertDialogBuilder 不再持有 ComponentCallbacks 字段，锚点只保留这两个字段
                     fields {
-                    addForType(classOf<Configuration>())
-                        addForType(classOf<ComponentCallbacks>())
+                        addForType(classOf<Configuration>())
                         addForType(classOf<DialogInterface.OnClickListener>())
                     }
                     usingStrings("COUIAlertDialogBuilder")
