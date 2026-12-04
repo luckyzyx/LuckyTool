@@ -13,6 +13,7 @@ import com.highcapable.yukihookapi.extension.kavaref.toClassOrNull
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.highcapable.yukihookapi.hook.log.YLog
 import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
+import com.luckyzyx.luckytool.utils.ModulePrefs
 import org.luckypray.dexkit.DexKitBridge
 import org.luckypray.dexkit.result.FieldUsingType
 import java.lang.reflect.Field
@@ -28,19 +29,21 @@ import java.lang.reflect.Method
  * - 点击卡片打开应用后，OplusCustomRow.setExpandAnimationRunning(false) 在非锁屏状态下把音乐卡片设为 GONE。
  * 这里让它始终保持显示，通知面板（下拉）里就会出现同一张音乐卡片。
  * 卡片内容由流体云插件（SystemUIPlugin.apk）更新，插件里的相关逻辑只为锁屏准备，见 [hookPlugin]。
- * 播放中不能划掉卡片，暂停后可以（与 AOSP 的「隐藏」按钮、三星、小米一致）。
+ * 播放中不能划掉卡片，暂停后可以（与 AOSP 的「隐藏」按钮、三星、小米一致）；可选设置让暂停时也不能划掉。
  *
  * The Fluid Cloud media card shown on the lock screen is always a row in the notification list
  * (OplusCustomRow). Outside the lock screen SystemUI hides it with setMediaControllerVisibility(false),
  * and after a tap opens the app, setExpandAnimationRunning(false) sets the media row to GONE.
  * Keeping it visible shows the same card in the pulled-down notification panel. The card's content
  * comes from the Fluid Cloud plugin (SystemUIPlugin.apk), whose update logic assumes the lock screen,
- * see [hookPlugin]. While music plays the card can't be swiped away; once paused it can.
+ * see [hookPlugin]. While music plays the card can't be swiped away; once paused it can, unless the
+ * optional setting blocks that too.
  */
 object ShowMediaCardInNotificationPanel : YukiBaseHooker() {
 
     private const val CUSTOM_CARD = "com.oplus.systemui.statusbar.notification.customcard"
     private const val QS_EXPANDED = "qs_expanded"
+    private const val KEY_BLOCK_DISMISS_WHEN_PAUSED = "block_dismissing_media_card_when_paused"
 
     override fun onHook() {
         //Source OplusCustomRowControllerManager
@@ -84,9 +87,9 @@ object ShowMediaCardInNotificationPanel : YukiBaseHooker() {
     }
 
     /**
-     * 播放中的音乐卡片不能被拖动或划掉，暂停后可以。卡片能否划掉由插件的 CustomRowEntry.isShowDeleteMenu 决定，
+     * 播放中的音乐卡片不能被拖动或划掉，暂停后可以（开启「暂停时也不能划掉」后始终不能）。卡片能否划掉由插件的 CustomRowEntry.isShowDeleteMenu 决定，
      * SystemUI 在几处分别检查拖动和删除，这里在每一处对「音乐卡片 + 正在播放」返回 false。
-     * A playing media card can't be dragged or swiped away; once paused it can. Whether a card can be swiped comes
+     * A playing media card can't be dragged or swiped away; once paused it can (never, with the "when paused too" setting). Whether a card can be swiped comes
      * from the plugin's CustomRowEntry.isShowDeleteMenu, and SystemUI checks dragging and dismissing in several
      * places; each returns false for the media row while media is playing.
      */
@@ -99,12 +102,14 @@ object ShowMediaCardInNotificationPanel : YukiBaseHooker() {
             companion.javaClass.getMethod("isOplusMediaCustomRow", String::class.java)
         }.getOrNull() ?: return
         val getServiceId = runCatching { getEntry.returnType.getMethod("getServiceId") }.getOrNull() ?: return
+        //暂停时也不能划掉 / block swiping away while paused too
+        val blockWhenPaused = preferences(ModulePrefs).getBoolean(KEY_BLOCK_DISMISS_WHEN_PAUSED, false)
         fun blocksDismiss(view: Any?): Boolean = runCatching {
             if (view !is View || !rowClass.isInstance(view)) return false
             val entry = getEntry.invoke(view) ?: return false
             val serviceId = getServiceId.invoke(entry) as? String ?: return false
             if (isMediaServiceId.invoke(companion, serviceId) != true) return false
-            isMediaPlaying(view.context)
+            blockWhenPaused || isMediaPlaying(view.context)
         }.getOrDefault(false)
         //Source NotificationStackScrollLayoutControllerExtImpl
         "com.oplus.systemui.statusbar.notification.stack.NotificationStackScrollLayoutControllerExtImpl"

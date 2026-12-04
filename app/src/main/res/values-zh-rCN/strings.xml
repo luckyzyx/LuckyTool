@@ -300,6 +300,8 @@
     <string name="disable_media_music_fluid_cloud_blacklist">禁用音乐流体云黑名单</string>
     <string name="show_media_card_in_notification_panel">通知面板显示媒体播放器</string>
     <string name="show_media_card_in_notification_panel_summary">下拉通知面板时也在顶部显示锁屏上的媒体播放器</string>
+    <string name="block_dismissing_media_card_when_paused">暂停时也不能划掉媒体播放器</string>
+    <string name="block_dismissing_media_card_when_paused_summary">默认暂停后可以划掉，划掉后锁屏上的播放器也会隐藏，直到再次播放</string>
     <string name="force_enable_media_music_fluid_cloud_ripple">强制启用媒体音乐流体云波纹</string>
     <!--StatusBarIcon-->
     <string name="StatusBarIcon">状态栏图标</string>
