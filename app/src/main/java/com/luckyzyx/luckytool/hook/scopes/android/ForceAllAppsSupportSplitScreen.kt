@@ -2,8 +2,8 @@ package com.luckyzyx.luckytool.hook.scopes.android
 
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.extension.classOf
-import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.hookAll
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.ModulePrefs
@@ -47,16 +47,8 @@ object ForceAllAppsSupportSplitScreen : YukiBaseHooker() {
                     result = true
                 }
             }
-            firstMethod { name = "isInForbidActivityList" }.hook {
-                if (isEnable) {
-                    intercept(false)
-                }
-            }
-            firstMethod { name = "supportsSplitScreenWindowingMode" }.hook {
-                if (isEnable) {
-                    intercept(true)
-                }
-            }
+            firstMethod { name = "isInForbidActivityList" }.intercept { if (isEnable) false else proceed() }
+            firstMethod { name = "supportsSplitScreenWindowingMode" }.intercept { if (isEnable) true else proceed() }
         }
     }
 }

@@ -5,6 +5,7 @@ import androidx.core.view.isVisible
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.extension.VariousClass
 import com.highcapable.yukihookapi.extension.kavaref.hook
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 
@@ -15,9 +16,7 @@ object RemoveLockScreenBottomSOSButton : YukiBaseHooker() {
             "com.oplus.systemui.keyguard.OplusEmergencyButtonControllExImpl", //C13
             "com.oplus.keyguard.OplusEmergencyButtonExImpl" //C14 C15
         ).toClass().resolve().apply {
-            firstMethodOrNull { name = "disableShowEmergencyButton" }?.hook {
-                intercept(true)
-            } ?: firstMethodOrNull { name = "shouldUpdateEmergencyCallButton" }?.hook {
+            firstMethodOrNull { name = "disableShowEmergencyButton" }?.intercept { true } ?: firstMethodOrNull { name = "shouldUpdateEmergencyCallButton" }?.hook {
                 before {
                     firstField { name = "mEmergencyButton" }.of(instance).get<View>()
                         ?.isVisible = false

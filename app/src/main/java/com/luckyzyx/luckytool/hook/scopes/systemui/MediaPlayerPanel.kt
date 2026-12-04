@@ -9,6 +9,7 @@ import com.highcapable.kavaref.KavaRef.Companion.asResolver
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.extension.VariousClass
 import com.highcapable.yukihookapi.extension.kavaref.hook
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.extension.kavaref.toClassOrNull
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
@@ -63,21 +64,17 @@ object MediaPlayerPanel : YukiBaseHooker() {
                 "com.oplus.systemui.qs.media.OplusQsMediaCarouselController".toClassOrNull()
             if (carousel != null) {
                 carousel.resolve().apply {
-                    firstMethodOrNull { name = "setCurrentMediaData" }?.hook {
-                        intercept {
-                            val original = callOriginal()
-                            callbackWish(
-                                firstField { name = "mediaModeChangeListener" }.of(instance).get()
-                            )
-                            original
-                        }
+                    firstMethodOrNull { name = "setCurrentMediaData" }?.intercept {
+                        val original = proceed()
+                        callbackWish(
+                            firstField { name = "mediaModeChangeListener" }.of(instance).get()
+                        )
+                        original
                     }
-                    firstMethodOrNull { name = "setMediaModeChangeListener" }?.hook {
-                        intercept {
-                            val original = callOriginal()
-                            callbackWish(firstArg().get())
-                            original
-                        }
+                    firstMethodOrNull { name = "setMediaModeChangeListener" }?.intercept {
+                        val original = proceed()
+                        callbackWish(firstArg())
+                        original
                     }
                 }
                 return
@@ -86,24 +83,20 @@ object MediaPlayerPanel : YukiBaseHooker() {
             //Source OplusQsMediaControllerExImpl（C17）：取代上面的类，注册监听时会立刻回调一次当前状态
             //走到这里说明宿主已经没有 carousel 了（C17+），容器侧不会再被监听器正确驱动，只能自己兜
             "com.oplus.systemui.qs.media.OplusQsMediaControllerExImpl".toClass().resolve().apply {
-                firstMethodOrNull { name = "setMediaModeChangeListener" }?.hook {
-                    intercept {
-                        val original = callOriginal()
-                        callbackWish(firstArg().get())
-                        original
-                    }
+                firstMethodOrNull { name = "setMediaModeChangeListener" }?.intercept {
+                    val original = proceed()
+                    callbackWish(firstArg())
+                    original
                 }
             }
 
             //容器侧的最终开关，只改参数不接管实现
             fun hookMediaPanelShown(classNames: List<String>, methodName: String) {
                 classNames.firstNotNullOfOrNull { it.toClassOrNull() }?.resolve()
-                    ?.firstMethodOrNull { name = methodName }?.hook {
-                        intercept {
-                            val status = wishStatus()
-                            if (status != null) args[0] = status
-                            callOriginal()
-                        }
+                    ?.firstMethodOrNull { name = methodName }?.intercept {
+                        val status = wishStatus()
+                        if (status != null) return@intercept proceed(args.toTypedArray().also { it[0] = status })
+                        proceed()
                     }
             }
 

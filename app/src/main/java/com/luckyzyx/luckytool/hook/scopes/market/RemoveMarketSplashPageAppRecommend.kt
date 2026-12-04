@@ -2,7 +2,7 @@ package com.luckyzyx.luckytool.hook.scopes.market
 
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.extension.classOf
-import com.highcapable.yukihookapi.extension.kavaref.hook
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.extension.kavaref.toClassOrNull
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
@@ -50,9 +50,7 @@ class RemoveMarketSplashPageAppRecommend(val dexKitBridge: DexKitBridge) : YukiB
                     firstMethod {
                         parameters(classOf<Boolean>())
                         returnType(splashDto)
-                    }.hook {
-                        intercept()
-                    }
+                    }.intercept { null }
                 }
             }
         }
@@ -91,9 +89,7 @@ class RemoveMarketSplashPageAppRecommend(val dexKitBridge: DexKitBridge) : YukiB
                     firstMethod {
                         parameters(classOf<Boolean>())
                         returnType(splashDto)
-                    }.hook {
-                        intercept()
-                    }
+                    }.intercept { null }
                 }
             }
         }

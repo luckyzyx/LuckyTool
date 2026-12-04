@@ -5,8 +5,8 @@ import android.content.Context
 import android.os.Handler
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.extension.classOf
-import com.highcapable.yukihookapi.extension.kavaref.hook
-import com.highcapable.yukihookapi.extension.kavaref.hookAll
+import com.highcapable.yukihookapi.extension.kavaref.intercept
+import com.highcapable.yukihookapi.extension.kavaref.interceptAll
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
@@ -53,9 +53,7 @@ class HookBatteryNotify(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
                 }.apply {
                     checkDataList("HookBatteryNotify HighPerformance")
                     single().className.toClass().resolve().apply {
-                        firstMethod { name = single().methodName;emptyParameters() }.hook {
-                            intercept()
-                        }
+                        firstMethod { name = single().methodName;emptyParameters() }.intercept { null }
                     }
                 }
             }
@@ -64,9 +62,7 @@ class HookBatteryNotify(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
                 method {
                     parameters(String::class, Boolean::class)
                     returnType = Void.TYPE
-                }.hookAll {
-                    intercept()
-                }
+                }.interceptAll { null }
             }
         }
     }

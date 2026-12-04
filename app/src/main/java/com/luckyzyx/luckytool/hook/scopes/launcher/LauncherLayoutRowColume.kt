@@ -6,6 +6,7 @@ import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.extension.ArrayClass
 import com.highcapable.kavaref.extension.classOf
 import com.highcapable.yukihookapi.extension.kavaref.hook
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
@@ -88,9 +89,7 @@ class LauncherLayoutRowColume(val dexKitBridge: DexKitBridge) : YukiBaseHooker()
                 name = isSupportLayout.methodName
                 parameters(Int::class, Int::class)
                 returnType = Boolean::class
-            }.hook {
-                intercept(true)
-            }
+            }.intercept { true }
 
             //Source InvariantDeviceProfile
             //getPredefinedDeviceProfiles 按 idp_grid_name 过滤网格选项, 官方列表里没有的组合会被过滤空
@@ -178,9 +177,7 @@ class LauncherLayoutRowColume(val dexKitBridge: DexKitBridge) : YukiBaseHooker()
 
             //Source UiConfig
             "com.android.launcher.UiConfig".toClass().resolve().apply {
-                firstMethod { name = "isSupportLayout" }.hook {
-                    intercept(true)
-                }
+                firstMethod { name = "isSupportLayout" }.intercept { true }
                 firstMethod { name = "getSupportLayout" }.hook {
                     before {
                         result = ArrayList<Pair<Int, Pair<Int, Int>>>().apply {
@@ -213,9 +210,7 @@ class LauncherLayoutRowColume(val dexKitBridge: DexKitBridge) : YukiBaseHooker()
         override fun onHook() {
             //Source UiConfig
             "com.android.launcher.UiConfig".toClass().resolve().apply {
-                firstMethod { name = "isSupportLayout" }.hook {
-                    intercept(true)
-                }
+                firstMethod { name = "isSupportLayout" }.intercept { true }
             }
             val maxRows = preferences(ModulePrefs).getInt("launcher_layout_max_rows", 6)
             val maxColumns = preferences(ModulePrefs).getInt("launcher_layout_max_columns", 4)

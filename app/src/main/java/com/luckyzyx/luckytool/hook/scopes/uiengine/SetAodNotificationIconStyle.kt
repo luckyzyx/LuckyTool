@@ -1,7 +1,7 @@
 package com.luckyzyx.luckytool.hook.scopes.uiengine
 
 import com.highcapable.kavaref.KavaRef.Companion.resolve
-import com.highcapable.yukihookapi.extension.kavaref.hook
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.A14
@@ -18,14 +18,11 @@ object SetAodNotificationIconStyle : YukiBaseHooker() {
         "com.oplus.egview.util.ProductFlavorOption".toClass().resolve().apply {
             firstMethod {
                 name = if (SDK >= A14) "isFlavorTwoDeviceExp" else "isFlavorTwoDevice"
-            }.hook {
+            }.intercept {
                 when (mode) {
-                    "1" -> {
-                        intercept(true)
-                    }
-                    "2" -> {
-                        intercept(false)
-                    }
+                    "1" -> true
+                    "2" -> false
+                    else -> proceed()
                 }
             }
         }

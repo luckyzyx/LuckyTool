@@ -3,6 +3,7 @@ package com.luckyzyx.luckytool.hook.scopes.settings
 import com.highcapable.kavaref.KavaRef.Companion.asResolver
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.yukihookapi.extension.kavaref.hook
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 
@@ -20,9 +21,7 @@ object RemoveDeviceNameChangeLimit : YukiBaseHooker() {
                         result = null
                     }
                 }
-                firstMethod { name = "timeScheduleVerifyPhoneName" }.hook {
-                    intercept()
-                }
+                firstMethod { name = "timeScheduleVerifyPhoneName" }.intercept { null }
             }
 
         //Source WirelessDeviceVerifyUtils
@@ -38,9 +37,7 @@ object RemoveDeviceNameChangeLimit : YukiBaseHooker() {
 
         //Source OplusDeviceInfoUtils
         "com.oplus.settings.utils.OplusDeviceInfoUtils".toClass().resolve().apply {
-            firstMethod { name = "getVerifyNameCondition" }.hook {
-                intercept(false)
-            }
+            firstMethod { name = "getVerifyNameCondition" }.intercept { false }
         }
     }
 }

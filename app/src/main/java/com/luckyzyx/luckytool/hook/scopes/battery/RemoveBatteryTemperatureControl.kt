@@ -7,8 +7,8 @@ import android.os.Handler
 import android.os.Looper
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.extension.classOf
-import com.highcapable.yukihookapi.extension.kavaref.hook
-import com.highcapable.yukihookapi.extension.kavaref.hookAll
+import com.highcapable.yukihookapi.extension.kavaref.intercept
+import com.highcapable.yukihookapi.extension.kavaref.interceptAll
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
@@ -28,9 +28,7 @@ class RemoveBatteryTemperatureControl(val dexKitBridge: DexKitBridge) : YukiBase
         }.apply {
             checkDataList("RemoveBatteryTemperatureControl find ThermalControlHandler")
             single().name.toClass().resolve().apply {
-                firstMethod { name = "handleMessage" }.hook {
-                    intercept()
-                }
+                firstMethod { name = "handleMessage" }.intercept { null }
             }
         }
 
@@ -43,9 +41,7 @@ class RemoveBatteryTemperatureControl(val dexKitBridge: DexKitBridge) : YukiBase
             checkDataList("RemoveBatteryTemperatureControl find ThermalControllerCenter")
 
             single().name.toClass().resolve().apply {
-                method { parameters(Looper::class) }.hookAll {
-                    intercept()
-                }
+                method { parameters(Looper::class) }.interceptAll { null }
             }
         }
 
@@ -78,18 +74,14 @@ class RemoveBatteryTemperatureControl(val dexKitBridge: DexKitBridge) : YukiBase
                 checkDataList("RemoveBatteryTemperatureControl find startMonitor")
 
                 single().className.toClass().resolve().apply {
-                    firstMethod { name = single().name; emptyParameters() }.hook {
-                        intercept()
-                    }
+                    firstMethod { name = single().name; emptyParameters() }.intercept { null }
                 }
             }
         }
 
         //Source ThermalControlUtils
         "com.oplus.thermalcontrol.ThermalControlUtils".toClass().resolve().apply {
-            firstMethod { parameters(Looper::class) }.hook {
-                intercept()
-            }
+            firstMethod { parameters(Looper::class) }.intercept { null }
         }
     }
 }

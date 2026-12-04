@@ -4,6 +4,7 @@ import android.content.Context
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.extension.classOf
 import com.highcapable.yukihookapi.extension.kavaref.hook
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
@@ -18,16 +19,16 @@ class RemoveBeaconLinkTimeLimit(val dexKitBridge: DexKitBridge) : YukiBaseHooker
                     add {
                         type(classOf<String>())
                         addReadMethod {
-                        returnType(classOf<HashMap<*,*>>())
+                            returnType(classOf<HashMap<*, *>>())
                         }
                     }
                     add {
                         type(classOf<Long>())
                         addWriteMethod {
-                        paramTypes(classOf<Context>(), classOf<String>(), classOf<String>())
+                            paramTypes(classOf<Context>(), classOf<String>(), classOf<String>())
                         }
                         addReadMethod {
-                        paramTypes(classOf<Context>(), classOf<String>(), classOf<String>())
+                            paramTypes(classOf<Context>(), classOf<String>(), classOf<String>())
                         }
                     }
                 }
@@ -40,9 +41,7 @@ class RemoveBeaconLinkTimeLimit(val dexKitBridge: DexKitBridge) : YukiBaseHooker
                 firstMethodOrNull {
                     parameters(String::class)
                     returnType = Boolean::class
-                }?.hook {
-                    intercept(true)
-                } ?: run {
+                }?.intercept { true } ?: run {
                     firstConstructor {
                         parameters(String::class, Long::class)
                     }.hook {

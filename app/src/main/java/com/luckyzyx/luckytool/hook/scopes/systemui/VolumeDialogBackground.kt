@@ -14,6 +14,7 @@ import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.extension.VariousClass
 import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.hookAll
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.extension.kavaref.toClassOrNull
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
@@ -133,9 +134,7 @@ object VolumeDialogBackground : YukiBaseHooker() {
             ).toClass()
 
             volumnDialogClazz.resolve().apply {
-                firstMethodOrNull { name = "isSurrealQualityOn" }?.hook {
-                    intercept(false)
-                }
+                firstMethodOrNull { name = "isSurrealQualityOn" }?.intercept { false }
 
                 firstMethod { name { it.startsWith("initDialog") } }.hook {
                     after {
@@ -345,9 +344,7 @@ object VolumeDialogBackground : YukiBaseHooker() {
             ).toClass()
 
             volumnDialogClazz.resolve().apply {
-                firstMethodOrNull { name = "isSurrealQualityOn" }?.hook {
-                    intercept(false)
-                }
+                firstMethodOrNull { name = "isSurrealQualityOn" }?.intercept { false }
 
                 firstMethod { parameters(DialogInterface::class) }.hook {
                     before {

@@ -10,6 +10,7 @@ import com.highcapable.kavaref.KavaRef.Companion.asResolver
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.extension.VariousClass
 import com.highcapable.yukihookapi.extension.kavaref.hook
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.ModulePrefs
@@ -51,36 +52,37 @@ object FingerPrintIconAnim : YukiBaseHooker() {
             "com.oplus.systemui.biometrics.finger.udfps.OnScreenFingerprintUiMach", //C14
             "com.oplus.systemui.biometrics.finger.udfps.OnScreenFingerprintUiMech"  //C15
         ).toClass().resolve().apply {
-            firstMethod { name = "loadAnimDrawables" }.hook {
-                if (removeMode == "3") intercept()
-                else after {
-//                    YLog.d(
-//                        "loadAnimDrawables after: mode=$removeMode replace=$isReplaceIcon path=$iconPath",
-//                        tag = TAG
-//                    )
-                    //C16：fade 动画已无独立方法（内联为 updateOpticalUI 的 case21/22），
-                    //替换图标或禁用淡入淡出时归零 fade 字段，使宿主无动画可播且不覆盖自定义图
-                    if (removeMode == "1" || isReplaceIcon) instance<Any>().removeFadeAnim()
-                    when (removeMode) {
-                        "0" -> if (isReplaceIcon) instance<Any>().setCustomDrawable(iconPath, true)
-                        "1" -> instance<Any>().setCustomDrawable(null, true)
-                        "2" -> {
-                            instance<Any>().removePressAnim()
-                            if (isReplaceIcon) instance<Any>().setCustomDrawable(iconPath, true)
-                        }
+            firstMethod { name = "loadAnimDrawables" }.intercept {
+                //removeMode 3 整段跳过，宿主不加载动画
+                if (removeMode == "3") return@intercept null
+                val result = proceed()
+//                YLog.d(
+//                    "loadAnimDrawables after: mode=$removeMode replace=$isReplaceIcon path=$iconPath",
+//                    tag = TAG
+//                )
+                //C16：fade 动画已无独立方法（内联为 updateOpticalUI 的 case21/22），
+                //替换图标或禁用淡入淡出时归零 fade 字段，使宿主无动画可播且不覆盖自定义图
+                if (removeMode == "1" || isReplaceIcon) instance.removeFadeAnim()
+                when (removeMode) {
+                    "0" -> if (isReplaceIcon) instance.setCustomDrawable(iconPath, true)
+                    "1" -> instance.setCustomDrawable(null, true)
+                    "2" -> {
+                        instance.removePressAnim()
+                        if (isReplaceIcon) instance.setCustomDrawable(iconPath, true)
                     }
                 }
+                result
             }
             //C13-C15 旧版的独立 fade 方法（C16 起不存在，仅作旧版本回退兼容）
-            firstMethodOrNull { name = "startFadeInAnimation" }?.hook {
-                if (isReplaceIcon) before {
-                    instance<Any>().setCustomDrawable(iconPath, false)
-                    result = null
-                } else if (removeMode == "1" || removeMode == "3") intercept()
+            firstMethodOrNull { name = "startFadeInAnimation" }?.intercept {
+                if (isReplaceIcon) {
+                    instance.setCustomDrawable(iconPath, false)
+                    null
+                } else if (removeMode == "1" || removeMode == "3") null
+                else proceed()
             }
-            firstMethodOrNull { name = "startFadeOutAnimation" }?.hook {
-                if (isReplaceIcon) intercept()
-                else if (removeMode == "1" || removeMode == "3") intercept()
+            firstMethodOrNull { name = "startFadeOutAnimation" }?.intercept {
+                if (isReplaceIcon || removeMode == "1" || removeMode == "3") null else proceed()
             }
             //C16：宿主恢复图标（RunnableC32041 case0/1 setImageDrawable(ImMobileDrawable)）后，
             //替换模式重设自定义图，模式1保持移除，防止恢复链抹掉我们的设置

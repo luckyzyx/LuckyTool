@@ -1,7 +1,7 @@
 package com.luckyzyx.luckytool.hook.scopes.systemui
 
 import com.highcapable.kavaref.KavaRef.Companion.resolve
-import com.highcapable.yukihookapi.extension.kavaref.hook
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 
@@ -14,9 +14,7 @@ object RemoveStartRecordingOrCastingDialog : YukiBaseHooker() {
                     name = "hasProjectionPermission"
                     parameters(Int::class, String::class)
                     returnType = Boolean::class
-                }.hook {
-                    intercept(true)
-                }
+                }.intercept { true }
             }
     }
 }

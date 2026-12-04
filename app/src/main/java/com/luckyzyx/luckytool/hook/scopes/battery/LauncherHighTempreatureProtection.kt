@@ -7,7 +7,7 @@ import android.os.Handler
 import android.os.PowerManager
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.extension.classOf
-import com.highcapable.yukihookapi.extension.kavaref.hook
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
@@ -37,9 +37,7 @@ class LauncherHighTempreatureProtection(val dexKitBridge: DexKitBridge) : YukiBa
         }.apply {
             checkDataList("LauncherHighTempreatureProtection")
             single().name.toClass().resolve().apply {
-                firstConstructor { parameterCount = 3 }.hook {
-                    intercept()
-                }
+                firstConstructor { parameterCount = 3 }.intercept { null }
             }
         }
     }

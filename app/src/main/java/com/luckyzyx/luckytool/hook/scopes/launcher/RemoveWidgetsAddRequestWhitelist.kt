@@ -2,6 +2,7 @@ package com.luckyzyx.luckytool.hook.scopes.launcher
 
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.yukihookapi.extension.kavaref.hook
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.extension.kavaref.toClassOrNull
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
@@ -16,9 +17,7 @@ object RemoveWidgetsAddRequestWhitelist : YukiBaseHooker() {
             addItemActivity.firstMethod {
                 name = "isAllowedAddWidget"
                 parameterCount { it in 1..2 }
-            }.hook {
-                intercept(true)
-            }
+            }.intercept { true }
             return
         }
         // 17.x 把白名单判定搬进了 SecurityPermission，桌面只负责向

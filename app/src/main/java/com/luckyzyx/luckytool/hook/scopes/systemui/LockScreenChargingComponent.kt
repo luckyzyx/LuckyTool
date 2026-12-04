@@ -15,6 +15,7 @@ import com.highcapable.kavaref.KavaRef.Companion.asResolver
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.extension.isSubclassOf
 import com.highcapable.yukihookapi.extension.kavaref.hook
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.extension.kavaref.toClassOrNull
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
@@ -502,11 +503,7 @@ object LockScreenChargingComponent : YukiBaseHooker() {
                         if (getChargeWattage != 0) result = true
                     }
                 }
-                firstMethod { name = "showTechnology" }.hook {
-                    if (showRealTech) {
-                        intercept(true)
-                    }
-                }
+                firstMethod { name = "showTechnology" }.intercept { if (showRealTech) true else proceed() }
                 firstMethodOrNull { name = "getTechnologyStr" }?.hook {
                     before {
                         if (!showRealTech) return@before
@@ -777,11 +774,7 @@ object LockScreenChargingComponent : YukiBaseHooker() {
             //Source ChargingAnimationImpl
             "com.oplusos.systemui.keyguard.charginganim.ChargingAnimationImpl".toClass().resolve()
                 .apply {
-                    firstMethod { name = "isSupportShowWattage" }.hook {
-                        if (showWattage) {
-                            intercept(true)
-                        }
-                    }
+                    firstMethod { name = "isSupportShowWattage" }.intercept { if (showWattage) true else proceed() }
                 }
         }
     }

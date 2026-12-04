@@ -230,12 +230,8 @@ object CustomizeDeviceOTACardBackground : YukiBaseHooker() {
                     }
                 }
                 if (false) {
-                    firstMethod { name = "isSupportTopVideo" }.hook {
-                        intercept(false)
-                    }
-                    firstMethod { name = "isSupportEasterEggVideo" }.hook {
-                        intercept(false)
-                    }
+                    firstMethod { name = "isSupportTopVideo" }.intercept { false }
+                    firstMethod { name = "isSupportEasterEggVideo" }.intercept { false }
                     firstMethod { name = "applyVideoTransform" }.hook {
                         before {
                             firstArg().set(null)

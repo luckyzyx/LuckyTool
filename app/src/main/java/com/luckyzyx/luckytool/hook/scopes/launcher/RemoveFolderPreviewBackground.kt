@@ -3,6 +3,7 @@ package com.luckyzyx.luckytool.hook.scopes.launcher
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.hookAll
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.A13
@@ -38,16 +39,12 @@ object RemoveFolderPreviewBackground : YukiBaseHooker() {
                         firstField { name = "mBgDrawable" }.of(instance).set(null)
                     }
                 }
-                firstMethod { name = "drawBackground" }.hook {
-                    intercept()
-                }
+                firstMethod { name = "drawBackground" }.intercept { null }
             }
             if (SDK < A13) return
             //Source OplusFolderAnimationManager
             "com.android.launcher3.folder.OplusFolderAnimationManager".toClass().resolve().apply {
-                firstMethod { name = "getFolderBackgroundAnimator" }.hook {
-                    intercept()
-                }
+                firstMethod { name = "getFolderBackgroundAnimator" }.intercept { null }
             }
         }
     }

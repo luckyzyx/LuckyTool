@@ -10,6 +10,7 @@ import com.highcapable.betterandroid.ui.extension.view.parent
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.extension.VariousClass
 import com.highcapable.yukihookapi.extension.kavaref.hook
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.A13
@@ -201,9 +202,7 @@ object StatusBarLayout : YukiBaseHooker() {
                     updateCustomLayout(context)
                 }
             }
-            firstMethod { name = "onDestroyView" }.hook {
-                if (layoutMode != "0" && getOSVersionCode == 26) intercept()
-            }
+            firstMethod { name = "onDestroyView" }.intercept { if (layoutMode != "0" && getOSVersionCode == 26) null else proceed() }
         }
 
         //Source PhoneStatusBarView

@@ -5,7 +5,7 @@ import android.os.CountDownTimer
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.extension.classOf
 import com.highcapable.kavaref.extension.isSubclassOf
-import com.highcapable.yukihookapi.extension.kavaref.hook
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
@@ -37,9 +37,9 @@ class RemoveCountdownAddVirusAppWhitelist(val dexKitBridge: DexKitBridge) : Yuki
                     firstMethod {
                         name = "onShow"
                         parameterCount = 1
-                    }.hook {
+                    }.intercept {
                         //拦掉监听器：按钮不会置灰，倒计时也不会开始，随时可以再点
-                        intercept()
+                        null
                     }
                 }
             }
@@ -76,9 +76,7 @@ class RemoveCountdownAddVirusAppWhitelist(val dexKitBridge: DexKitBridge) : Yuki
                     resolver.firstMethod {
                         name = methodData.methodName
                         parameterCount { it in 1..3 }
-                    }.hook {
-                        intercept()
-                    }
+                    }.intercept { null }
                 }
             }
         }

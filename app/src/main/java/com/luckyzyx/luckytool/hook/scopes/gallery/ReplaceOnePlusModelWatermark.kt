@@ -2,8 +2,8 @@ package com.luckyzyx.luckytool.hook.scopes.gallery
 
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.extension.classOf
-import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.hookAll
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
@@ -17,9 +17,7 @@ class ReplaceOnePlusModelWatermark(val dexKitBridge: DexKitBridge) : YukiBaseHoo
         //Source WatermarkContent
         "com.oplus.tbluniformeditor.plugins.watermark.data.WatermarkContent".toClass().resolve()
             .apply {
-                firstMethod { name = "getMake" }.hook {
-                    intercept("")
-                }
+                firstMethod { name = "getMake" }.intercept { "" }
             }
 
         //Source MarketNameInfo -> com.oplus.camera -> ro.vendor.oplus.market.name / ro.vendor.oplus.market.enname

@@ -23,6 +23,7 @@ import com.highcapable.kavaref.extension.VariousClass
 import com.highcapable.kavaref.extension.createInstance
 import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.hookAll
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.extension.kavaref.toClassOrNull
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
@@ -256,9 +257,7 @@ object LockScreenClock : YukiBaseHooker() {
                     }
                 }
                 (firstMethodOrNull { name = "setTextFont" }
-                    ?: firstMethod { name { it.contains("setTextFont") } }).hook {
-                    if (userTypeface) intercept()
-                }
+                    ?: firstMethod { name { it.contains("setTextFont") } }).intercept { if (userTypeface) null else proceed() }
             }
             //Source RedHorizontalDualClockView
             VariousClass(
@@ -367,9 +366,7 @@ object LockScreenClock : YukiBaseHooker() {
                         }
                     }
                 }
-                firstMethod { name = "setTextFont" }.hook {
-                    if (userTypeface) intercept()
-                }
+                firstMethod { name = "setTextFont" }.intercept { if (userTypeface) null else proceed() }
             }
         }
     }

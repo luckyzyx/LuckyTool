@@ -3,7 +3,6 @@ package com.luckyzyx.luckytool.hook.scopes.games
 import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import com.highcapable.kavaref.KavaRef.Companion.resolve
-import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker

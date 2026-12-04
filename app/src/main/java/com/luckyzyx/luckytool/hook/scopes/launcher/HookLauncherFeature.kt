@@ -3,6 +3,7 @@ package com.luckyzyx.luckytool.hook.scopes.launcher
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.extension.classOf
 import com.highcapable.yukihookapi.extension.kavaref.hook
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.extension.kavaref.toClassOrNull
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
@@ -39,15 +40,11 @@ class HookLauncherFeature(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
                     firstMethodOrNull {
                         name = "isSupportAutoFocusToNextPageInOverviewState"
                         parameterCount = 1
-                    }?.hook {
-                        intercept(false)
-                    }
+                    }?.intercept { false }
                     firstMethod {
                         name = "isSupportAutoFocusToNextPageInOverviewState"
                         emptyParameters()
-                    }.hook {
-                        intercept(false)
-                    }
+                    }.intercept { false }
                 }
             } else {
                 // 17.0.1 起该类被混淆进默认包、判定方法也改名成单字母（探针：反编译后是 wy.d1），
@@ -87,9 +84,7 @@ class HookLauncherFeature(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
                         checkDataList(
                             "find method AppFeatureUtils.isSupportAutoFocusToNextPageInOverviewState"
                         )
-                    }.singleOrNull()?.getMethodInstance(hostClassLoader!!)?.hook {
-                        intercept(false)
-                    }
+                    }.singleOrNull()?.getMethodInstance(hostClassLoader!!)?.intercept { false }
                 }
             }
 
@@ -102,9 +97,7 @@ class HookLauncherFeature(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
                     firstMethodOrNull {
                         name = "computeNonInterruptFocusToNextPageTarget"
                         parameterCount = 1
-                    }?.hook {
-                        intercept(-1)
-                    }
+                    }?.intercept { -1 }
                 }
 
             //Source TileCardFirstInterruptFocusPolicy (new Launcher only, card-first path)
@@ -115,9 +108,7 @@ class HookLauncherFeature(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
                     firstMethodOrNull {
                         name = "resolveFocusPageFallback"
                         parameterCount = 2
-                    }?.hook {
-                        intercept(-1)
-                    }
+                    }?.intercept { -1 }
                 }
         }
     }
@@ -145,17 +136,13 @@ class HookLauncherFeature(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
                         }
                     }
                     if (disableDockerMax) {
-                        firstMethodOrNull { name = "isDockerMax5" }?.hook {
-                            intercept(false)
-                        }
+                        firstMethodOrNull { name = "isDockerMax5" }?.intercept { false }
                     }
                     // 组件添加请求的白名单总闸：宿主把它判定为「不支持白名单控制」时
                     // 才放行所有 App 的添加请求（isAllowedAddWidget 里 !这个值 就直接 return true），
                     // 所以这里要给 false，而不是 true
                     if (allowWidget) {
-                        firstMethodOrNull { name = "isSupportWhiteListControl" }?.hook {
-                            intercept(false)
-                        }
+                        firstMethodOrNull { name = "isSupportWhiteListControl" }?.intercept { false }
                     }
                 }
                 return
@@ -163,7 +150,9 @@ class HookLauncherFeature(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
 
             // 混淆版只有 Dock 最大数量还能救：它是「无参 + 返回 boolean」且用 !isTablet() 判定的那个方法。
             // 平板判定本身也被混淆，改用调用点当特征——热座参数计算类 com.android.common.util.c
-            // 里 hotseatNormalItemMaxCount 取 5 用的就是这次调用，该类对该总闸的其余引用都是字段。
+            // 里 hotseatNormalItemMaxCount 取 5 用的就是这次调用；不过同一个类还会调该类的字段型开关
+            // （无参布尔 getter，只读字段），所以「无参 + 布尔 + 被该类调用」会同时命中两个，
+            // 再按「方法体内调用了无参布尔方法」区分：上限总闸把平板判定委托出去，纯 getter 没有调用。
             // 应用更新红点没有可挂钩的入口：isSupportAppUpdateDotSwitch 字段与 isSupportAppUpdateDot
             // 方法在 17.0.0、17.0.1 都不存在，红点由宿主自身开关控制。
             // 小组件白名单的判定在新版已搬进 SecurityPermission，见 RemoveWidgetsAddRequestWhitelist
@@ -185,12 +174,16 @@ class HookLauncherFeature(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
                         paramCount(0)
                         returnType(classOf<Boolean>())
                         callerMethods { add { declaredClass("com.android.common.util.c") } }
+                        invokeMethods {
+                            add {
+                                paramCount(0)
+                                returnType(classOf<Boolean>())
+                            }
+                        }
                     }
                 }.apply {
                     checkDataList("find method FeatureOption isDockerMax5")
-                }.singleOrNull()?.getMethodInstance(hostClassLoader!!)?.hook {
-                    intercept(false)
-                }
+                }.singleOrNull()?.getMethodInstance(hostClassLoader!!)?.intercept { false }
             }
         }
     }
@@ -209,9 +202,7 @@ class HookLauncherFeature(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
 
                 singleOrNull()?.name?.toClass()?.resolve()?.apply {
                     if (appUpdateDot) {
-                        firstMethodOrNull { name = "isSupportAppUpdateDot" }?.hook {
-                            intercept(true)
-                        }
+                        firstMethodOrNull { name = "isSupportAppUpdateDot" }?.intercept { true }
                     }
                 }
             }

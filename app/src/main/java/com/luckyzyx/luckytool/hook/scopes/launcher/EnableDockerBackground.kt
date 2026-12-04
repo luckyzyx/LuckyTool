@@ -4,6 +4,7 @@ import android.graphics.drawable.Drawable
 import android.view.ViewGroup
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.yukihookapi.extension.kavaref.hook
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.extension.kavaref.toClassOrNull
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
@@ -23,9 +24,7 @@ object EnableDockerBackground : YukiBaseHooker() {
         val screenUtils = SCREEN_UTILS.toClassOrNull()?.resolve()
         if (screenUtils != null) {
             if (background) {
-                screenUtils.firstMethod { name = "isSupportDockerExpandScreen" }.hook {
-                    intercept(true)
-                }
+                screenUtils.firstMethod { name = "isSupportDockerExpandScreen" }.intercept { true }
             }
             return
         }
@@ -50,18 +49,16 @@ object EnableDockerBackground : YukiBaseHooker() {
         // 宿主切换折叠状态时会跑这个入口，判定关掉时把背景清空；这里接管它，
         // 让它按 dock 上有没有图标补建或清空，补建同样走官方方法
         runCatching {
-            hotseat.firstMethod { name = "updateDockerBgIfNecessary"; emptyParameters() }.hook {
-                intercept {
-                    val container = containerOf(instance)
-                    if (container != null) {
-                        if (container.childCount == 0) {
-                            clear(instance)
-                        } else if (drawableOf(instance) == null) {
-                            setBackground.copy().of(instance).invoke()
-                        }
+            hotseat.firstMethod { name = "updateDockerBgIfNecessary"; emptyParameters() }.intercept {
+                val container = containerOf(instance)
+                if (container != null) {
+                    if (container.childCount == 0) {
+                        clear(instance)
+                    } else if (drawableOf(instance) == null) {
+                        setBackground.copy().of(instance).invoke()
                     }
-                    null
                 }
+                null
             }
         }.onFailure { YLog.warn("dock 背景：接管刷新入口失败 $it") }
 

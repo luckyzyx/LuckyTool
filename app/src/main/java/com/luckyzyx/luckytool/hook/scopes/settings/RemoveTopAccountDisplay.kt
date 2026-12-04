@@ -1,7 +1,7 @@
 package com.luckyzyx.luckytool.hook.scopes.settings
 
 import com.highcapable.kavaref.KavaRef.Companion.resolve
-import com.highcapable.yukihookapi.extension.kavaref.hook
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.A13
@@ -15,12 +15,8 @@ object RemoveTopAccountDisplay : YukiBaseHooker() {
                 firstMethod {
                     name = if (SDK >= A13) "checkAvailable"
                     else "getAvailabilityStatus"
-                }.hook {
-                    if (SDK >= A13) {
-                        intercept(false)
-                    } else {
-                        intercept(3)
-                    }
+                }.intercept {
+                    if (SDK >= A13) false else 3
                 }
             }
     }

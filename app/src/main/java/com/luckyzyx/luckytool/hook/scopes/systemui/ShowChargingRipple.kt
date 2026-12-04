@@ -3,6 +3,7 @@ package com.luckyzyx.luckytool.hook.scopes.systemui
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.extension.VariousClass
 import com.highcapable.yukihookapi.extension.kavaref.hook
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.A14
@@ -25,9 +26,7 @@ object ShowChargingRipple : YukiBaseHooker() {
         if (SDK >= A14) return
         //Sourcee FeatureFlags -> flag_charging_ripple
         "com.android.systemui.statusbar.FeatureFlags".toClass().resolve().apply {
-            firstMethod { name = "isChargingRippleEnabled" }.hook {
-                intercept(true)
-            }
+            firstMethod { name = "isChargingRippleEnabled" }.intercept { true }
         }
     }
 }

@@ -6,6 +6,7 @@ import androidx.core.content.edit
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.extension.classOf
 import com.highcapable.yukihookapi.extension.kavaref.hook
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
@@ -39,9 +40,7 @@ class EnableCameraDebugUIOption(val dexKitBridge: DexKitBridge) : YukiBaseHooker
                         name = single().methodName
                         emptyParameters()
                         returnType = Boolean::class
-                    }.hook {
-                        intercept(true)
-                    }
+                    }.intercept { true }
                 }
             }
         }
@@ -77,9 +76,7 @@ class EnableCameraDebugUIOption(val dexKitBridge: DexKitBridge) : YukiBaseHooker
                         name = single().methodName
                         parameters(Long::class)
                         returnType = Boolean::class
-                    }.hook {
-                        intercept(false)
-                    }
+                    }.intercept { false }
                 }
             }
         }

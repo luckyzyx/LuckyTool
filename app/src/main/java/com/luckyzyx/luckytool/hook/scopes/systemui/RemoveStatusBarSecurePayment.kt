@@ -3,7 +3,7 @@ package com.luckyzyx.luckytool.hook.scopes.systemui
 import android.os.Message
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.extension.VariousClass
-import com.highcapable.yukihookapi.extension.kavaref.hook
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.getOSVersionCode
@@ -23,9 +23,7 @@ object RemoveStatusBarSecurePayment : YukiBaseHooker() {
                     firstMethod {
                         name = "updateDetectionState"
                         parameters(Int::class)
-                    }.hook {
-                        intercept()
-                    }
+                    }.intercept { null }
                 }
         }
     }
@@ -40,9 +38,7 @@ object RemoveStatusBarSecurePayment : YukiBaseHooker() {
                 firstMethod {
                     name = "handlePaymentDetectionMessage"
                     parameters(Message::class)
-                }.hook {
-                    intercept()
-                }
+                }.intercept { null }
             }
         }
     }

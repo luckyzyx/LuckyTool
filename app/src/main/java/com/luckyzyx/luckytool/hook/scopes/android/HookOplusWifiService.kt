@@ -8,6 +8,7 @@ import com.highcapable.kavaref.extension.ArrayClass
 import com.highcapable.kavaref.extension.VariousClass
 import com.highcapable.kavaref.extension.classOf
 import com.highcapable.yukihookapi.extension.kavaref.hook
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.highcapable.yukihookapi.hook.log.YLog
@@ -88,9 +89,7 @@ object HookOplusWifiService : YukiBaseHooker() {
             //C13-C15：startSoftapEnableTimer 触发热点启用时长统计
             try {
                 "com.oplus.server.wifi.hotspot.OplusSoftapStatistics".toClass(classLoader).resolve()
-                    .firstMethod { name = "startSoftapEnableTimer" }.hook {
-                        intercept()
-                    }
+                    .firstMethod { name = "startSoftapEnableTimer" }.intercept { null }
             } catch (_: Throwable) {
 //                YLog.debug("startSoftapEnableTimer not found on this version", t)
             }

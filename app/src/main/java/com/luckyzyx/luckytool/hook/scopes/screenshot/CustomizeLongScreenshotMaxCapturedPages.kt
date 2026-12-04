@@ -3,7 +3,7 @@ package com.luckyzyx.luckytool.hook.scopes.screenshot
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.condition.type.VagueType
 import com.highcapable.kavaref.extension.classOf
-import com.highcapable.yukihookapi.extension.kavaref.hook
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
@@ -34,17 +34,13 @@ class CustomizeLongScreenshotMaxCapturedPages(val dexKitBridge: DexKitBridge) : 
                     parameters(VagueType, Int::class)
                     parameterCount = 2
                     returnType = Boolean::class
-                }.hook {
-                    intercept(false)
-                }
+                }.intercept { false }
                 //trimToStitchLimit
                 firstMethod {
                     parameters(VagueType, Int::class, Int::class)
                     parameterCount = 3
                     returnType = Int::class
-                }.hook {
-                    intercept(-1)
-                }
+                }.intercept { -1 }
             }
         }
     }

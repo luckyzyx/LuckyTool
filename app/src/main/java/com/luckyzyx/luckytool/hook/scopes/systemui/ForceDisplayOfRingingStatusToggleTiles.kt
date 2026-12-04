@@ -4,6 +4,7 @@ import com.highcapable.kavaref.KavaRef.Companion.asResolver
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.extension.VariousClass
 import com.highcapable.yukihookapi.extension.kavaref.hook
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 
@@ -38,9 +39,7 @@ object ForceDisplayOfRingingStatusToggleTiles : YukiBaseHooker() {
                         .invoke("ringermode")
                 }
             }
-            firstMethod { name = "isAvailable"; superclass() }.hook {
-                intercept(true)
-            }
+            firstMethod { name = "isAvailable"; superclass() }.intercept { true }
         }
 
         //Source OplusQSFactoryImpl

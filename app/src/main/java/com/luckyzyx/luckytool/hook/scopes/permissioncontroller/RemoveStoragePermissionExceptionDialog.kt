@@ -6,7 +6,7 @@ import android.app.admin.DevicePolicyManager
 import android.os.UserHandle
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.extension.classOf
-import com.highcapable.yukihookapi.extension.kavaref.hook
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
@@ -43,9 +43,7 @@ class RemoveStoragePermissionExceptionDialog(val dexKitBridge: DexKitBridge) : Y
                         name = single().name
                         parameters(Activity::class)
                         returnType = Void.TYPE
-                    }.hook {
-                        intercept()
-                    }
+                    }.intercept { null }
                 }
             }
         }

@@ -6,6 +6,7 @@ import android.view.View
 import androidx.core.view.isVisible
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.yukihookapi.extension.kavaref.hook
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.extension.kavaref.toClassOrNull
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
@@ -62,7 +63,7 @@ object PageIndicator : YukiBaseHooker() {
             parameters(MotionEvent::class)
         }
         if (switchTargetPage != null) {
-            switchTargetPage.hook { if (disableSliding) intercept(-1) }
+            switchTargetPage.intercept { if (disableSliding) -1 else proceed() }
         } else {
             indicator.firstMethodOrNull { name = "onTouchEvent"; parameters(MotionEvent::class) }
                 ?.hook { before { if (disableSliding) result = true } }

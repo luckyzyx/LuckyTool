@@ -142,8 +142,7 @@ class StatusBarClock : YukiBaseHooker() {
         ).toClass().resolve().apply {
             firstMethod {
                 name { it.startsWith("onConfig") && it.endsWith("Changed") }
-            }.intercept {
-            }
+            }.intercept { null }
             if (osCode >= 33) {
                 //StatClock 未开秒时把整段文本交给 paint.measureText 测量，多排文本（双排或自定义格式里带换行）的
                 //换行符会被当成普通字符，量出≈各行之和的宽度；该宽度还会经 onLayout 上报成流体云的时钟分钟区，

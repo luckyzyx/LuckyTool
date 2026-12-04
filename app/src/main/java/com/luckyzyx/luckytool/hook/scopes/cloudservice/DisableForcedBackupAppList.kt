@@ -3,6 +3,7 @@ package com.luckyzyx.luckytool.hook.scopes.cloudservice
 import com.highcapable.kavaref.KavaRef.Companion.asResolver
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.yukihookapi.extension.kavaref.hook
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.extension.kavaref.toClassOrNull
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
@@ -26,9 +27,7 @@ object DisableForcedBackupAppList : YukiBaseHooker() {
 
         //Source BackupRestoreOpt
         "com.heytap.cloud.backuprestore.bswitch.BackupRestoreOpt".toClass().resolve().apply {
-            firstMethodOrNull { name = "getForceSelect" }?.hook {
-                intercept(false)
-            }
+            firstMethodOrNull { name = "getForceSelect" }?.intercept { false }
         }
 
         //Source BackupRestoreOptUiData

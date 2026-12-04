@@ -1,7 +1,7 @@
 package com.luckyzyx.luckytool.hook.scopes.android
 
 import com.highcapable.kavaref.KavaRef.Companion.resolve
-import com.highcapable.yukihookapi.extension.kavaref.hook
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.ModulePrefs
@@ -15,9 +15,7 @@ object RemovePasswordTimeoutVerification : YukiBaseHooker() {
             firstMethod {
                 name = "rescheduleStrongAuthTimeoutAlarm"
                 parameterCount = 2
-            }.hook {
-                if (isEnable) intercept()
-            }
+            }.intercept { if (isEnable) null else proceed() }
         }
     }
 }

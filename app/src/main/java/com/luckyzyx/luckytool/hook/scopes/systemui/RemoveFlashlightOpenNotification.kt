@@ -2,7 +2,7 @@ package com.luckyzyx.luckytool.hook.scopes.systemui
 
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.extension.VariousClass
-import com.highcapable.yukihookapi.extension.kavaref.hook
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 
@@ -17,9 +17,7 @@ object RemoveFlashlightOpenNotification : YukiBaseHooker() {
             firstMethod {
                 name { it.startsWith("sendNotification") }
                 parameterCount = 1
-            }.hook {
-                intercept()
-            }
+            }.intercept { null }
         }
     }
 }

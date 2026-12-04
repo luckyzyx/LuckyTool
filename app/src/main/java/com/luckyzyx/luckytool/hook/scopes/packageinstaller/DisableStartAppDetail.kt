@@ -2,7 +2,7 @@ package com.luckyzyx.luckytool.hook.scopes.packageinstaller
 
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.extension.classOf
-import com.highcapable.yukihookapi.extension.kavaref.hook
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.highcapable.yukihookapi.hook.log.YLog
@@ -33,9 +33,7 @@ class DisableStartAppDetail(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
                 firstMethod {
                     name = reasonJudge.methodName
                     returnType = Int::class
-                }.hook {
-                    intercept(9)
-                }
+                }.intercept { 9 }
             }
             return
         }
@@ -61,9 +59,7 @@ class DisableStartAppDetail(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
             firstMethod {
                 name = booleanJudge.methodName
                 returnType = Boolean::class
-            }.hook {
-                intercept(false)
-            }
+            }.intercept { false }
         }
     }
 }

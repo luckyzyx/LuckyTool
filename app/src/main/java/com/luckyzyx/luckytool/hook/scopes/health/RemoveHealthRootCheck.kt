@@ -1,7 +1,7 @@
 package com.luckyzyx.luckytool.hook.scopes.health
 
 import com.highcapable.kavaref.KavaRef.Companion.resolve
-import com.highcapable.yukihookapi.extension.kavaref.hook
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.highcapable.yukihookapi.hook.log.YLog
@@ -31,7 +31,7 @@ class RemoveHealthRootCheck(private val dexKitBridge: DexKitBridge) : YukiBaseHo
         check.className.toClass().resolve().firstMethodOrNull {
             name = check.methodName
             parameterCount = 1
-        }?.hook { intercept() }
+        }?.intercept { null }
     }
 
     /**

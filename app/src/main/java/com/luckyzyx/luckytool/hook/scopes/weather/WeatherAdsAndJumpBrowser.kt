@@ -10,6 +10,7 @@ import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.extension.classOf
 import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.hookAll
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.extension.kavaref.toClassOrNull
 import com.highcapable.yukihookapi.hook.core.YukiHookCreator
@@ -107,25 +108,13 @@ class WeatherAdsAndJumpBrowser(
 
             //Source OPPOFeedAdManager switchesPopularRecommended
             "com.oplus.weather.ad.OPPOFeedAdManager".toClassOrNull()?.resolve()?.apply {
-                firstMethod { name = "hasOpenPopularRecommended" }.hook {
-                    if (removeAds) {
-                        intercept(false)
-                    }
-                }
-                firstMethod { name = "hasOpenAdSdkShowBannerFromNetwork" }.hook {
-                    if (removeAds) {
-                        intercept(false)
-                    }
-                }
+                firstMethod { name = "hasOpenPopularRecommended" }.intercept { if (removeAds) false else proceed() }
+                firstMethod { name = "hasOpenAdSdkShowBannerFromNetwork" }.intercept { if (removeAds) false else proceed() }
             }
 
             //Source AppFeatureUtils
             "com.oplus.weather.utils.AppFeatureUtils".toClassOrNull()?.resolve()?.apply {
-                firstMethod { name = "isSupportOplusAd" }.hook {
-                    if (removeAds) {
-                        intercept(false)
-                    }
-                }
+                firstMethod { name = "isSupportOplusAd" }.intercept { if (removeAds) false else proceed() }
             }
 
             //Source LocalUtils
@@ -136,9 +125,7 @@ class WeatherAdsAndJumpBrowser(
                 method { name = "startBrowserForUrl" }.hookAll {
                     hookBefore(removeAds, disableJump)
                 }
-                firstMethodOrNull { name = "isBrowserSupportJump" }?.hook {
-                    intercept(false)
-                }
+                firstMethodOrNull { name = "isBrowserSupportJump" }?.intercept { false }
                 firstMethod { name = "getH5StringBuffer" }.hook {
                     after {
                         val stringBuffer = result<StringBuffer>() ?: return@after

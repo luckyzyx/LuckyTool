@@ -1,7 +1,7 @@
 package com.luckyzyx.luckytool.hook.scopes.android
 
 import com.highcapable.kavaref.KavaRef.Companion.resolve
-import com.highcapable.yukihookapi.extension.kavaref.hook
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.A12
@@ -17,23 +17,17 @@ object ReplaceSystemRootStateDetection : YukiBaseHooker() {
 
         //Source HeimdallService
         if (osCode > 26) "com.android.server.oplus.heimdall.HeimdallService".toClass().resolve().apply {
-            firstMethod { name = "isRootEnable" }.hook {
-                intercept(false)
-            }
+            firstMethod { name = "isRootEnable" }.intercept { false }
         }
 
         //Source RootService
         "com.android.server.oplus.heimdall.service.RootService".toClass().resolve().apply {
-            firstMethod { name = "isRoot" }.hook {
-                intercept(false)
-            }
+            firstMethod { name = "isRoot" }.intercept { false }
         }
 
         //Source HeimdallService
         "com.android.server.oplus.heimdall.root.RootDetector".toClass().resolve().apply {
-            firstMethod { name = "checkDeviceRootStatus" }.hook {
-                intercept()
-            }
+            firstMethod { name = "checkDeviceRootStatus" }.intercept { null }
         }
     }
 }

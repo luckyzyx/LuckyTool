@@ -4,6 +4,7 @@ import android.util.ArraySet
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.extension.VariousClass
 import com.highcapable.yukihookapi.extension.kavaref.hook
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.ModulePrefs
@@ -20,9 +21,7 @@ object RemoveSmallWindowReplyWhitelist : YukiBaseHooker() {
         override fun onHook() {
             //Source HeadsUpToZoomUtils
             "com.android.systemui.util.HeadsUpToZoomUtils".toClass().resolve().apply {
-                firstMethod { name { it.startsWith("isZoom") } }.hook {
-                    intercept(true)
-                }
+                firstMethod { name { it.startsWith("isZoom") } }.intercept { true }
             }
         }
     }

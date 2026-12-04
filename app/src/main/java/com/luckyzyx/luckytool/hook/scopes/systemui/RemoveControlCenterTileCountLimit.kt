@@ -3,7 +3,7 @@ package com.luckyzyx.luckytool.hook.scopes.systemui
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.extension.VariousClass
 import com.highcapable.kavaref.extension.classOf
-import com.highcapable.yukihookapi.extension.kavaref.hook
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.extension.kavaref.toClassOrNull
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
@@ -30,12 +30,8 @@ class RemoveControlCenterTileCountLimit(val dexKitBridge: DexKitBridge) : YukiBa
             "com.oplus.systemui.plugins.qs.customize.OplusSeparateQSCustomizer".toClass().resolve()
                 .apply {
                     (firstMethodOrNull { name = "handleCheckLimitCount" }
-                        ?: firstMethod { name { it.contains("handleCheckLimitCount") } }).hook {
-                        intercept(false)
-                    }
-                    firstMethod { name = "updateLimitCountTip" }.hook {
-                        intercept()
-                    }
+                        ?: firstMethod { name { it.contains("handleCheckLimitCount") } }).intercept { false }
+                    firstMethod { name = "updateLimitCountTip" }.intercept { null }
                 }
         }
     }
@@ -58,9 +54,7 @@ class RemoveControlCenterTileCountLimit(val dexKitBridge: DexKitBridge) : YukiBa
                 checkDataList("RemoveReceiveItemLimit clazz", onlyOne = false)
                 forEachIndexed { _, classData ->
                     classData.name.toClass().resolve().apply {
-                        firstMethod { name = "canReceiveItem" }.hook {
-                            intercept(true)
-                        }
+                        firstMethod { name = "canReceiveItem" }.intercept { true }
                     }
                 }
             }
@@ -74,12 +68,8 @@ class RemoveControlCenterTileCountLimit(val dexKitBridge: DexKitBridge) : YukiBa
                 "com.oplusos.systemui.qs.customize.OplusQSCustomizer", //C12 C13
                 "com.oplus.systemui.qs.customize.OplusQSCustomizer" //C14
             ).toClass().resolve().apply {
-                firstMethod { name = "handleCheckMinCount" }.hook {
-                    intercept(false)
-                }
-                firstMethod { name = "showMinCountHint" }.hook {
-                    intercept()
-                }
+                firstMethod { name = "handleCheckMinCount" }.intercept { false }
+                firstMethod { name = "showMinCountHint" }.intercept { null }
             }
         }
     }
@@ -102,12 +92,8 @@ class RemoveControlCenterTileCountLimit(val dexKitBridge: DexKitBridge) : YukiBa
                 checkDataList("RemoveReceiveItemLimit clazz", onlyOne = false)
                 forEachIndexed { _, classData ->
                     classData.name.toClass().resolve().apply {
-                        firstMethod { name = "canReceiveItem" }.hook {
-                            intercept(true)
-                        }
-                        firstMethod { name = "onMinCountDrag" }.hook {
-                            intercept()
-                        }
+                        firstMethod { name = "canReceiveItem" }.intercept { true }
+                        firstMethod { name = "onMinCountDrag" }.intercept { null }
                     }
                 }
             }

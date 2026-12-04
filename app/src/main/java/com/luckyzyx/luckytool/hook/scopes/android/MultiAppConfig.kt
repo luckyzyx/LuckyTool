@@ -3,6 +3,7 @@ package com.luckyzyx.luckytool.hook.scopes.android
 import android.util.ArraySet
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.yukihookapi.extension.kavaref.hook
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.highcapable.yukihookapi.hook.log.YLog
@@ -61,18 +62,10 @@ object MultiAppConfig : YukiBaseHooker() {
                     }
                 }
                 if (osCode >= 38) {
-                    firstMethod { name = "getMaxCloneUserNum" }.hook {
-                        if (limitUser) {
-                            intercept(10)
-                        }
-                    }
+                    firstMethod { name = "getMaxCloneUserNum" }.intercept { if (limitUser) 10 else proceed() }
                 }
                 if (osCode >= 31) {
-                    firstMethod { name = "getMaxCreatedNum" }.hook {
-                        if (limitApp) {
-                            intercept(1000)
-                        }
-                    }
+                    firstMethod { name = "getMaxCreatedNum" }.intercept { if (limitApp) 1000 else proceed() }
                 }
             }
 
@@ -119,9 +112,7 @@ object MultiAppConfig : YukiBaseHooker() {
         override fun onHook() {
             //Source OplusMultiAppDataManager
             "com.android.server.pm.OplusMultiAppDataManager".toClass().resolve().apply {
-                firstMethod { name = "initBlackAppList" }.hook {
-                    intercept()
-                }
+                firstMethod { name = "initBlackAppList" }.intercept { null }
             }
         }
     }

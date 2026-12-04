@@ -2,6 +2,7 @@ package com.luckyzyx.luckytool.hook.scopes.android
 
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.yukihookapi.extension.kavaref.hook
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.extension.kavaref.toClassOrNull
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
@@ -44,24 +45,19 @@ object RemoveRiderModeWhitelist : YukiBaseHooker() {
                 firstMethod {
                     name = "onAppEnter"
                     parameters(String::class)
-                }.hook {
-                    intercept {
-                        if (!isEnable) {
-                            return@intercept callOriginal()
-                        }
-                        val enterApp = firstArg().get<String>()
-                        if (enterApp.isNullOrEmpty()) {
-                            return@intercept callOriginal()
-                        }
-                        val riderEnabled = firstField { name = "mIsRiderModeEnabled" }
-                            .of(instance).get<Boolean>() ?: false
-                        if (!riderEnabled) {
-                            return@intercept callOriginal()
-                        }
-                        firstField { name = "mRateType" }.of(instance).set(34)
-                        firstField { name = "mIsInRiderModeApp" }.of(instance).set(true)
-                        firstMethod { name = "updateBrightness" }.of(instance).invoke()
+                }.intercept {
+                    val enterApp = firstArg<String>()
+                    if (enterApp.isNullOrEmpty()) {
+                        return@intercept proceed()
                     }
+                    val riderEnabled = firstField { name = "mIsRiderModeEnabled" }
+                        .of(instance).get<Boolean>() ?: false
+                    if (!riderEnabled) {
+                        return@intercept proceed()
+                    }
+                    firstField { name = "mRateType" }.of(instance).set(34)
+                    firstField { name = "mIsInRiderModeApp" }.of(instance).set(true)
+                    firstMethod { name = "updateBrightness" }.of(instance).invoke()
                 }
             }
     }

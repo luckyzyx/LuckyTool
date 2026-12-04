@@ -1,7 +1,7 @@
 package com.luckyzyx.luckytool.hook.scopes.android
 
 import com.highcapable.kavaref.KavaRef.Companion.resolve
-import com.highcapable.yukihookapi.extension.kavaref.hook
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.ModulePrefs
@@ -13,9 +13,7 @@ object ForceEnable32BitSupport : YukiBaseHooker() {
 
         //Source OplusPackageManagerHelper
         "com.android.server.pm.OplusPackageManagerHelper".toClass().resolve().apply {
-            firstMethod { name = "allowInstall32BitApp" }.hook {
-                intercept(true)
-            }
+            firstMethod { name = "allowInstall32BitApp" }.intercept { true }
         }
     }
 }

@@ -1,7 +1,7 @@
 package com.luckyzyx.luckytool.hook.scopes.ota
 
 import com.highcapable.kavaref.KavaRef.Companion.resolve
-import com.highcapable.yukihookapi.extension.kavaref.hook
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
@@ -40,9 +40,7 @@ class HookNotificationHelper(val dexKitBridge: DexKitBridge) : YukiBaseHooker() 
                     firstMethod {
                         name = single().methodName
                         emptyParameters()
-                    }.hook {
-                        intercept()
-                    }
+                    }.intercept { null }
                 }
             }
         }

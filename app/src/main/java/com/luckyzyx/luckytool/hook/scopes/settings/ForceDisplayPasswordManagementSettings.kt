@@ -3,6 +3,7 @@ package com.luckyzyx.luckytool.hook.scopes.settings
 import com.highcapable.kavaref.KavaRef.Companion.asResolver
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.yukihookapi.extension.kavaref.hook
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.getOSVersionCode
@@ -19,9 +20,7 @@ object ForceDisplayPasswordManagementSettings : YukiBaseHooker() {
             //Source PasswordManagerPreferenceController
             "com.oplus.settings.feature.password.controller.PasswordManagerPreferenceController".toClass()
                 .resolve().apply {
-                    firstMethod { name = "isPreferenceNotAvailable" }.hook {
-                        intercept(false)
-                    }
+                    firstMethod { name = "isPreferenceNotAvailable" }.intercept { false }
                 }
         }
     }

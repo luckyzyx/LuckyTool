@@ -7,6 +7,7 @@ import android.graphics.Paint
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.extension.VariousClass
 import com.highcapable.yukihookapi.extension.kavaref.hook
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.ModulePrefs
@@ -28,9 +29,7 @@ object FullScreenGestureSideSlideBar : YukiBaseHooker() {
             "com.oplus.systemui.navigationbar.gesture.sidegesture.SideGestureNavView", //C14 C15
             "com.oplus.systemui.navigationbar.gesture.sidegesture.view.SideGestureNavView" //C16
         ).toClass().resolve().apply {
-            firstMethod { name = "onDraw";parameterCount = 1 }.hook {
-                if (removeView) intercept()
-            }
+            firstMethod { name = "onDraw";parameterCount = 1 }.intercept { if (removeView) null else proceed() }
             (firstMethodOrNull { name = "initPaint" } ?: firstConstructor()).hook {
                 after {
                     if (!removeBackground) return@after

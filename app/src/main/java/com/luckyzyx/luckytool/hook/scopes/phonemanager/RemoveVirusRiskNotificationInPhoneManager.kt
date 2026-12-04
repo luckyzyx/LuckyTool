@@ -3,7 +3,7 @@ package com.luckyzyx.luckytool.hook.scopes.phonemanager
 import android.content.Context
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.extension.classOf
-import com.highcapable.yukihookapi.extension.kavaref.hookAll
+import com.highcapable.yukihookapi.extension.kavaref.interceptAll
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
@@ -32,9 +32,7 @@ class RemoveVirusRiskNotificationInPhoneManager(val dexKitBridge: DexKitBridge) 
 
             listener.forEach { data ->
                 data.name.toClass().resolve().apply {
-                    method { parameters(ArrayList::class) }.hookAll {
-                        intercept()
-                    }
+                    method { parameters(ArrayList::class) }.interceptAll { null }
                 }
             }
             return
@@ -63,9 +61,7 @@ class RemoveVirusRiskNotificationInPhoneManager(val dexKitBridge: DexKitBridge) 
                 method {
                     emptyParameters()
                     returnType = Void.TYPE
-                }.hookAll {
-                    intercept()
-                }
+                }.interceptAll { null }
             }
         }
     }

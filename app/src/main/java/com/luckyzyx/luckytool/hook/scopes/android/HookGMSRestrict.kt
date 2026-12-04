@@ -4,6 +4,7 @@ import android.util.SparseArray
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.hookAll
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.ModulePrefs
@@ -26,9 +27,7 @@ object HookGMSRestrict : YukiBaseHooker() {
             //Source OplusAppStartupManager -> OplusStartupStrategy -> google_restric_info
             "com.android.server.am.OplusAppStartupManager\$OplusStartupStrategy".toClass().resolve()
                 .apply {
-                    firstMethod { name = "isGoogleRestricInfoOn" }.hook {
-                        intercept(false)
-                    }
+                    firstMethod { name = "isGoogleRestricInfoOn" }.intercept { false }
                 }
 
             //Source OplusHansDBConfig -> sys_elsa_config_list -> Athena
@@ -58,12 +57,8 @@ object HookGMSRestrict : YukiBaseHooker() {
                         firstArg().set(false)
                     }
                 }
-                firstMethod { name = "isGmsRestricted" }.hook {
-                    intercept(false)
-                }
-                firstMethod { name = "registerGmsRestrictObserver" }.hook {
-                    intercept()
-                }
+                firstMethod { name = "isGmsRestricted" }.intercept { false }
+                firstMethod { name = "registerGmsRestrictObserver" }.intercept { null }
             }
         }
     }
@@ -77,15 +72,11 @@ object HookGMSRestrict : YukiBaseHooker() {
                         firstArg().set(false)
                     }
                 }
-                firstMethod { name = "isGmsRestricted" }.hook {
-                    intercept(false)
-                }
+                firstMethod { name = "isGmsRestricted" }.intercept { false }
             }
             //Source OplusHansManager -> HansTrigger -> google_restric_info
             "com.android.server.am.OplusHansManager\$HansTrigger".toClass().resolve().apply {
-                firstMethod { name = "registerGmsRestrictObserver" }.hook {
-                    intercept()
-                }
+                firstMethod { name = "registerGmsRestrictObserver" }.intercept { null }
             }
         }
     }
