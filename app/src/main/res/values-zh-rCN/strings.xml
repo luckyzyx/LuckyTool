@@ -1004,6 +1004,14 @@
     <string name="unlock_fluid_cloud">解锁流体云</string>
     <string name="enable_run_in_background">启用后台挂机</string>
     <string name="enable_run_in_background_summary">可能需要安装旧版本侧边栏</string>
+    <string name="run_in_background_tool">后台挂机入口</string>
+    <string name="run_in_background_tool_summary">后台挂机会占用侧边栏里这个工具的位置</string>
+    <string name="run_in_background_tool_recent_files">最近文件</string>
+    <string name="run_in_background_tool_wechat_scan">微信扫一扫</string>
+    <string name="run_in_background_tool_screen_shot">截屏</string>
+    <string name="run_in_background_tool_screen_record">录屏</string>
+    <string name="run_in_background_tool_clean_storage">清理存储</string>
+    <string name="run_in_background_tool_sound_record">录音</string>
     <string name="enable_game_ai_play">启用AI游戏辅助</string>
     <!--OplusSoundRecorder-->
     <string name="enable_record_calls_on_third_party_apps">启用三方应用通话录音</string>

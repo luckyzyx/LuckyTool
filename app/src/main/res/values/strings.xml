@@ -1148,6 +1148,14 @@
     <string name="unlock_fluid_cloud">Unlock Fluid Cloud</string>
     <string name="enable_run_in_background">Enable run in background</string>
     <string name="enable_run_in_background_summary">You may need to install an older version of the smart sidebar</string>
+    <string name="run_in_background_tool">Run in background entry</string>
+    <string name="run_in_background_tool_summary">The run in background entry takes this tool\'s place in the smart sidebar</string>
+    <string name="run_in_background_tool_recent_files">Recent files</string>
+    <string name="run_in_background_tool_wechat_scan">WeChat scan</string>
+    <string name="run_in_background_tool_screen_shot">Screenshot</string>
+    <string name="run_in_background_tool_screen_record">Screen recording</string>
+    <string name="run_in_background_tool_clean_storage">Storage cleaner</string>
+    <string name="run_in_background_tool_sound_record">Sound recording</string>
     <string name="enable_game_ai_play">Enable AI Game Assist</string>
     
     <!--OplusSoundRecorder-->

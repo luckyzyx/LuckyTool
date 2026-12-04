@@ -46,6 +46,33 @@ object OplusSmartSidebarPage {
                 title = c.getString(R.string.enable_run_in_background),
                 summary = if (osCode >= 37) c.getString(R.string.enable_run_in_background_summary) else null,
             )
+            // 后台挂机是借侧边栏里已有工具的位置实现的，借哪个由用户挑；没开后台挂机时这一项用不到，不显示。
+            // 候选都取自工具表里无条件登记的工具；最近文件 / 微信扫一扫 / 截屏 / 录屏 没有覆写点击或可用性判断，
+            // 由 EnableRunInBackground 在父类那一层补齐
+            if (state.getBoolean("enable_run_in_background", false)) {
+                list(
+                    key = "run_in_background_tool",
+                    title = c.getString(R.string.run_in_background_tool),
+                    entries = arrayOf(
+                        c.getString(R.string.run_in_background_tool_recent_files),
+                        c.getString(R.string.run_in_background_tool_clean_storage),
+                        c.getString(R.string.run_in_background_tool_wechat_scan),
+                        c.getString(R.string.run_in_background_tool_screen_shot),
+                        c.getString(R.string.run_in_background_tool_screen_record),
+                        c.getString(R.string.run_in_background_tool_sound_record),
+                    ),
+                    entryValues = arrayOf(
+                        "RecentFilesTool",
+                        "CleanStorageTool",
+                        "WechatScanTool",
+                        "ScreenShotTool",
+                        "ScreenRecordTool",
+                        "SoundRecordTool",
+                    ),
+                    default = "CleanStorageTool",
+                    summary = c.getString(R.string.run_in_background_tool_summary),
+                )
+            }
         }
     }
 }
