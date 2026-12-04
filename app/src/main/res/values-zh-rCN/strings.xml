@@ -226,6 +226,11 @@
     <string name="StatusBar">状态栏相关</string>
     <string name="StatusbarEvents">状态栏事件</string>
     <string name="statusbar_double_click_lock_screen">双击状态栏锁屏</string>
+    <string name="statusbar_slide_control_mode">状态栏滑动调节</string>
+    <string name="statusbar_slide_control_mode_summary">在状态栏上左右滑动。亮度跟随手指位置，音量逐格调节；按住片刻可直接跳到手指处的亮度。</string>
+    <string name="statusbar_slide_control_brightness">亮度</string>
+    <string name="statusbar_slide_control_volume">媒体音量</string>
+    <string name="statusbar_slide_control_split">亮度（左半）+ 音量（右半）</string>
     <string name="vibrate_when_opening_the_statusbar">打开状态栏时振动</string>
     <string name="set_click_statusbar_scroll_to_top_mode">设置点击状态栏返回顶部模式</string>
     <string name="set_click_statusbar_scroll_to_top_mode_remove_white_list">移除白名单限制</string>

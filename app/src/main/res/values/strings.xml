@@ -242,6 +242,11 @@
     <string name="StatusBar">StatusBar Related</string>
     <string name="StatusbarEvents">StatusBar Events</string>
     <string name="statusbar_double_click_lock_screen">Double click statusbar to lock screen</string>
+    <string name="statusbar_slide_control_mode">Slide on status bar to adjust</string>
+    <string name="statusbar_slide_control_mode_summary">Slide left or right along the status bar. Brightness follows your finger; volume changes one step at a time. Hold still for a moment to jump brightness to your finger.</string>
+    <string name="statusbar_slide_control_brightness">Brightness</string>
+    <string name="statusbar_slide_control_volume">Media volume</string>
+    <string name="statusbar_slide_control_split">Brightness (left half) + volume (right half)</string>
     <string name="vibrate_when_opening_the_statusbar">Vibrate when opening the status bar</string>
     <string name="set_click_statusbar_scroll_to_top_mode">Set the mode for clicking the status bar to return to the top</string>
     <string name="set_click_statusbar_scroll_to_top_mode_remove_white_list">Remove the whitelist limit</string>
