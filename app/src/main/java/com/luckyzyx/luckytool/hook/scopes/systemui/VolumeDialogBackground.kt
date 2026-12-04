@@ -21,14 +21,13 @@ import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.dp
 import com.luckyzyx.luckytool.utils.formatColorAlpha
 import com.luckyzyx.luckytool.utils.getOSVersionCode
-import org.luckypray.dexkit.DexKitBridge
 
-class VolumeDialogBackground(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
+object VolumeDialogBackground : YukiBaseHooker() {
 
     override fun onHook() {
         val osCode = getOSVersionCode
         if (osCode >= 37) loadHooker(VolumeDialog)
-        else if (osCode >= 35) loadHooker(VolumeDialogV15(dexKitBridge))
+        else if (osCode >= 35) loadHooker(VolumeDialogV15)
         else loadHooker(VolumeDialogV14)
     }
 
@@ -118,7 +117,7 @@ class VolumeDialogBackground(val dexKitBridge: DexKitBridge) : YukiBaseHooker() 
         }
     }
 
-    class VolumeDialogV15(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
+    object VolumeDialogV15 : YukiBaseHooker() {
         override fun onHook() {
             var customAlpha =
                 preferences(ModulePrefs).getInt("custom_volume_dialog_background_transparency", -1)

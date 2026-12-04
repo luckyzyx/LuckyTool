@@ -10,12 +10,12 @@ import com.luckyzyx.luckytool.utils.ModulePrefs
 object HookCalendar : YukiBaseHooker() {
     override fun onHook() {
 
-        DexkitUtils.create(appInfo.sourceDir) { dexKitBridge ->
+        //移除节假日页面信息流
+        if (preferences(ModulePrefs).getBoolean("remove_holiday_page_information_flow", false)) {
+            loadHooker(RemoveHolidayPageInformationFlow)
+        }
 
-            //移除节假日页面信息流
-            if (preferences(ModulePrefs).getBoolean("remove_holiday_page_information_flow", false)) {
-                loadHooker(RemoveHolidayPageInformationFlow)
-            }
+        DexkitUtils.create(appInfo.sourceDir) { dexKitBridge ->
             //移除黄历页面信息流
             if (preferences(ModulePrefs).getBoolean("remove_almanac_page_information_flow", false)) {
                 loadHooker(RemoveAlmanacPageInformationFlow(dexKitBridge))

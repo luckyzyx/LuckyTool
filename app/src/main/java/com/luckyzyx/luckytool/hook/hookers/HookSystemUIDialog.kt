@@ -11,7 +11,6 @@ import com.luckyzyx.luckytool.hook.scopes.systemui.RemoveStartRecordingOrCasting
 import com.luckyzyx.luckytool.hook.scopes.systemui.RemoveUSBConnectDialog
 import com.luckyzyx.luckytool.hook.scopes.systemui.RunFloatingWindowTasksInForeground
 import com.luckyzyx.luckytool.hook.scopes.systemui.VolumeDialogBackground
-import com.luckyzyx.luckytool.utils.DexkitUtils
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.getOSVersionCode
 
@@ -20,12 +19,8 @@ object HookSystemUIDialog : YukiBaseHooker() {
 
         val osCode = getOSVersionCode
 
-        DexkitUtils.create(appInfo.sourceDir) { dexKitBridge ->
-
-            //音量对话框背景透明度
-            loadHooker(VolumeDialogBackground(dexKitBridge))
-
-        }
+        //音量对话框背景透明度
+        loadHooker(VolumeDialogBackground)
 
         //启用音量条百分比显示
         if (preferences(ModulePrefs).getBoolean("enable_volume_bar_percent_display", false)) {

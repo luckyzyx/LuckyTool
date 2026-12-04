@@ -52,6 +52,8 @@ object HookPackageInstaller : YukiBaseHooker() {
                 loadHooker(DisableStartAppDetail(dexKitBridge))
             }
             //修复App安装页面底部按钮异常
+            //这一项不用 DexKit，仍放在 create 块内：它沿用上面的 FeatureOption 门禁，
+            //安装器被 zygisk 模块替换时一起跳过，避免 ConfusedButton 解析失败的误报
             if (preferences(ModulePrefs).getBoolean(
                     "fix_install_button_display_exception",
                     false

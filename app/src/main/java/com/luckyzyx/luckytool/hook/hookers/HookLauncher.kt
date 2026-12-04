@@ -41,6 +41,15 @@ object HookLauncher : YukiBaseHooker() {
 
         loadHooker(HookGlobalFeatureConfig)
 
+        //启用Docker背景显示（模糊没有背景可模糊，所以只开模糊时也加载它补建）
+        val dockerBackgroundEnabled =
+            preferences(ModulePrefs).getBoolean("enable_docker_background", false)
+        val dockerBackgroundBlurEnabled =
+            preferences(ModulePrefs).getBoolean("force_enable_docker_background_blur", false)
+        if (osCode >= 26 && (dockerBackgroundEnabled || dockerBackgroundBlurEnabled)) {
+            loadHooker(EnableDockerBackground)
+        }
+
         DexkitUtils.create(appInfo.sourceDir) { dexKitBridge ->
 
             loadHooker(HookGlobalFeatureProvider(dexKitBridge))
@@ -74,14 +83,6 @@ object HookLauncher : YukiBaseHooker() {
             //桌面图标相关（图标尺寸在 17.x 需要 DexKit 定位混淆后的类）
             loadHooker(HookOplusBubbleTextView(dexKitBridge))
 
-            //启用Docker背景显示（模糊没有背景可模糊，所以只开模糊时也加载它补建）
-            val dockerBackgroundEnabled =
-                preferences(ModulePrefs).getBoolean("enable_docker_background", false)
-            val dockerBackgroundBlurEnabled =
-                preferences(ModulePrefs).getBoolean("force_enable_docker_background_blur", false)
-            if (osCode >= 26 && (dockerBackgroundEnabled || dockerBackgroundBlurEnabled)) {
-                loadHooker(EnableDockerBackground)
-            }
             //强制启用Docker背景模糊（C17 起 ScreenUtils 类名与方法名被混淆，需要 DexKit 定位）
             if (osCode >= 26 && dockerBackgroundBlurEnabled) {
                 loadHooker(ForceEnableDockerBackgroundBlur(dexKitBridge))

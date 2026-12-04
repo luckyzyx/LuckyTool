@@ -13,11 +13,11 @@ import org.luckypray.dexkit.DexKitBridge
 class GalleryWaterMarkWordDialog(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
     override fun onHook() {
         val osCode = getOSVersionCode
-        if (osCode >= 30) loadHooker(WaterMarkWordDialog(dexKitBridge))
+        if (osCode >= 30) loadHooker(WaterMarkWordDialog)
         else loadHooker(WaterMarkWordLimit(dexKitBridge))
     }
 
-    class WaterMarkWordDialog(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
+    object WaterMarkWordDialog : YukiBaseHooker() {
         override fun onHook() {
             //Source CustomInfoEditDialogHelper
 
