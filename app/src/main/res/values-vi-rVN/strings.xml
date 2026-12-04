@@ -189,7 +189,6 @@
     <string name="remove_notifications_for_mute_notifications">Xóa thông báo không làm phiền</string>
     <string name="remove_gt_mode_notification">Xóa thông báo chế độ GT</string>
     <string name="allow_long_press_notification_modifiable">Cho phép sửa đổi thông báo nhấn lâu</string>
-    <string name="remove_notification_manager_limit">Xóa giới hạn trình quản lý thông báo</string>
     <string name="disable_high_volume_warning_notifications">Tắt thông báo cảnh báo âm lượng quá lớn</string>
     <string name="remove_notification_pin_number_limit">Xóa giới hạn số lượng thông báo được ghim</string>
     <string name="enable_keep_notification_when_app_stop">Bật tính năng Giữ thông báo khi ứng dụng dừng</string>

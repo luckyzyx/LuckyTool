@@ -187,7 +187,6 @@
     <string name="remove_notifications_for_mute_notifications">Удалить уведомления для отключенных уведомлений</string>
     <string name="remove_gt_mode_notification">Удалить уведомление о режиме производительности</string>
     <string name="allow_long_press_notification_modifiable">Разрешить изменять уведомления по долгому нажатию</string>
-    <string name="remove_notification_manager_limit">Удалить лимит диспетчера уведомлений</string>
     <string name="disable_high_volume_warning_notifications">Отключить уведомления о высокой громкости</string>
     <string name="remove_notification_pin_number_limit">Удалить ограничение на количество закрепленных уведомлений</string>
     <string name="enable_keep_notification_when_app_stop">Включить сохранение уведомлений при остановке приложения</string>

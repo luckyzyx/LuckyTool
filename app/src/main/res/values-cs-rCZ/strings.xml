@@ -187,7 +187,6 @@
     <string name="remove_notifications_for_mute_notifications">Odstranit oznámení pro ztlumená oznámení</string>
     <string name="remove_gt_mode_notification">Odstranit oznámení o GT režimu</string>
     <string name="allow_long_press_notification_modifiable">Povolit upravovat oznámení dlouhým stiskem</string>
-    <string name="remove_notification_manager_limit">Odstranit limit správce oznámení</string>
     <string name="disable_high_volume_warning_notifications">Zakázat upozornění na vysokou hlasitost</string>
     <string name="remove_notification_pin_number_limit">Odstranit limit počtu připnutých oznámení</string>
     <string name="enable_keep_notification_when_app_stop">Povolit zachování oznámení při zastavení aplikace</string>

@@ -186,7 +186,6 @@
     <string name="remove_notifications_for_mute_notifications">ミュートされた通知を通知しない</string>
     <string name="remove_gt_mode_notification">GT モードの通知を削除</string>
     <string name="allow_long_press_notification_modifiable">長押し通知を変更可能にする</string>
-    <string name="remove_notification_manager_limit">通知マネージャーの制限を削除する</string>
     <string name="disable_high_volume_warning_notifications">Disable high volume warning notifications</string>
     <string name="remove_notification_pin_number_limit">ピン留めされた通知の数の上限を無効化</string>
     <string name="enable_keep_notification_when_app_stop">Enable keep notifications when the application stops</string>

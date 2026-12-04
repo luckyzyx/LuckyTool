@@ -307,7 +307,6 @@
     <string name="remove_gt_mode_notification">移除 GT 模式通知</string>
 
     <string name="allow_long_press_notification_modifiable">允許長按通知可修改</string>
-    <string name="remove_notification_manager_limit">移除通知管理限制</string>
     <string name="disable_high_volume_warning_notifications">禁用高音量警告通知</string>
     <string name="remove_notification_pin_number_limit">移除通知置頂數量限制</string>
     <string name="enable_keep_notification_when_app_stop">啟用應用停止時保留通知</string>

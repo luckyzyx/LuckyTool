@@ -213,7 +213,6 @@
     <string name="remove_gt_mode_notification">GT modu bildirimini kaldır</string>
     
     <string name="allow_long_press_notification_modifiable">Uzun basılan bildirimlerin değiştirilebilir olmasına izin ver</string>
-    <string name="remove_notification_manager_limit">Bildirim yöneticisi sınırını kaldır</string>
     <string name="disable_high_volume_warning_notifications">Yüksek ses düzeyi uyarısı bildirimlerini devre dışı bırak</string>
     <string name="remove_notification_pin_number_limit">Sabitlenen bildirimlerin sayısı üzerindeki sınırı kaldır</string>
     <string name="enable_keep_notification_when_app_stop">Uygulama durduğunda bildirimleri saklamayı etkinleştir</string>

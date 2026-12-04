@@ -186,7 +186,6 @@
     <string name="remove_notifications_for_mute_notifications">Rimuovi le notifiche per le notifiche silenziate</string>
     <string name="remove_gt_mode_notification">Rimuovi notifica modalità GT</string>
     <string name="allow_long_press_notification_modifiable">Consenti di modificare le notifiche con pressione prolungata</string>
-    <string name="remove_notification_manager_limit">Rimuovi limite gestore notifiche</string>
     <string name="disable_high_volume_warning_notifications">Disattiva le notifiche di avviso ad alto volume</string>
     <string name="remove_notification_pin_number_limit">Rimuovi il limite al numero di notifiche appuntate</string>
     <string name="enable_keep_notification_when_app_stop">Abilita le notifiche di mantenimento quando l\'applicazione si arresta</string>

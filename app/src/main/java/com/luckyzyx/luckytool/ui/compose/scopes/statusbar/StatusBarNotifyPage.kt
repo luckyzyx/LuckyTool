@@ -47,10 +47,6 @@ object StatusBarNotifyPage {
                 )
             }
             switch(
-                key = "remove_notification_manager_limit",
-                title = c.getString(R.string.remove_notification_manager_limit),
-            )
-            switch(
                 key = "disable_high_volume_warning_notifications",
                 title = c.getString(R.string.disable_high_volume_warning_notifications),
             )
