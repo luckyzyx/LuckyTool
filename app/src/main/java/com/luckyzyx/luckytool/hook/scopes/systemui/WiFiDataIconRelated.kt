@@ -31,6 +31,7 @@ import com.highcapable.yukihookapi.hook.log.YLog
 import com.luckyzyx.luckytool.hook.utils.sysui.AbsSettingsValueProxyUtils
 import com.luckyzyx.luckytool.hook.utils.sysui.WifiStandardIconDrawable
 import com.luckyzyx.luckytool.hook.utils.sysui.WifiUtils
+import com.luckyzyx.luckytool.utils.LogUtils
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.getOSVersionCode
 import java.lang.ref.WeakReference
@@ -428,7 +429,8 @@ object WiFiDataIconRelated : YukiBaseHooker() {
         private inline fun logState(key: String, message: () -> String) {
             if (key == logStateKey) return
             logStateKey = key
-            YLog.debug(message())
+//            YLog.debug(message())
+            LogUtils.d("applyLowStandardDigit","logState",message(),true)
         }
     }
 
