@@ -74,17 +74,22 @@ object LockScreenChargingComponent : YukiBaseHooker() {
          *
          * 瓦数文案长短会变, 宽度由技术视图决定才能保证这一行不左右跳动; 技术视图尺寸在布局阶段才确定,
          * 所以首次对齐后继续监听它的布局变化, 技术文案换了宽度也跟着换.
+         * 技术视图隐藏 (宽度为 0) 或文案本身比它宽时按文案宽度兜底, 避免瓦数溢出白色背景.
          */
         private fun TextView.matchTechWidth(techView: View?) {
             if (techView == null || techView === this) return
             gravity = Gravity.CENTER
-            syncWidth(techView.width)
+            syncWidth(rowWidth(techView.width))
             if (techWidthSyncTargets[techView]?.get() === this) return
             techWidthSyncTargets[techView] = WeakReference(this)
             techView.addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
-                techWidthSyncTargets[view]?.get()?.syncWidth(view.width)
+                techWidthSyncTargets[view]?.get()?.run { syncWidth(rowWidth(view.width)) }
             }
         }
+
+        //技术视图宽度与文案宽度取大者: 技术视图没排布出来时也能给白色背景一个可用宽度
+        private fun TextView.rowWidth(techWidth: Int): Int =
+            maxOf(techWidth, paint.measureText(text?.toString() ?: "").toInt() + paddingLeft + paddingRight)
 
         //宽度未测出来 (GONE 或首帧) 时保持原样, 重复设置同一宽度会白白触发一次布局
         private fun TextView.syncWidth(width: Int) {
@@ -239,7 +244,8 @@ object LockScreenChargingComponent : YukiBaseHooker() {
                             )
                         }
 
-                        if (showWattage) {
+                        //换过技术文案或强制显示瓦数时都对齐宽度, 白色背景才贴着技术文案
+                        if (showWattage || drawTechnology) {
                             firstField { name = "chargeWattage" }.of(instance).get<TextView>()
                                 ?.matchTechWidth(
                                     firstField { name = "chargeTechLogo" }.of(instance)
@@ -324,7 +330,8 @@ object LockScreenChargingComponent : YukiBaseHooker() {
                             chargeWattageView?.text = resolveWattageText(cpaWattage, wattage)
                         }
 
-                        if (showWattage) {
+                        //换过技术文案或强制显示瓦数时都对齐宽度, 白色背景才贴着技术文案
+                        if (showWattage || showRealTech) {
                             firstField { name = "chargeWattage" }.of(instance).get<TextView>()
                                 ?.matchTechWidth(
                                     firstField { name = "textLogo" }.of(instance).get<TextView>()
