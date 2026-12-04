@@ -1,7 +1,7 @@
 package com.luckyzyx.luckytool.hook.scopes.keyguardpersonality
 
 import com.highcapable.kavaref.KavaRef.Companion.resolve
-import com.highcapable.yukihookapi.extension.kavaref.hook
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.ModulePrefs
@@ -11,20 +11,22 @@ object KeyGuardPersonalityRedMode : YukiBaseHooker() {
         var redMode = preferences(ModulePrefs).getString("lock_screen_clock_redone_mode", "0")
         dataChannel.wait<String>("lock_screen_clock_redone_mode") { redMode = it }
 
-        // ColorOS 17 将经典/数字时钟移入 personality APK，并提供独立红色 1 开关。
-        //Source ClockViewRootModel
+        // ColorOS 17 的时钟状态每次刷新都会把红色 1 开关下发给时钟视图：经典、文字、画廊时钟共用
+        // CustomizedTextView.setRedOneEnable，数字时钟覆写了同名方法且不走父类实现，所以两处都要拦。
+        // 拦截链默认跳过原实现，改写后的值要交给 proceed 往下走，视图才拿得到开关。
         listOf(
-            "com.oplus.keyguard.clock.base.domain.model.ClockViewRootModel",
-            "com.oplus.keyguard.clock.digital.domain.model.ClockViewRootModel"
+            "com.oplus.keyguard.clock.base.widget.CustomizedTextView",
+            "com.oplus.keyguard.clock.digital.widget.MyCustomizedTextView"
         ).forEach { className ->
-            className.toClass().resolve().firstMethod {
-                name = "setOnePlusRedOneSwitch"
-                parameters(Boolean::class)
-            }.hook {
-                before {
+            className.toClass().resolve().apply {
+                firstMethod {
+                    name = "setRedOneEnable"
+                    parameters(Boolean::class)
+                }.intercept {
                     when (redMode) {
-                        "1" -> arg(0).set(true)
-                        "2" -> arg(0).set(false)
+                        "1" -> proceed(arrayOf<Any?>(true))
+                        "2" -> proceed(arrayOf<Any?>(false))
+                        else -> proceed()
                     }
                 }
             }
