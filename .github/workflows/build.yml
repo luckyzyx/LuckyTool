@@ -79,7 +79,8 @@ jobs:
           KAVAREF_FORK_COMMIT: 3ba9956f2c0371c45d3ad7c9e346f92c6e7ec726
         run: |
           set -euo pipefail
-          FORK="${RUNNER_TEMP}/kavaref-fork"
+          # 目录名必须能当类名用：gropify 会拿项目目录名生成源码，带连字符直接报 Illegal class name
+          FORK="${RUNNER_TEMP}/KavaRef"
           git clone --quiet https://github.com/luckyzyx/KavaRef-Fork.git "${FORK}"
           cd "${FORK}"
           git checkout --quiet "${KAVAREF_FORK_COMMIT}"
