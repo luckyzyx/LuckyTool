@@ -149,10 +149,9 @@ class HookLauncherFeature(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
             }
 
             // 混淆版只有 Dock 最大数量还能救：它是「无参 + 返回 boolean」且用 !isTablet() 判定的那个方法。
-            // 平板判定本身也被混淆，改用调用点当特征——热座参数计算类 com.android.common.util.c
-            // 里 hotseatNormalItemMaxCount 取 5 用的就是这次调用；不过同一个类还会调该类的字段型开关
-            // （无参布尔 getter，只读字段），所以「无参 + 布尔 + 被该类调用」会同时命中两个，
-            // 再按「方法体内调用了无参布尔方法」区分：上限总闸把平板判定委托出去，纯 getter 没有调用。
+            // 平板判定本身也被混淆，改用调用点定位——热座测量的 OplusHotseat.onMeasure 只调这一个总闸；
+            // 换个锚点（例如会被混淆的热座参数计算类）就会一次命中多个：那类地方还读同一个类的字段型开关，
+            // 所以再叠一条「方法体内调用了无参布尔方法」，把只读字段的纯 getter 排掉。
             // 应用更新红点没有可挂钩的入口：isSupportAppUpdateDotSwitch 字段与 isSupportAppUpdateDot
             // 方法在 17.0.0、17.0.1 都不存在，红点由宿主自身开关控制。
             // 小组件白名单的判定在新版已搬进 SecurityPermission，见 RemoveWidgetsAddRequestWhitelist
@@ -173,7 +172,12 @@ class HookLauncherFeature(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
                     matcher {
                         paramCount(0)
                         returnType(classOf<Boolean>())
-                        callerMethods { add { declaredClass("com.android.common.util.c") } }
+                        callerMethods {
+                            add {
+                                declaredClass("com.android.launcher3.OplusHotseat")
+                                name = "onMeasure"
+                            }
+                        }
                         invokeMethods {
                             add {
                                 paramCount(0)
