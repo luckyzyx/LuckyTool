@@ -57,6 +57,18 @@ object AndroidRelatedPage {
             summary = c.getString(R.string.usb_debugging_auto_authorize_summary),
         )
         switch(
+            key = "volume_key_long_press_skip_track",
+            title = c.getString(R.string.volume_key_long_press_skip_track),
+            summary = c.getString(R.string.volume_key_long_press_skip_track_summary),
+        )
+        if (state.getBoolean("volume_key_long_press_skip_track", false)) {
+            switch(
+                key = "volume_key_long_press_skip_track_screen_on",
+                title = c.getString(R.string.volume_key_long_press_skip_track_screen_on),
+                summary = c.getString(R.string.volume_key_long_press_skip_track_screen_on_summary),
+            )
+        }
+        switch(
             key = "disable_long_press_home_key_start_speech_asssist",
             title = c.getString(R.string.disable_long_press_home_key_start_speech_asssist),
             summary = c.getString(R.string.need_restart_system),
