@@ -1,0 +1,302 @@
+# 推送 main / 在 Actions 页面手动触发：编译并签名 release APK，连同本次提交信息一起推送到 TG 群组
+#
+# 需要的仓库 Secrets（Settings → Secrets and variables → Actions）：
+#   SIGNING_KEY_STORE_BASE64   keystore/luckyzyx.jks 整文件的 base64（本地 keystore/luckyzyx.base64.txt 就是这一份内容）
+#   SIGNING_STORE_PASSWORD     keystore/keystore.properties 里的 storePassword
+#   SIGNING_KEY_ALIAS          keystore/keystore.properties 里的 keyAlias
+#   SIGNING_KEY_PASSWORD       keystore/keystore.properties 里的 keyPassword
+#   TELEGRAM_BOT_TOKEN         @BotFather 那里拿到的机器人 token
+#   TELEGRAM_CHAT_ID           目标群组 id（群组是负数，形如 -1001234567890）
+#
+# 构建号：app/version.properties 的 versionCode 是本地编译计数器，CI 里的构建号是
+#   文件里的 versionCode + GitHub run_number，这样既接着同一条增长线，又不会撞号；
+# 预置方式见 Set build number 一步，临时改动只存在于 runner，不回写仓库。
+#
+# 版本名/产物名：CI 构建的 versionName 是 1.3.5_beta_ci<yyMMddHHmm>（北京时间，见 Set build number 一步），
+#   APK 名由 versionName 派生，形如 LuckyTool_v1.3.5_beta_ci2612051454(24512)_release.apk；
+#   本地产物没有 _ci 这一段，还是 1.3.5_beta，两者一眼能分开。
+
+name: Build
+
+on:
+  push:
+    branches:
+      - main
+    # 纯文档改动不必重新出包
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'LICENSE.txt'
+      - '.github/ISSUE_TEMPLATE/**'
+  workflow_dispatch:
+
+# 同一个 ref 上新的推送取消上一次还没跑完的构建，避免排队
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Assemble release APK and publish to Telegram
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # gradlew 在 git 里是 100644，不补执行位直接 ./gradlew 会 Permission denied
+      - name: Make gradlew executable
+        run: chmod +x ./gradlew
+
+      # 工程用 jvmTarget 21（根 build.gradle.kts 的 jdkVersion），JDK 低于 21 直接编不过
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      # runner 自带 Android SDK，只需补齐工程要的包。主工程 compileSdk 是 37.1
+      # （gradle.properties: compileSdk=37 + compileSdkMinor=1），对应 platforms/android-37.0 之外的 37.1；
+      # KavaRef fork 只写了 compileSdk=37（不带 minor），要的是 platforms/android-37.0，两个都装
+      - name: Install Android SDK packages
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          if [ ! -d "$SDK" ]; then
+            echo "::error::runner 上没有 Android SDK（ANDROID_HOME=$SDK）"
+            exit 1
+          fi
+          export PATH="$SDK/cmdline-tools/latest/bin:$SDK/tools/bin:$SDK/platform-tools:$PATH"
+          yes | sdkmanager --sdk_root="$SDK" --licenses > /dev/null || true
+          sdkmanager --sdk_root="$SDK" --install "platform-tools" "platforms;android-37.0" "platforms;android-37.1" "build-tools;37.0.0"
+
+      # 工程依赖的是 mavenLocal 里 fork 过的 com.highcapable.kavaref:1.1.1（MemberScope 在 *OrNull 查询后
+      # 还会把 optional 状态还原回去），Maven Central 的同版本没有这个行为，runner 上也没有本地产物，
+      # 所以先把 fork 发布进 ~/.m2；settings.gradle.kts 里 mavenLocal 排第一，且只放行这个 group。
+      # 取 fork 仓库的 fork 分支（main 只是跟上游的同步分支），分支头会随 fork 更新移动，
+      # 解析出来的提交会打进日志，出问题时能对上到底用了哪次 fork 代码
+      - name: Publish KavaRef fork to local Maven
+        env:
+          KAVAREF_FORK_BRANCH: fork
+        run: |
+          set -euo pipefail
+          # 目录名必须能当类名用：gropify 会拿项目目录名生成源码，带连字符直接报 Illegal class name
+          FORK="${RUNNER_TEMP}/KavaRef"
+          git clone --quiet --branch "${KAVAREF_FORK_BRANCH}" https://github.com/luckyzyx/KavaRef-Fork.git "${FORK}" \
+            || { echo "::error::拉取 KavaRef fork 的 ${KAVAREF_FORK_BRANCH} 分支失败"; exit 1; }
+          cd "${FORK}"
+          chmod +x ./gradlew
+          echo "KavaRef fork ${KAVAREF_FORK_BRANCH} @ $(git rev-parse HEAD)"
+          # 只发布 LuckyTool 用到的三个坐标，bom / jvm / 示例工程不参与
+          # 插件仓库解析偶发失败（gropify 来自 Gradle Plugin Portal），重试比整条流水线重跑便宜
+          attempt=1
+          while ! ./gradlew --no-daemon --console=plain \
+            :kavaref-core:publishToMavenLocal \
+            :kavaref-extension:publishToMavenLocal \
+            :kavaref-android:publishToMavenLocal; do
+            if [ "${attempt}" -ge 3 ]; then
+              echo "::error::fork 发布失败，已重试 ${attempt} 次"
+              exit 1
+            fi
+            echo "第 ${attempt} 次发布失败，10 秒后重试"
+            attempt=$((attempt + 1))
+            sleep 10
+          done
+          M2="${HOME}/.m2/repository/com/highcapable/kavaref"
+          for f in kavaref-core/1.1.1/kavaref-core-1.1.1.jar \
+                   kavaref-extension/1.1.1/kavaref-extension-1.1.1.jar \
+                   kavaref-android/1.1.1/kavaref-android-1.1.1.aar; do
+            if [ ! -f "${M2}/${f}" ]; then
+              echo "::error::fork 没有发布出 ${f}"
+              exit 1
+            fi
+          done
+          echo "KavaRef fork ${KAVAREF_FORK_BRANCH} 已发布到本地 Maven"
+
+      # 根 build.gradle.kts 在配置阶段就 load keystore/keystore.properties，文件缺失整个构建直接失败，
+      # 所以签名材料必须在任何 gradle 任务之前恢复出来
+      - name: Restore signing config
+        env:
+          SIGNING_KEY_STORE_BASE64: ${{ secrets.SIGNING_KEY_STORE_BASE64 }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in SIGNING_KEY_STORE_BASE64 SIGNING_STORE_PASSWORD SIGNING_KEY_ALIAS SIGNING_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::缺少 secret ${name}"
+              exit 1
+            fi
+          done
+          mkdir -p keystore
+          printf '%s' "${SIGNING_KEY_STORE_BASE64}" | base64 -d > keystore/luckyzyx.jks
+          # 密码里出现 \ = : 这类字符时 properties 解析会出错，secret 请只放纯密码
+          printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=../keystore/luckyzyx.jks\n' \
+            "${SIGNING_STORE_PASSWORD}" "${SIGNING_KEY_PASSWORD}" "${SIGNING_KEY_ALIAS}" > keystore/keystore.properties
+          keytool -list -keystore keystore/luckyzyx.jks -storepass "${SIGNING_STORE_PASSWORD}" > /dev/null
+          echo "签名密钥库就绪"
+
+      # getVersionCode() 读到多少就写回多少 + 1，所以这里预置成「目标号 - 1」
+      - name: Set build number
+        id: version
+        run: |
+          set -euo pipefail
+          BASE=$(sed -n 's/^versionCode=\([0-9][0-9]*\)$/\1/p' app/version.properties | head -n 1)
+          if [ -z "${BASE}" ]; then
+            echo "::error::app/version.properties 里读不到 versionCode"
+            exit 1
+          fi
+          TARGET=$((BASE + GITHUB_RUN_NUMBER))
+          printf '#CI: %s + run %s\nversionCode=%s\n' "${BASE}" "${GITHUB_RUN_NUMBER}" "$((TARGET - 1))" > app/version.properties
+          echo "target=${TARGET}" >> "$GITHUB_OUTPUT"
+          # versionName 的 CI 后缀也在这里定下来，Assemble 一步用 -PciVersionSuffix 交给 gradle
+          SUFFIX="_ci$(TZ=Asia/Shanghai date +%y%m%d%H%M)"
+          echo "suffix=${SUFFIX}" >> "$GITHUB_OUTPUT"
+          echo "构建号 ${TARGET}（基线 ${BASE} + run #${GITHUB_RUN_NUMBER}），versionName 后缀 ${SUFFIX}"
+
+      - name: Assemble release APK
+        id: assemble
+        run: ./gradlew :app:assembleRelease --console=plain --stacktrace -PciVersionSuffix="${{ steps.version.outputs.suffix }}"
+
+      - name: Collect and verify APK
+        id: apk
+        run: |
+          set -uo pipefail
+          # 收集阶段任何一步出问题都要带上上下文：日志被截断时 ::notice::/::error:: 注解照样能查
+          note() { printf '::notice::%s\n' "$1"; }
+          fail() { printf '::error::%s\n' "$1"; exit 1; }
+          note "outputs: $(ls app/build/outputs | tr '\n' ' ') apk: $(ls app/build/outputs/apk | tr '\n' ' ')"
+          APK=$(find app/build/outputs -type f -name '*release*.apk' -print -quit 2>/dev/null)
+          [ -n "${APK}" ] || fail "没有生成 release APK：app/build/outputs 下找不到 *release*.apk"
+          note "APK: ${APK}"
+          # 版本号以 AGP 生成的产物清单为准
+          META=$(dirname "${APK}")/output-metadata.json
+          VERSION_NAME=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["elements"][0]["versionName"])' "${META}" 2>&1) || fail "解析 versionName 失败：${VERSION_NAME}"
+          VERSION_CODE=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["elements"][0]["versionCode"])' "${META}" 2>&1) || fail "解析 versionCode 失败：${VERSION_CODE}"
+          note "版本 ${VERSION_NAME}(${VERSION_CODE})"
+          [ "${VERSION_CODE}" = "${{ steps.version.outputs.target }}" ] || fail "构建号对不上：APK 是 ${VERSION_CODE}，期望 ${{ steps.version.outputs.target }}"
+          # 文件名由 build.gradle.kts 从 versionName 生成，这里只确认 CI 后缀真的进了 versionName
+          case "${VERSION_NAME}" in *_ci[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]) ;; *) fail "versionName 里没有 CI 后缀：${VERSION_NAME}" ;; esac
+          note "CI 产物：$(basename "${APK}")"
+          # 签名验一遍并打出证书指纹，签名材料用错时这里能直接看出来
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          APKSIGNER=$(find "${SDK}/build-tools" -maxdepth 2 -type f -name apksigner -print -quit 2>/dev/null)
+          [ -n "${APKSIGNER}" ] || fail "${SDK}/build-tools 下找不到 apksigner"
+          # 中间文件放 RUNNER_TEMP，工作区只留产物
+          ${APKSIGNER} verify --print-certs "${APK}" > "${RUNNER_TEMP}/apksigner-certs.txt" 2> "${RUNNER_TEMP}/apksigner-err.txt" || fail "apksigner verify 失败：$(head -c 300 "${RUNNER_TEMP}/apksigner-err.txt" | tr '\n' ' ')"
+          # build-tools 37 起的输出是 `V3.0 Signer: certificate DN:`，旧格式是 `Signer #1 certificate DN:`，两种都认
+          CERTS=$(grep -E 'Signer(:| #1) certificate (DN|SHA-256)' "${RUNNER_TEMP}/apksigner-certs.txt" || true)
+          [ -n "${CERTS}" ] || fail "证书信息没匹配到：$(head -c 300 "${RUNNER_TEMP}/apksigner-certs.txt" | tr '\n' ' ')"
+          note "$(printf '%s' "${CERTS}" | tr '\n' ' | ')"
+          echo "path=${APK}" >> "$GITHUB_OUTPUT"
+          echo "name=$(basename "${APK}")" >> "$GITHUB_OUTPUT"
+          echo "size=$(wc -c < "${APK}" | tr -d ' ')" >> "$GITHUB_OUTPUT"
+          echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.apk.outputs.name }}
+          path: ${{ steps.apk.outputs.path }}
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish to Telegram
+        id: tg
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          APK_PATH: ${{ steps.apk.outputs.path }}
+          APK_NAME: ${{ steps.apk.outputs.name }}
+          APK_SIZE: ${{ steps.apk.outputs.size }}
+          VERSION_NAME: ${{ steps.apk.outputs.version_name }}
+          VERSION_CODE: ${{ steps.apk.outputs.version_code }}
+        run: |
+          set -euo pipefail
+          if [ -z "${TG_BOT_TOKEN}" ] || [ -z "${TG_CHAT_ID}" ]; then
+            echo "::error::缺少 TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID"
+            exit 1
+          fi
+          # 机器人单文件上传上限 50 MB，超了别等接口报错
+          APK_SIZE=${APK_SIZE:-0}
+          if [ "${APK_SIZE}" -gt 52428800 ]; then
+            echo "::error::${APK_NAME} 有 $((APK_SIZE / 1048576)) MB，超过 Telegram 机器人 50 MB 上传上限"
+            exit 1
+          fi
+          export SUBJECT=$(git log -1 --pretty=%s)
+          export SHORT_SHA=$(git rev-parse --short=7 HEAD)
+          export COMMIT_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}"
+          export RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          export MB=$(awk -v b="${APK_SIZE}" 'BEGIN{printf "%.1f", b/1048576}')
+          # caption 走 HTML 解析：提交信息里的 & < > 要转义，过长的提交信息按字符截断
+          CAPTION=$(python3 - <<'PY'
+          import html, os
+
+          subject = os.environ['SUBJECT'].strip() or '(无提交信息)'
+          if len(subject) > 300:
+              subject = subject[:300].rstrip() + '…'
+
+          head = f"<b>LuckyTool v{os.environ['VERSION_NAME']}({os.environ['VERSION_CODE']})</b>"
+          where = (f"分支 {html.escape(os.environ['GITHUB_REF_NAME'])} · "
+                   f"<a href=\"{html.escape(os.environ['COMMIT_URL'])}\">{os.environ['SHORT_SHA']}</a>")
+          tail = (f"{html.escape(os.environ['APK_NAME'])} · {os.environ['MB']} MB · "
+                  f"<a href=\"{html.escape(os.environ['RUN_URL'])}\">构建日志</a>")
+          print('\n'.join([head, where, '', f"<b>{html.escape(subject)}</b>", tail]))
+          PY
+          )
+          if [ "$(printf '%s' "${CAPTION}" | wc -m)" -gt 1024 ]; then
+            echo "::error::发布文案超过 Telegram caption 1024 字符上限"
+            exit 1
+          fi
+          curl --request POST --silent --show-error --fail-with-body \
+            "https://api.telegram.org/bot${TG_BOT_TOKEN}/sendDocument" \
+            --form-string "chat_id=${TG_CHAT_ID}" \
+            --form-string "parse_mode=HTML" \
+            --form-string "caption=${CAPTION}" \
+            --form "document=@${APK_PATH}"
+          echo "已推送到 TG 群组 ${TG_CHAT_ID}"
+
+      # 摘要写进 $GITHUB_STEP_SUMMARY，GitHub 渲染在 job 页面底部；没出包时也留一条，说明卡在哪一步
+      - name: Job summary
+        if: always()
+        run: |
+          set -uo pipefail
+          # outcome 是每一步的最终结果（success / failure / skipped / cancelled），前面步骤失败这里也拿得到
+          stage() {
+            case "${1:-}" in
+              success) echo "成功" ;;
+              failure) echo "失败" ;;
+              skipped) echo "跳过" ;;
+              cancelled) echo "取消" ;;
+              *) echo "未执行" ;;
+            esac
+          }
+          BUILD="${{ steps.version.outcome }}"
+          ASSEMBLE="${{ steps.assemble.outcome }}"
+          COLLECT="${{ steps.apk.outcome }}"
+          TELEGRAM="${{ steps.tg.outcome }}"
+          STAGES="构建号 $(stage "${BUILD}") · 打包 $(stage "${ASSEMBLE}") · 收集 $(stage "${COLLECT}") · 推送 $(stage "${TELEGRAM}")"
+          if [ -z "${{ steps.apk.outputs.version_name }}" ]; then
+            {
+              echo "### LuckyTool：本次没有出包"
+              echo ''
+              echo "- 阶段：${STAGES}"
+              echo "- 分支 \`${GITHUB_REF_NAME}\` · 提交 \`${GITHUB_SHA}\`"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          {
+            echo "### LuckyTool ${{ steps.apk.outputs.version_name }}(${{ steps.apk.outputs.version_code }})"
+            echo ''
+            echo "- APK: \`${{ steps.apk.outputs.name }}\`"
+            echo "- 大小: ${{ steps.apk.outputs.size }} bytes"
+            echo "- TG 推送: $(stage "${TELEGRAM}")"
+            echo "- 分支 \`${GITHUB_REF_NAME}\` · 提交 \`${GITHUB_SHA}\`"
+          } >> "$GITHUB_STEP_SUMMARY"

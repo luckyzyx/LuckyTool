@@ -9,6 +9,13 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+// 模块自身的版本名；CI 构建会在后面接 _ci<yyMMddHHmm>，与手动编译的包区分开
+val moduleVersionName = "1.3.5_beta"
+
+// 只有 workflow 会传这个属性，本地构建不传，versionName 保持 moduleVersionName 原样
+fun ciVersionName(): String =
+    moduleVersionName + (providers.gradleProperty("ciVersionSuffix").orNull ?: "")
+
 android {
     namespace = gropify.project.groupName
     compileSdk {
@@ -24,7 +31,7 @@ android {
         targetSdk = gropify.project.android.targetSdk
 
         versionCode = getVersionCode()
-        versionName = "1.3.5_beta"
+        versionName = ciVersionName()
         ndk.abiFilters.addAll(arrayOf("arm64-v8a"/*, "armeabi-v7a", "x86", "x86_64"*/))
     }
     signingConfigs {
