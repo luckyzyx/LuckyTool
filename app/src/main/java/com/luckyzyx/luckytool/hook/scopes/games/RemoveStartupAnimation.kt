@@ -1,90 +1,49 @@
 package com.luckyzyx.luckytool.hook.scopes.games
 
-import android.animation.ObjectAnimator
-import android.animation.ValueAnimator
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
-import com.highcapable.yukihookapi.hook.log.YLog
 import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
 import org.luckypray.dexkit.DexKitBridge
-import org.luckypray.dexkit.result.ClassData
 
 class RemoveStartupAnimation(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
 
     private companion object {
-        const val INVOKE_SUSPEND = "invokeSuspend"
-        const val SUSPEND_LAMBDA = "kotlin.coroutines.jvm.internal.SuspendLambda"
+        const val FEATURE_ID = "startup_animation"
+        const val IS_SUPPORTED = "isSupported"
+        const val INITIALIZE = "initialize"
     }
 
     override fun onHook() {
-        //下面这段处理的是游戏优化浮窗的滑入动画，和启动动画弹窗不是同一条链路，行为保持原样
-        //Source GameFloatView.startAnimation(boolean)
-        //不能直接拦截 startAnimation：setVisibility(0)、postDelayed(q06, 5000) 和曝光日志都在它里面，拦掉浮窗就不显示了
-        //入场动画是 ObjectAnimator.ofFloat(GameOptimizedNewView, "translationX", f, 0f).setDuration(500L)
-        //这里只把该动画时长压成 0：原流程全部保留，仅去掉滑动过程（出场动画 183L，不受影响）
-        val setDuration = ObjectAnimator::class.resolve().firstMethodOrNull { name = "setDuration" }
-            ?: ValueAnimator::class.resolve().firstMethodOrNull { name = "setDuration" }
-        if (setDuration == null) YLog.error("RemoveStartupAnimation -> setDuration is null")
-        else setDuration.intercept {
-            val animator = instanceOrNull<ObjectAnimator>() ?: return@intercept proceed()
-            if ((firstArg<Long>() ?: 0L) != 500L) return@intercept proceed()
-            if (animator.propertyName != "translationX") return@intercept proceed()
-            if (animator.target?.javaClass?.name != "business.secondarypanel.view.GameOptimizedNewView") {
-                return@intercept proceed()
-            }
-            proceed(arrayOf(0L))
-        }
-
-        //启动动画弹窗是另一条链路：StartupAnimationFeature 在 initialize 的协程里创建弹窗，创建动作全在那段 lambda 里
-        //它是弹窗唯一的上屏入口，跳过它的 invokeSuspend 就等于弹窗从不被创建（不 addView、也不发埋点）
-        val lambdaClass = findStartupAnimationLambda()
-        if (lambdaClass == null) {
-            YLog.error("RemoveStartupAnimation -> StartupAnimationFeature lambda is null")
-            return
-        }
-        val invokeSuspend = runCatching {
-            lambdaClass.name.toClass().resolve().firstMethodOrNull {
-                name = INVOKE_SUSPEND
-                parameters(Any::class)
-            }
-        }.onFailure {
-            YLog.error("RemoveStartupAnimation -> load ${lambdaClass.name} failed", e = it)
-        }.getOrNull()
-        if (invokeSuspend == null) {
-            YLog.error("RemoveStartupAnimation -> ${lambdaClass.name}#$INVOKE_SUSPEND is null")
-            return
-        }
-        invokeSuspend.intercept {
-            //该 lambda 内部没有挂起点，正常返回就是协程完成，所以直接返回 kotlin.Unit 而不调原实现
-            //返回值必须是 kotlin.Unit：调用方把这段 lambda 的结果当协程结果解包，返回 null 会在解包处抛异常
-            Unit
-        }
-    }
-
-    //按字符串常量定位 StartupAnimationFeature 里创建启动动画弹窗的那段协程 lambda
-    //弹窗标题 "GameSpaceFloatWindow" 与创建日志 "hyperBoostStart" 只出现在这段 lambda 上，用它当锚点
-    //先要求父类是 SuspendLambda 收紧范围，命中不到再放宽；全程不抛异常，找不到返回 null 由调用方记日志
-    private fun findStartupAnimationLambda(): ClassData? {
-        for (anchor in arrayOf("GameSpaceFloatWindow", "hyperBoostStart")) {
-            for (requireSuspendLambda in arrayOf(true, false)) {
-                val result = dexKitBridge.findClass {
-                    matcher {
-                        usingStrings(anchor)
-                        if (requireSuspendLambda) superClass = SUSPEND_LAMBDA
-                        methods {
-                            add {
-                                name = INVOKE_SUSPEND
-                                paramCount(1)
-                            }
-                        }
+        //启动动画弹窗由 StartupAnimationFeature 这个特性在 initialize 里创建并上屏，只有特性被初始化才会出现
+        //getFeatureId 返回常量 "startup_animation"，再叠加能力闸门 isSupported(游戏信息, 续体) 两个参数的条件定位到这个特性类
+        dexKitBridge.findClass {
+            matcher {
+                usingStrings(FEATURE_ID)
+                methods {
+                    add {
+                        name = IS_SUPPORTED
+                        paramCount(2)
                     }
                 }
-                result.checkDataList("RemoveStartupAnimation find StartupAnimationFeature ($anchor)")
-                result.singleOrNull()?.let { return it }
+            }
+        }.apply {
+            checkDataList("RemoveStartupAnimation find StartupAnimationFeature")
+
+            //两道闸门都关掉：isSupported 返回 false 的特性进不了调度器候选集，弹窗、素材下载、埋点都不发生
+            //initialize 返回 false 兜住绕过候选集直接初始化的路径，在弹窗代码执行之前就结束，特性报初始化失败（它没有子特性）
+            //两处返回值都必须给 Boolean：调用方按 Boolean 拆箱，返回 null 会在解包处抛异常
+            single().name.toClass().resolve().apply {
+                firstMethod {
+                    name = IS_SUPPORTED
+                    parameterCount = 2
+                }.intercept { false }
+                firstMethod {
+                    name = INITIALIZE
+                    parameterCount = 2
+                }.intercept { false }
             }
         }
-        return null
     }
 }
