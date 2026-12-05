@@ -339,6 +339,8 @@
 
     <string name="StatusBarBluetoothIcon">藍芽圖示</string>
     <string name="hide_icon_when_bluetooth_not_connected">未連線藍芽時隱藏圖示</string>
+    <string name="hide_bluetooth_icon_ignore_wearables">忽略智慧手錶</string>
+    <string name="hide_bluetooth_icon_ignore_wearables_summary">智慧手錶等穿戴裝置不計為已連線裝置</string>
 
     <string name="StatusBarOtherIcon">其他圖示</string>
     <string name="remove_high_performance_mode_icon">移除高效能模式圖示</string>
