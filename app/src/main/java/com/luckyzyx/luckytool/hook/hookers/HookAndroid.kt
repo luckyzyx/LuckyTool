@@ -10,6 +10,7 @@ import com.luckyzyx.luckytool.hook.scopes.android.ADBInstallConfirm
 import com.luckyzyx.luckytool.hook.scopes.android.ActionButtonKeyInterceptor
 import com.luckyzyx.luckytool.hook.scopes.android.AllowUntrustedTouch
 import com.luckyzyx.luckytool.hook.scopes.android.AppSplashScreen
+import com.luckyzyx.luckytool.hook.scopes.android.BackDuringAppLaunch
 import com.luckyzyx.luckytool.hook.scopes.android.BatteryOptimizationWhitelist
 import com.luckyzyx.luckytool.hook.scopes.android.DarkModeService
 import com.luckyzyx.luckytool.hook.scopes.android.DisableAccessibilityWarningDialog
@@ -44,6 +45,7 @@ import com.luckyzyx.luckytool.hook.scopes.android.SystemEnableVolumeKeyControlFl
 import com.luckyzyx.luckytool.hook.scopes.android.UsbDebuggingAutoAuthorize
 import com.luckyzyx.luckytool.hook.scopes.android.ZoomWindowConfig
 import com.luckyzyx.luckytool.utils.A13
+import com.luckyzyx.luckytool.utils.A16
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.SDK
 import com.luckyzyx.luckytool.utils.getOSVersionCode
@@ -172,6 +174,11 @@ object HookAndroid : YukiBaseHooker() {
         //禁用无障碍警告对话框
         if (preferences(ModulePrefs).getBoolean("disable_accessibility_warning_dialog", false)) {
             if (osCode >= 38) loadHooker(DisableAccessibilityWarningDialog)
+        }
+
+        //应用打开动画期间返回手势交给应用（不直接返回桌面）
+        if (preferences(ModulePrefs).getBoolean("back_during_app_launch_goes_to_app", false)) {
+            if (SDK >= A16) loadHooker(BackDuringAppLaunch)
         }
 
         //禁用音频焦点
