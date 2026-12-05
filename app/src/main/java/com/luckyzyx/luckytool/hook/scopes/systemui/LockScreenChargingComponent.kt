@@ -244,8 +244,9 @@ object LockScreenChargingComponent : YukiBaseHooker() {
                             )
                         }
 
-                        //换过技术文案或强制显示瓦数时都对齐宽度, 白色背景才贴着技术文案
-                        if (showWattage || drawTechnology) {
+                        //只在技术文案被替换成文字时对齐: 官方技术图标 (如 78x12dp 的超快充矢量图) 比瓦数白底宽得多,
+                        //强行等宽会把白色背景撑开, 所以保留宿主自己的宽度
+                        if (drawTechnology) {
                             firstField { name = "chargeWattage" }.of(instance).get<TextView>()
                                 ?.matchTechWidth(
                                     firstField { name = "chargeTechLogo" }.of(instance)
@@ -330,8 +331,8 @@ object LockScreenChargingComponent : YukiBaseHooker() {
                             chargeWattageView?.text = resolveWattageText(cpaWattage, wattage)
                         }
 
-                        //换过技术文案或强制显示瓦数时都对齐宽度, 白色背景才贴着技术文案
-                        if (showWattage || showRealTech) {
+                        //同 ChargeLevelAndLogoView: 只有技术文案换成文字时才对齐宽度
+                        if (showRealTech) {
                             firstField { name = "chargeWattage" }.of(instance).get<TextView>()
                                 ?.matchTechWidth(
                                     firstField { name = "textLogo" }.of(instance).get<TextView>()
