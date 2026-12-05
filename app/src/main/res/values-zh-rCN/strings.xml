@@ -780,6 +780,8 @@
     <string name="force_display_disabled_apps_manager">强制显示已停用应用管理器</string>
     <string name="auto_unlock_restricted_settings">自动解锁受限制的设置</string>
     <string name="auto_jump_accessibility_settings">自动跳转无障碍设置</string>
+    <string name="fix_developer_tile_long_press">修复开发者快捷开关长按跳转</string>
+    <string name="fix_developer_tile_long_press_summary">长按「无线调试」快捷开关打开无线调试页面，长按「显示点按操作」打开开发者选项，而不是只把设置带到前台</string>
     <string name="auto_unlock_restricted_settings_summary">点击灰色选项时自动解锁此限制</string>
     <string name="enable_dedicated_ram_for_games">启用游戏专属内存</string>
     <string name="settings_sound">声音</string>

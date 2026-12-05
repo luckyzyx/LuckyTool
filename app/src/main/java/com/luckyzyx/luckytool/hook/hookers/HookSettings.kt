@@ -21,6 +21,7 @@ import com.luckyzyx.luckytool.hook.scopes.settings.EnableStatusBarClockFormat
 import com.luckyzyx.luckytool.hook.scopes.settings.EnableSwipeUpNavigationGesture
 import com.luckyzyx.luckytool.hook.scopes.settings.FixAppSpecificMediaVolumePage
 import com.luckyzyx.luckytool.hook.scopes.settings.FixDefaultAppJumpProblem
+import com.luckyzyx.luckytool.hook.scopes.settings.FixDeveloperTileLongPress
 import com.luckyzyx.luckytool.hook.scopes.settings.ForceDisplayAutoLaunchJumpOption
 import com.luckyzyx.luckytool.hook.scopes.settings.ForceDisplayBottomGoogleSettings
 import com.luckyzyx.luckytool.hook.scopes.settings.ForceDisplayContentRecommend
@@ -177,6 +178,10 @@ object HookSettings : YukiBaseHooker() {
         //自动跳转无障碍设置
         if (preferences(ModulePrefs).getBoolean("auto_jump_accessibility_settings", false)) {
             loadHooker(AutoJumpAccessibilitySettings)
+        }
+        //修复开发者快捷开关长按跳转
+        if (preferences(ModulePrefs).getBoolean("fix_developer_tile_long_press", false)) {
+            loadHooker(FixDeveloperTileLongPress)
         }
 
         //《自动释放应用空间》默认关闭 - 开关 UI 显示
