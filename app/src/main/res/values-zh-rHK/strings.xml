@@ -319,6 +319,10 @@
     <string name="disable_music_fluid_cloud_display">禁用音樂流體雲顯示</string>
     <string name="set_custom_music_fluid_cloud_whitelist">設定音樂流體雲白名單</string>
     <string name="disable_media_music_fluid_cloud_blacklist">禁用音樂流體雲黑名單</string>
+    <string name="show_media_card_in_notification_panel">通知面板顯示媒體播放器</string>
+    <string name="show_media_card_in_notification_panel_summary">下拉通知面板時也在頂部顯示鎖定畫面上的媒體播放器</string>
+    <string name="block_dismissing_media_card_when_paused">暫停時也不能滑走媒體播放器</string>
+    <string name="block_dismissing_media_card_when_paused_summary">預設暫停後可以滑走，滑走後鎖定畫面上的播放器也會隱藏，直到再次播放</string>
     <string name="force_enable_media_music_fluid_cloud_ripple">強制啟用媒體音樂流體雲波紋</string>
 
     <!--StatusBarIcon-->

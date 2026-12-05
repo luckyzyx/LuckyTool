@@ -123,6 +123,21 @@ object StatusBarRelatedPage {
                         )
                     }
                 }
+                //C17+ 仅在 ColorOS 17 上测试 / only tested on ColorOS 17
+                if (getOSVersionCode >= 40) {
+                    switch(
+                        key = "show_media_card_in_notification_panel",
+                        title = c.getString(R.string.show_media_card_in_notification_panel),
+                        summary = c.getString(R.string.show_media_card_in_notification_panel_summary),
+                    )
+                    if (state.getBoolean("show_media_card_in_notification_panel")) {
+                        switch(
+                            key = "block_dismissing_media_card_when_paused",
+                            title = c.getString(R.string.block_dismissing_media_card_when_paused),
+                            summary = c.getString(R.string.block_dismissing_media_card_when_paused_summary),
+                        )
+                    }
+                }
                 // 目标包与页面 packName 不同：走 onChange 直接发送
                 switch(
                     key = "force_enable_media_music_fluid_cloud_ripple",
