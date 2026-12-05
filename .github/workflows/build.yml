@@ -1,5 +1,5 @@
 # 推送 main / 在 Actions 页面手动触发：编译并签名 release 与 debug 两个 APK，
-# 连同本次提交信息一起推送到 TG 群组（两个包各发一条消息，caption 里标出变体）
+# 连同本次提交信息一起推送到 TG 群组（两个包合成一条相册消息，卡片挂在相册末尾显示在文件下方）
 #
 # 需要的仓库 Secrets（Settings → Secrets and variables → Actions）：
 #   SIGNING_KEY_STORE_BASE64   keystore/luckyzyx.jks 整文件的 base64（本地 keystore/luckyzyx.base64.txt 就是这一份内容）
@@ -243,53 +243,51 @@ jobs:
             echo "::error::缺少 TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID"
             exit 1
           fi
+          # 机器人单文件上传上限 50 MB，超了别等接口报错
+          check_size() {
+            if [ "${2:-0}" -gt 52428800 ]; then
+              echo "::error::$1 有 $((${2} / 1048576)) MB，超过 Telegram 机器人 50 MB 上传上限"
+              exit 1
+            fi
+          }
+          check_size "${RELEASE_APK_NAME}" "${RELEASE_APK_SIZE}"
+          check_size "${DEBUG_APK_NAME}" "${DEBUG_APK_SIZE}"
           export SUBJECT=$(git log -1 --pretty=%s)
           export SHORT_SHA=$(git rev-parse --short=7 HEAD)
           export COMMIT_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}"
           export RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-          # 一个 APK 一条消息：caption 里的变体标签和文件名是区分 debug / release 的唯一手段
-          publish() {
-            local build_type="$1" apk_path="$2" apk_name="$3" apk_size="$4"
-            # 机器人单文件上传上限 50 MB，超了别等接口报错
-            if [ "${apk_size:-0}" -gt 52428800 ]; then
-              echo "::error::${apk_name} 有 $((apk_size / 1048576)) MB，超过 Telegram 机器人 50 MB 上传上限"
-              exit 1
-            fi
-            local mb
-            mb=$(awk -v b="${apk_size}" 'BEGIN{printf "%.1f", b/1048576}')
-            # caption 走 HTML 解析：提交信息里的 & < > 要转义，过长的提交信息按字符截断
-            local caption
-            caption=$(BUILD_TYPE="${build_type}" APK_NAME="${apk_name}" MB="${mb}" python3 - <<'PY'
-          import html, os
+          # 相册的 caption 挂在最后一项上，Telegram 会把它显示在整组文件下面；
+          # 挂在第一项上会停在第一个文件下面，两个包就被文案劈成两半。
+          MEDIA=$(python3 - <<'PY'
+          import html, json, os
 
           subject = os.environ['SUBJECT'].strip() or '(无提交信息)'
           if len(subject) > 300:
               subject = subject[:300].rstrip() + '…'
 
-          head = (f"<b>LuckyTool v{os.environ['VERSION_NAME']}({os.environ['VERSION_CODE']})</b>"
-                  f" · <b>{os.environ['BUILD_TYPE']}</b>")
-          where = (f"分支 {html.escape(os.environ['GITHUB_REF_NAME'])} · "
-                   f"<a href=\"{html.escape(os.environ['COMMIT_URL'])}\">{os.environ['SHORT_SHA']}</a>")
-          tail = (f"{html.escape(os.environ['APK_NAME'])} · {os.environ['MB']} MB · "
-                  f"<a href=\"{html.escape(os.environ['RUN_URL'])}\">构建日志</a>")
-          print('\n'.join([head, where, '', f"<b>{html.escape(subject)}</b>", tail]))
+          card = '\n'.join([
+              f"<b>LuckyTool v{os.environ['VERSION_NAME']}({os.environ['VERSION_CODE']})</b>",
+              f"<b>{html.escape(subject)}</b>",
+              (f"分支 {html.escape(os.environ['GITHUB_REF_NAME'])} · "
+               f"<a href=\"{html.escape(os.environ['COMMIT_URL'])}\">{html.escape(os.environ['SHORT_SHA'])}</a> · "
+               f"<a href=\"{html.escape(os.environ['RUN_URL'])}\">构建日志</a>"),
+          ])
+          if len(card) > 1024:
+              raise SystemExit(f'相册 caption 长度 {len(card)} 超过 Telegram 1024 字符上限')
+
+          print(json.dumps([
+              {"type": "document", "media": "attach://release"},
+              {"type": "document", "media": "attach://debug", "caption": card, "parse_mode": "HTML"},
+          ]))
           PY
           )
-            if [ "$(printf '%s' "${caption}" | wc -m)" -gt 1024 ]; then
-              echo "::error::${build_type} 的发布文案超过 Telegram caption 1024 字符上限"
-              exit 1
-            fi
-            curl --request POST --silent --show-error --fail-with-body \
-              "https://api.telegram.org/bot${TG_BOT_TOKEN}/sendDocument" \
-              --form-string "chat_id=${TG_CHAT_ID}" \
-              --form-string "parse_mode=HTML" \
-              --form-string "caption=${caption}" \
-              --form "document=@${apk_path}"
-            echo "已推送 ${build_type}（${apk_name}）到 TG 群组 ${TG_CHAT_ID}"
-          }
-          # release 先发，主产物排在最前面；两个变体 applicationId 与签名相同，靠文件名和标签区分
-          publish release "${RELEASE_APK_PATH}" "${RELEASE_APK_NAME}" "${RELEASE_APK_SIZE}"
-          publish debug "${DEBUG_APK_PATH}" "${DEBUG_APK_NAME}" "${DEBUG_APK_SIZE}"
+          curl --request POST --silent --show-error --fail-with-body \
+            "https://api.telegram.org/bot${TG_BOT_TOKEN}/sendMediaGroup" \
+            --form-string "chat_id=${TG_CHAT_ID}" \
+            --form-string "media=${MEDIA}" \
+            --form "release=@${RELEASE_APK_PATH}" \
+            --form "debug=@${DEBUG_APK_PATH}"
+          echo "已推送 release（${RELEASE_APK_NAME}）与 debug（${DEBUG_APK_NAME}）合并成的一条消息到 TG 群组 ${TG_CHAT_ID}"
 
       # 摘要写进 $GITHUB_STEP_SUMMARY，GitHub 渲染在 job 页面底部；没出包时也留一条，说明卡在哪一步
       - name: Job summary
@@ -315,8 +313,9 @@ jobs:
             {
               echo "### LuckyTool：本次没有出包"
               echo ''
-              echo "- 阶段：${STAGES}"
               echo "- 分支 \`${GITHUB_REF_NAME}\` · 提交 \`${GITHUB_SHA}\`"
+              # 阶段串里含推送结果，同样留在最后一行
+              echo "- 阶段：${STAGES}"
             } >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
@@ -325,6 +324,7 @@ jobs:
             echo ''
             echo "- release: \`${{ steps.apk.outputs.release_name }}\` (${{ steps.apk.outputs.release_size }} bytes)"
             echo "- debug: \`${{ steps.apk.outputs.debug_name }}\` (${{ steps.apk.outputs.debug_size }} bytes)"
-            echo "- TG 推送: $(stage "${TELEGRAM}")"
             echo "- 分支 \`${GITHUB_REF_NAME}\` · 提交 \`${GITHUB_SHA}\`"
+            # 推送结果放在最后一行：摘要读到最后就能确认有没有发到群里
+            echo "- TG 推送: $(stage "${TELEGRAM}")"
           } >> "$GITHUB_STEP_SUMMARY"
