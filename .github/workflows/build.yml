@@ -1,4 +1,5 @@
-# 推送 main / 在 Actions 页面手动触发：编译并签名 release APK，连同本次提交信息一起推送到 TG 群组
+# 推送 main / 在 Actions 页面手动触发：编译并签名 release 与 debug 两个 APK，
+# 连同本次提交信息一起推送到 TG 群组（两个包各发一条消息，caption 里标出变体）
 #
 # 需要的仓库 Secrets（Settings → Secrets and variables → Actions）：
 #   SIGNING_KEY_STORE_BASE64   keystore/luckyzyx.jks 整文件的 base64（本地 keystore/luckyzyx.base64.txt 就是这一份内容）
@@ -13,8 +14,13 @@
 # 预置方式见 Set build number 一步，临时改动只存在于 runner，不回写仓库。
 #
 # 版本名/产物名：CI 构建的 versionName 是 1.3.5_beta_ci<yyMMddHHmm>（北京时间，见 Set build number 一步），
-#   APK 名由 versionName 派生，形如 LuckyTool_v1.3.5_beta_ci2612051454(24512)_release.apk；
-#   本地产物没有 _ci 这一段，还是 1.3.5_beta，两者一眼能分开。
+#   APK 名由 versionName 派生，形如 LuckyTool_v1.3.5_beta_ci2612051454(24512)_release.apk
+#   与 LuckyTool_v1.3.5_beta_ci2612051454(24512)_debug.apk；本地产物没有 _ci 这一段，
+#   还是 1.3.5_beta，两者一眼能分开。
+#
+# 两个变体一次 gradle 调用出包：versionCode 在配置阶段只 +1 一次，两边号必然相同。
+# 两者的 applicationId 与签名（都走 debug 这个 signingConfig，实际是备份密钥）相同，
+# debug 只是不混淆，装到同一台机器上会覆盖 release，只能靠文件名和消息里的变体标签区分。
 
 name: Build
 
@@ -40,9 +46,9 @@ permissions:
 
 jobs:
   build:
-    name: Assemble release APK and publish to Telegram
+    name: Assemble debug and release APKs and publish to Telegram
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
 
     steps:
       - name: Checkout
@@ -160,11 +166,13 @@ jobs:
           echo "suffix=${SUFFIX}" >> "$GITHUB_OUTPUT"
           echo "构建号 ${TARGET}（基线 ${BASE} + run #${GITHUB_RUN_NUMBER}），versionName 后缀 ${SUFFIX}"
 
-      - name: Assemble release APK
+      # 两个变体一起出包：versionCode 的 +1 发生在配置阶段，分开跑两次会先后跳两个号
+      - name: Assemble debug and release APKs
         id: assemble
-        run: ./gradlew :app:assembleRelease --console=plain --stacktrace -PciVersionSuffix="${{ steps.version.outputs.suffix }}"
+        run: ./gradlew :app:assembleDebug :app:assembleRelease --console=plain --stacktrace -PciVersionSuffix="${{ steps.version.outputs.suffix }}"
 
-      - name: Collect and verify APK
+      # 两个变体走同一段校验，输出按变体分开命名（release_path / debug_path ...）
+      - name: Collect and verify APKs
         id: apk
         run: |
           set -uo pipefail
@@ -172,39 +180,47 @@ jobs:
           note() { printf '::notice::%s\n' "$1"; }
           fail() { printf '::error::%s\n' "$1"; exit 1; }
           note "outputs: $(ls app/build/outputs | tr '\n' ' ') apk: $(ls app/build/outputs/apk | tr '\n' ' ')"
-          APK=$(find app/build/outputs -type f -name '*release*.apk' -print -quit 2>/dev/null)
-          [ -n "${APK}" ] || fail "没有生成 release APK：app/build/outputs 下找不到 *release*.apk"
-          note "APK: ${APK}"
-          # 版本号以 AGP 生成的产物清单为准
-          META=$(dirname "${APK}")/output-metadata.json
-          VERSION_NAME=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["elements"][0]["versionName"])' "${META}" 2>&1) || fail "解析 versionName 失败：${VERSION_NAME}"
-          VERSION_CODE=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["elements"][0]["versionCode"])' "${META}" 2>&1) || fail "解析 versionCode 失败：${VERSION_CODE}"
-          note "版本 ${VERSION_NAME}(${VERSION_CODE})"
-          [ "${VERSION_CODE}" = "${{ steps.version.outputs.target }}" ] || fail "构建号对不上：APK 是 ${VERSION_CODE}，期望 ${{ steps.version.outputs.target }}"
-          # 文件名由 build.gradle.kts 从 versionName 生成，这里只确认 CI 后缀真的进了 versionName
-          case "${VERSION_NAME}" in *_ci[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]) ;; *) fail "versionName 里没有 CI 后缀：${VERSION_NAME}" ;; esac
-          note "CI 产物：$(basename "${APK}")"
-          # 签名验一遍并打出证书指纹，签名材料用错时这里能直接看出来
           SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           APKSIGNER=$(find "${SDK}/build-tools" -maxdepth 2 -type f -name apksigner -print -quit 2>/dev/null)
           [ -n "${APKSIGNER}" ] || fail "${SDK}/build-tools 下找不到 apksigner"
-          # 中间文件放 RUNNER_TEMP，工作区只留产物
-          ${APKSIGNER} verify --print-certs "${APK}" > "${RUNNER_TEMP}/apksigner-certs.txt" 2> "${RUNNER_TEMP}/apksigner-err.txt" || fail "apksigner verify 失败：$(head -c 300 "${RUNNER_TEMP}/apksigner-err.txt" | tr '\n' ' ')"
-          # build-tools 37 起的输出是 `V3.0 Signer: certificate DN:`，旧格式是 `Signer #1 certificate DN:`，两种都认
-          CERTS=$(grep -E 'Signer(:| #1) certificate (DN|SHA-256)' "${RUNNER_TEMP}/apksigner-certs.txt" || true)
-          [ -n "${CERTS}" ] || fail "证书信息没匹配到：$(head -c 300 "${RUNNER_TEMP}/apksigner-certs.txt" | tr '\n' ' ')"
-          note "$(printf '%s' "${CERTS}" | tr '\n' ' | ')"
-          echo "path=${APK}" >> "$GITHUB_OUTPUT"
-          echo "name=$(basename "${APK}")" >> "$GITHUB_OUTPUT"
-          echo "size=$(wc -c < "${APK}" | tr -d ' ')" >> "$GITHUB_OUTPUT"
-          echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
-          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          for BT in release debug; do
+            # build.gradle.kts 用 outputFileName 定成 LuckyTool_v<versionName>(<versionCode>)_<buildType>.apk
+            APK=$(find app/build/outputs -type f -name "*_${BT}.apk" -print -quit 2>/dev/null)
+            [ -n "${APK}" ] || fail "没有生成 ${BT} APK：app/build/outputs 下找不到 *_${BT}.apk"
+            note "${BT} APK: ${APK}"
+            # 版本号以 AGP 生成的产物清单为准
+            META=$(dirname "${APK}")/output-metadata.json
+            VERSION_NAME=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["elements"][0]["versionName"])' "${META}" 2>&1) || fail "解析 ${BT} 的 versionName 失败：${VERSION_NAME}"
+            VERSION_CODE=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["elements"][0]["versionCode"])' "${META}" 2>&1) || fail "解析 ${BT} 的 versionCode 失败：${VERSION_CODE}"
+            note "${BT} 版本 ${VERSION_NAME}(${VERSION_CODE})"
+            [ "${VERSION_CODE}" = "${{ steps.version.outputs.target }}" ] || fail "${BT} 构建号对不上：APK 是 ${VERSION_CODE}，期望 ${{ steps.version.outputs.target }}"
+            # 文件名由 build.gradle.kts 从 versionName 生成，这里只确认 CI 后缀真的进了 versionName
+            case "${VERSION_NAME}" in *_ci[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]) ;; *) fail "${BT} 的 versionName 里没有 CI 后缀：${VERSION_NAME}" ;; esac
+            note "${BT} CI 产物：$(basename "${APK}")"
+            # 签名验一遍并打出证书指纹，签名材料用错时这里能直接看出来
+            # 中间文件放 RUNNER_TEMP，工作区只留产物
+            ${APKSIGNER} verify --print-certs "${APK}" > "${RUNNER_TEMP}/apksigner-${BT}.txt" 2> "${RUNNER_TEMP}/apksigner-${BT}-err.txt" || fail "${BT} apksigner verify 失败：$(head -c 300 "${RUNNER_TEMP}/apksigner-${BT}-err.txt" | tr '\n' ' ')"
+            # build-tools 37 起的输出是 `V3.0 Signer: certificate DN:`，旧格式是 `Signer #1 certificate DN:`，两种都认
+            CERTS=$(grep -E 'Signer(:| #1) certificate (DN|SHA-256)' "${RUNNER_TEMP}/apksigner-${BT}.txt" || true)
+            [ -n "${CERTS}" ] || fail "${BT} 证书信息没匹配到：$(head -c 300 "${RUNNER_TEMP}/apksigner-${BT}.txt" | tr '\n' ' ')"
+            note "${BT} $(printf '%s' "${CERTS}" | tr '\n' ' | ')"
+            echo "${BT}_path=${APK}" >> "$GITHUB_OUTPUT"
+            echo "${BT}_name=$(basename "${APK}")" >> "$GITHUB_OUTPUT"
+            echo "${BT}_size=$(wc -c < "${APK}" | tr -d ' ')" >> "$GITHUB_OUTPUT"
+            if [ "${BT}" = "release" ]; then
+              # 两个变体共用同一个 versionName / versionCode，页面与文案按 release 那份显示
+              echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+              echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+            fi
+          done
 
-      - name: Upload artifact
+      - name: Upload artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ steps.apk.outputs.name }}
-          path: ${{ steps.apk.outputs.path }}
+          name: LuckyTool_v${{ steps.apk.outputs.version_name }}(${{ steps.apk.outputs.version_code }})
+          path: |
+            ${{ steps.apk.outputs.release_path }}
+            ${{ steps.apk.outputs.debug_path }}
           if-no-files-found: error
           retention-days: 30
 
@@ -213,9 +229,12 @@ jobs:
         env:
           TG_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TG_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          APK_PATH: ${{ steps.apk.outputs.path }}
-          APK_NAME: ${{ steps.apk.outputs.name }}
-          APK_SIZE: ${{ steps.apk.outputs.size }}
+          RELEASE_APK_PATH: ${{ steps.apk.outputs.release_path }}
+          RELEASE_APK_NAME: ${{ steps.apk.outputs.release_name }}
+          RELEASE_APK_SIZE: ${{ steps.apk.outputs.release_size }}
+          DEBUG_APK_PATH: ${{ steps.apk.outputs.debug_path }}
+          DEBUG_APK_NAME: ${{ steps.apk.outputs.debug_name }}
+          DEBUG_APK_SIZE: ${{ steps.apk.outputs.debug_size }}
           VERSION_NAME: ${{ steps.apk.outputs.version_name }}
           VERSION_CODE: ${{ steps.apk.outputs.version_code }}
         run: |
@@ -224,26 +243,31 @@ jobs:
             echo "::error::缺少 TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID"
             exit 1
           fi
-          # 机器人单文件上传上限 50 MB，超了别等接口报错
-          APK_SIZE=${APK_SIZE:-0}
-          if [ "${APK_SIZE}" -gt 52428800 ]; then
-            echo "::error::${APK_NAME} 有 $((APK_SIZE / 1048576)) MB，超过 Telegram 机器人 50 MB 上传上限"
-            exit 1
-          fi
           export SUBJECT=$(git log -1 --pretty=%s)
           export SHORT_SHA=$(git rev-parse --short=7 HEAD)
           export COMMIT_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}"
           export RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-          export MB=$(awk -v b="${APK_SIZE}" 'BEGIN{printf "%.1f", b/1048576}')
-          # caption 走 HTML 解析：提交信息里的 & < > 要转义，过长的提交信息按字符截断
-          CAPTION=$(python3 - <<'PY'
+          # 一个 APK 一条消息：caption 里的变体标签和文件名是区分 debug / release 的唯一手段
+          publish() {
+            local build_type="$1" apk_path="$2" apk_name="$3" apk_size="$4"
+            # 机器人单文件上传上限 50 MB，超了别等接口报错
+            if [ "${apk_size:-0}" -gt 52428800 ]; then
+              echo "::error::${apk_name} 有 $((apk_size / 1048576)) MB，超过 Telegram 机器人 50 MB 上传上限"
+              exit 1
+            fi
+            local mb
+            mb=$(awk -v b="${apk_size}" 'BEGIN{printf "%.1f", b/1048576}')
+            # caption 走 HTML 解析：提交信息里的 & < > 要转义，过长的提交信息按字符截断
+            local caption
+            caption=$(BUILD_TYPE="${build_type}" APK_NAME="${apk_name}" MB="${mb}" python3 - <<'PY'
           import html, os
 
           subject = os.environ['SUBJECT'].strip() or '(无提交信息)'
           if len(subject) > 300:
               subject = subject[:300].rstrip() + '…'
 
-          head = f"<b>LuckyTool v{os.environ['VERSION_NAME']}({os.environ['VERSION_CODE']})</b>"
+          head = (f"<b>LuckyTool v{os.environ['VERSION_NAME']}({os.environ['VERSION_CODE']})</b>"
+                  f" · <b>{os.environ['BUILD_TYPE']}</b>")
           where = (f"分支 {html.escape(os.environ['GITHUB_REF_NAME'])} · "
                    f"<a href=\"{html.escape(os.environ['COMMIT_URL'])}\">{os.environ['SHORT_SHA']}</a>")
           tail = (f"{html.escape(os.environ['APK_NAME'])} · {os.environ['MB']} MB · "
@@ -251,17 +275,21 @@ jobs:
           print('\n'.join([head, where, '', f"<b>{html.escape(subject)}</b>", tail]))
           PY
           )
-          if [ "$(printf '%s' "${CAPTION}" | wc -m)" -gt 1024 ]; then
-            echo "::error::发布文案超过 Telegram caption 1024 字符上限"
-            exit 1
-          fi
-          curl --request POST --silent --show-error --fail-with-body \
-            "https://api.telegram.org/bot${TG_BOT_TOKEN}/sendDocument" \
-            --form-string "chat_id=${TG_CHAT_ID}" \
-            --form-string "parse_mode=HTML" \
-            --form-string "caption=${CAPTION}" \
-            --form "document=@${APK_PATH}"
-          echo "已推送到 TG 群组 ${TG_CHAT_ID}"
+            if [ "$(printf '%s' "${caption}" | wc -m)" -gt 1024 ]; then
+              echo "::error::${build_type} 的发布文案超过 Telegram caption 1024 字符上限"
+              exit 1
+            fi
+            curl --request POST --silent --show-error --fail-with-body \
+              "https://api.telegram.org/bot${TG_BOT_TOKEN}/sendDocument" \
+              --form-string "chat_id=${TG_CHAT_ID}" \
+              --form-string "parse_mode=HTML" \
+              --form-string "caption=${caption}" \
+              --form "document=@${apk_path}"
+            echo "已推送 ${build_type}（${apk_name}）到 TG 群组 ${TG_CHAT_ID}"
+          }
+          # release 先发，主产物排在最前面；两个变体 applicationId 与签名相同，靠文件名和标签区分
+          publish release "${RELEASE_APK_PATH}" "${RELEASE_APK_NAME}" "${RELEASE_APK_SIZE}"
+          publish debug "${DEBUG_APK_PATH}" "${DEBUG_APK_NAME}" "${DEBUG_APK_SIZE}"
 
       # 摘要写进 $GITHUB_STEP_SUMMARY，GitHub 渲染在 job 页面底部；没出包时也留一条，说明卡在哪一步
       - name: Job summary
@@ -295,8 +323,8 @@ jobs:
           {
             echo "### LuckyTool ${{ steps.apk.outputs.version_name }}(${{ steps.apk.outputs.version_code }})"
             echo ''
-            echo "- APK: \`${{ steps.apk.outputs.name }}\`"
-            echo "- 大小: ${{ steps.apk.outputs.size }} bytes"
+            echo "- release: \`${{ steps.apk.outputs.release_name }}\` (${{ steps.apk.outputs.release_size }} bytes)"
+            echo "- debug: \`${{ steps.apk.outputs.debug_name }}\` (${{ steps.apk.outputs.debug_size }} bytes)"
             echo "- TG 推送: $(stage "${TELEGRAM}")"
             echo "- 分支 \`${GITHUB_REF_NAME}\` · 提交 \`${GITHUB_SHA}\`"
           } >> "$GITHUB_STEP_SUMMARY"
