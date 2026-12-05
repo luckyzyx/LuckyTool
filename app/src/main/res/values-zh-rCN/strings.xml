@@ -314,6 +314,8 @@
     <string name="hide_nosim_noservice">隐藏 SIM 卡无服务图标</string>
     <string name="StatusBarBluetoothIcon">蓝牙图标</string>
     <string name="hide_icon_when_bluetooth_not_connected">未连接蓝牙时隐藏图标</string>
+    <string name="hide_bluetooth_icon_ignore_wearables">忽略智能手表</string>
+    <string name="hide_bluetooth_icon_ignore_wearables_summary">智能手表等穿戴设备不计为已连接设备</string>
     <string name="StatusBarOtherIcon">其他图标</string>
     <string name="remove_high_performance_mode_icon">移除高性能模式图标</string>
     <string name="remove_statusbar_securepayment_icon">移除支付保护图标</string>
