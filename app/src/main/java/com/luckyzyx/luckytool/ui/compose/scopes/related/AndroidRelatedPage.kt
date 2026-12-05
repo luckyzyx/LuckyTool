@@ -3,6 +3,7 @@ package com.luckyzyx.luckytool.ui.compose.scopes.related
 import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.ui.compose.PageSpec
 import com.luckyzyx.luckytool.utils.A12
+import com.luckyzyx.luckytool.utils.A16
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.SDK
 import com.luckyzyx.luckytool.utils.arraySummaryLine
@@ -61,6 +62,16 @@ object AndroidRelatedPage {
             title = c.getString(R.string.disable_long_press_home_key_start_speech_asssist),
             summary = c.getString(R.string.need_restart_system),
         )
+        if (SDK >= A16) {
+            switch(
+                key = "back_during_app_launch_goes_to_app",
+                title = c.getString(R.string.back_during_app_launch_goes_to_app),
+                summary = arraySummaryLine(
+                    c.getString(R.string.back_during_app_launch_goes_to_app_summary),
+                    c.getString(R.string.need_restart_system),
+                ),
+            )
+        }
         list(
             key = "customized_gaussian_blur_effect_level",
             title = c.getString(R.string.customized_gaussian_blur_effect_level),
