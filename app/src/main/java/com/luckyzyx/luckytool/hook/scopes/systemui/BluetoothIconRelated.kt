@@ -92,8 +92,7 @@ object BluetoothIconRelated : YukiBaseHooker() {
             superclass()
         }?.invoke<List<*>>() ?: return true
         //列表为空（如仅 BLE 连接）时无法判断类别，按已连接处理
-        if (devices.isEmpty()) return true
-        return devices.any { device ->
+        return devices.isEmpty() || devices.any { device ->
             val btClass = device?.asResolver()?.firstMethodOrNull {
                 name = "getBtClass"
                 emptyParameters()
