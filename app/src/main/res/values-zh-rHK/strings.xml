@@ -861,7 +861,7 @@
     <string name="auto_unlock_restricted_settings">自動解鎖受限制的設定</string>
     <string name="auto_jump_accessibility_settings">自動跳轉無障礙設定</string>
     <string name="fix_developer_tile_long_press">修復開發者快速設定長按跳轉</string>
-    <string name="fix_developer_tile_long_press_summary">長按「無線偵錯」快速設定開啟無線偵錯頁面，長按「顯示輕觸回應」開啟開發人員選項，而不是只把設定帶到前景</string>
+    <string name="fix_developer_tile_long_press_summary">長按開發人員快速設定開啟對應頁面：無線偵錯開啟無線偵錯頁面，其餘開關開啟開發人員選項並定位到對應項目，而不是只把設定帶到前景</string>
     <string name="auto_unlock_restricted_settings_summary">點選灰色選項時自動解鎖此限制</string>
     <string name="enable_dedicated_ram_for_games">啟用遊戲專屬記憶體</string>
 

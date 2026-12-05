@@ -105,6 +105,7 @@ Entries for versions before `1.3.5_beta` are currently only available in the
 - Fixed "How many apps can be cloned" reading the preference key of "The number of clones a single application can have"
 - Fixed the game assistant background hang-up not working V10.44.6
 - Fixed the status bar clock custom format field refusing line breaks and showing a single line only
+- Fixed developer tile long-press: Wireless debugging opens its page, and the other developer tiles open Developer options scrolled to the matching entry
 
 #### Adapted
 
