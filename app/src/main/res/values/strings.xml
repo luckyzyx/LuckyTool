@@ -575,6 +575,8 @@
     <string name="remove_72hour_password_verification_summary">Removed the security restriction of not using a password to unlock within 72 hours after booting,Effective after system restart</string>
     <string name="keep_seen_lock_screen_notifications">Keep seen notifications</string>
     <string name="keep_seen_lock_screen_notifications_summary">Keep showing notifications on the lock screen after you unlock and lock again. By default ColorOS only shows notifications posted since the last lock</string>
+    <string name="lock_screen_third_party_widgets">Third-party lock screen widgets</string>
+    <string name="lock_screen_third_party_widgets_summary">Add 1x1 and 2x1 third-party Android widgets to the native lock screen widget picker and grid. Requires enabling Wallpapers in LSPosed scope</string>
     
     <!--AlarmClock-->
     <string name="alarmclock_widget_redone_mode">Clock widget red one mode</string>
