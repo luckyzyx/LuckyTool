@@ -33,6 +33,7 @@ import android.util.Pair
 import android.util.SizeF
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -80,6 +81,7 @@ object LockScreenThirdPartyWidgets : YukiBaseHooker() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val hookedClassLoaders = Collections.synchronizedSet(Collections.newSetFromMap(WeakHashMap<ClassLoader, Boolean>()))
     private val managedHostViews = Collections.synchronizedSet(Collections.newSetFromMap(WeakHashMap<AppWidgetHostView, Boolean>()))
+    private var suppressDoubleClickSleep = false
 
     @Volatile
     private var appWidgetHost: AppWidgetHost? = null
@@ -121,6 +123,7 @@ object LockScreenThirdPartyWidgets : YukiBaseHooker() {
         if (pkg == SYSTEMUI_PKG) {
             systemUiClassLoader = hostClassLoader
             hookAppWidgetHostView()
+            hookDoubleClickSleep(hostClassLoader)
             mainHandler.post { currentApplication()?.let { ensureConfigureReceiver(it) } }
         }
         hookPluginClassLoader(pkg)
@@ -145,6 +148,58 @@ object LockScreenThirdPartyWidgets : YukiBaseHooker() {
                     val hv = instance as? AppWidgetHostView ?: return@before
                     if (managedHostViews.contains(hv)) {
                         result = if (method.returnType == Float::class.javaPrimitiveType) 0f else null
+                    }
+                }
+            }
+        }
+    }
+
+    private fun isTouchInsideManagedWidget(ev: MotionEvent): Boolean {
+        val rawX = ev.rawX.toInt()
+        val rawY = ev.rawY.toInt()
+        val loc = IntArray(2)
+        val snapshot = synchronized(managedHostViews) { managedHostViews.toList() }
+        for (hv in snapshot) {
+            if (!hv.isAttachedToWindow || !hv.isShown) continue
+            if (hv.width <= 0 || hv.height <= 0) continue
+            hv.getLocationOnScreen(loc)
+            val x = loc[0]
+            val y = loc[1]
+            if (rawX in x until (x + hv.width) && rawY in y until (y + hv.height)) {
+                return true
+            }
+        }
+        return false
+    }
+
+    private fun hookDoubleClickSleep(cl: ClassLoader?) {
+        cl ?: return
+        runCatching {
+            val cls = Class.forName(
+                "com.oplus.systemui.keyguard.gesture.OplusDoubleClickSleep",
+                false,
+                cl,
+            )
+            cls.resolve().firstMethodOrNull {
+                name = "onTouchEvent"
+                parameters(MotionEvent::class)
+            }?.hook {
+                before {
+                    val ev = args.firstOrNull() as? MotionEvent ?: return@before
+                    when (ev.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> {
+                            suppressDoubleClickSleep = isTouchInsideManagedWidget(ev)
+                            if (suppressDoubleClickSleep) result = null
+                        }
+                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                            if (suppressDoubleClickSleep) {
+                                suppressDoubleClickSleep = false
+                                result = null
+                            }
+                        }
+                        else -> {
+                            if (suppressDoubleClickSleep) result = null
+                        }
                     }
                 }
             }
