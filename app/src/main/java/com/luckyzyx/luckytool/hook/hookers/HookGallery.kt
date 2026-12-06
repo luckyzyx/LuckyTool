@@ -1,6 +1,7 @@
 package com.luckyzyx.luckytool.hook.hookers
 
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
+import com.luckyzyx.luckytool.hook.globals.HookGlobalSystemProperties
 import com.luckyzyx.luckytool.hook.scopes.camera.HookCameraConfig
 import com.luckyzyx.luckytool.hook.scopes.gallery.GalleryWaterMarkWordDialog
 import com.luckyzyx.luckytool.hook.scopes.gallery.HookFunctionManager
@@ -19,6 +20,9 @@ object HookGallery : YukiBaseHooker() {
         val osCode = getOSVersionCode
 
         if (osCode < 27) return
+
+        //飞牛云 NAS 选项：本进程要读的 ro.oplus.feiniunas.support 由这里覆盖
+        loadHooker(HookGlobalSystemProperties)
 
         //HookCameraConfig
         if (SDK >= A13) loadHooker(HookCameraConfig)

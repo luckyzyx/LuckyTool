@@ -20,6 +20,7 @@ import com.luckyzyx.luckytool.hook.hookers.HookCorePatch
 import com.luckyzyx.luckytool.hook.hookers.HookDirectUI
 import com.luckyzyx.luckytool.hook.hookers.HookEngineerMode
 import com.luckyzyx.luckytool.hook.hookers.HookExSystemService
+import com.luckyzyx.luckytool.hook.hookers.HookEyeProtect
 import com.luckyzyx.luckytool.hook.hookers.HookExternalStorage
 import com.luckyzyx.luckytool.hook.hookers.HookFileManager
 import com.luckyzyx.luckytool.hook.hookers.HookGallery
@@ -28,10 +29,13 @@ import com.luckyzyx.luckytool.hook.hookers.HookHealth
 import com.luckyzyx.luckytool.hook.hookers.HookKeyguardClock
 import com.luckyzyx.luckytool.hook.hookers.HookKeyguardPersonality
 import com.luckyzyx.luckytool.hook.hookers.HookLauncher
+import com.luckyzyx.luckytool.hook.hookers.HookLinker
 import com.luckyzyx.luckytool.hook.hookers.HookMarket
+import com.luckyzyx.luckytool.hook.hookers.HookMcs
 import com.luckyzyx.luckytool.hook.hookers.HookMediaController
 import com.luckyzyx.luckytool.hook.hookers.HookMetis
 import com.luckyzyx.luckytool.hook.hookers.HookMultiApp
+import com.luckyzyx.luckytool.hook.hookers.HookMyDevices
 import com.luckyzyx.luckytool.hook.hookers.HookNfc
 import com.luckyzyx.luckytool.hook.hookers.HookNotificationManager
 import com.luckyzyx.luckytool.hook.hookers.HookOShare
@@ -90,6 +94,7 @@ import java.io.File
         "com.oplus.aod",
         "com.oplus.uiengine",
         "com.heytap.themestore",
+        "com.oplus.themestore",
         "com.oplus.games",
         "com.oplus.cosa",
         "com.heytap.cloud",
@@ -129,6 +134,7 @@ import java.io.File
         "com.heytap.health",
         "com.android.nfc",
         "com.coloros.oshare",
+        "com.oplus.linker",
         "com.android.bluetooth",
         "com.android.contacts",
         "com.oplus.securitypermission",
@@ -224,12 +230,19 @@ class MainHook : YukiHookXposedModule {
         //相册
         loadApp("com.coloros.gallery3d", HookGallery)
 
+        //护眼
+        loadApp("com.oplus.eyeprotect", HookEyeProtect)
+
         //主题商店
         loadApp("com.heytap.themestore", HookThemeStore)
         loadApp("com.oplus.themestore", HookThemeStore)
 
         //云服务
         loadApp("com.heytap.cloud", HookCloudService)
+
+        //我的设备
+        loadApp("com.heytap.mydevices", HookMyDevices)
+        loadApp("com.heytap.accessory", HookMyDevices)
 
         //游戏助手
         loadApp("com.oplus.games", HookOplusGames)
@@ -245,6 +258,9 @@ class MainHook : YukiHookXposedModule {
 
         //信息
         loadApp("com.android.mms", HookOplusMMS)
+
+        //系统消息
+        loadApp("com.heytap.mcs", HookMcs)
 
         //电话服务
         loadApp("com.android.phone", HookPhone)
@@ -317,6 +333,11 @@ class MainHook : YukiHookXposedModule {
 
         //互传
         loadApp("com.coloros.oshare", HookOShare)
+
+        //跨端互联
+        loadApp("com.oplus.linker", HookLinker)
+        loadApp("com.android.contacts", HookLinker)
+        loadApp("com.android.bluetooth", HookLinker)
 
         //权限管理
         loadApp("com.oplus.securitypermission", HookSecuritypPermission)
