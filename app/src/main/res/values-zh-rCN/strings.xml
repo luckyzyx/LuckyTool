@@ -517,6 +517,8 @@
     <string name="remove_72hour_password_verification_summary">移除开机后 72 小时内不使用密码解锁的安全限制，系统重启生效</string>
     <string name="keep_seen_lock_screen_notifications">锁屏保留已查看的通知</string>
     <string name="keep_seen_lock_screen_notifications_summary">解锁后再次锁屏时，锁屏仍显示之前的通知。系统默认只显示上次锁屏后收到的通知</string>
+    <string name="lock_screen_third_party_widgets">锁屏第三方小组件</string>
+    <string name="lock_screen_third_party_widgets_summary">在原生锁屏小组件选择器和网格中支持添加第三方 1×1 与 2×1 桌面小组件。需在 LSPosed 中勾选壁纸作用域</string>
     <!--AlarmClock-->
     <string name="alarmclock_widget_redone_mode">时钟组件“红 1”模式</string>
     <string name="remove_alarmclock_widget_redone">移除桌面时钟组件“红 1”</string>

@@ -570,6 +570,8 @@
     <string name="remove_72hour_password_verification_summary">移除開機後72小時內不使用密碼解鎖的安全限制, 系統重啟生效</string>
     <string name="keep_seen_lock_screen_notifications">鎖屏保留已查看的通知</string>
     <string name="keep_seen_lock_screen_notifications_summary">解鎖後再次鎖屏時，鎖屏仍顯示之前的通知。系統預設只顯示上次鎖屏後收到的通知</string>
+    <string name="lock_screen_third_party_widgets">鎖屏第三方小工具</string>
+    <string name="lock_screen_third_party_widgets_summary">在原生鎖屏小工具選擇器與網格中支援加入第三方 1×1 及 2×1 桌面小工具。需在 LSPosed 中勾選桌布作用域</string>
 
     <!--AlarmClock-->
     <string name="alarmclock_widget_redone_mode">時鐘元件紅一模式</string>
