@@ -24,7 +24,6 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -162,8 +161,7 @@ internal object CouiDialogStyle : DialogStyle {
         }
         // COUI 的输入弹窗固定单行，多行内容走 MultilineInputDialog
         CouiInputDialog(
-            value = TextFieldValue(value),
-            onValueChange = { onValueChange(it.text) },
+            state = rememberSyncedTextFieldState(value, onValueChange),
             onDismissRequest = onDismissRequest,
             confirmAction = CouiDialogAction(
                 text = confirmLabel,
@@ -171,7 +169,7 @@ internal object CouiDialogStyle : DialogStyle {
                 style = CouiDialogActionStyle.Primary,
                 colors = CouiDialogDefaults.primaryActionColors(CouiTheme.colorScheme.accent),
             ),
-            // 库的清空键描述不接受 null，缺省给空串（清空键仍可用，只是没有朗读文本）
+            // 省略时库给中英双语默认文案；调用方没给描述时传空串，清空键仍可用，只是没有朗读文本
             clearContentDescription = clearContentDescription.orEmpty(),
             title = title,
             message = message,
