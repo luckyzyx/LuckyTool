@@ -84,10 +84,13 @@ class ZoomWindowConfig : YukiBaseHooker() {
         override fun onHook() {
             //Source FlexibleWindowUtils
             "com.android.server.wm.FlexibleWindowUtils".toClassOrNull()?.resolve()?.apply {
-                firstMethod {
+                (firstMethodOrNull {
+                    name = "isSupportFlexibleWindow"
+                    parameters(String::class, String::class, Int::class)
+                } ?: firstMethodOrNull {
                     name = "isSupportFlexibleWindow"
                     parameters(String::class, String::class)
-                }.hook {
+                })?.hook {
                     before {
                         when (mode) {
                             "1" -> result = false

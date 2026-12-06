@@ -62,6 +62,7 @@ import com.luckyzyx.luckytool.hook.hookers.HookSpeechAssist
 import com.luckyzyx.luckytool.hook.hookers.HookSystemUI
 import com.luckyzyx.luckytool.hook.hookers.HookThemeStore
 import com.luckyzyx.luckytool.hook.hookers.HookUIEngine
+import com.luckyzyx.luckytool.hook.hookers.HookWallpapers
 import com.luckyzyx.luckytool.hook.hookers.HookWeather
 import com.luckyzyx.luckytool.hook.hookers.HookWirelessSettings
 import com.luckyzyx.luckytool.hook.scopes.otherapp.HookADM
@@ -127,6 +128,7 @@ import java.io.File
         "com.oplus.exsystemservice",
         "com.oplus.keyguard.clock.base",
         "com.oplus.keyguard.personality.clocks",
+        "com.oplus.wallpapers",
         "com.oplus.beaconlink",
         "com.heytap.speechassist",
         "com.oplus.keyboard",
@@ -190,6 +192,8 @@ class MainHook : YukiHookXposedModule {
         //经典主题 Clock
         loadApp("com.oplus.keyguard.clock.base", HookKeyguardClock)
         loadApp("com.oplus.keyguard.personality.clocks", HookKeyguardPersonality)
+        //壁纸/锁屏编辑
+        loadApp("com.oplus.wallpapers", HookWallpapers)
 
         //通知管理
         loadApp("com.oplus.notificationmanager", HookNotificationManager)

@@ -11,6 +11,7 @@ import com.luckyzyx.luckytool.hook.scopes.systemui.LockScreenCarriers
 import com.luckyzyx.luckytool.hook.scopes.systemui.LockScreenChargingComponent
 import com.luckyzyx.luckytool.hook.scopes.systemui.LockScreenClock
 import com.luckyzyx.luckytool.hook.scopes.systemui.LockScreenComponentStyle
+import com.luckyzyx.luckytool.hook.scopes.systemui.LockScreenThirdPartyWidgets
 import com.luckyzyx.luckytool.hook.scopes.systemui.RemoveAodMusicWhitelist
 import com.luckyzyx.luckytool.hook.scopes.systemui.RemoveLockScreenBottomSOSButton
 import com.luckyzyx.luckytool.hook.scopes.systemui.RemoveLockScreenCloseNotificationButton
@@ -75,6 +76,10 @@ object HookSystemUILockScreen : YukiBaseHooker() {
         //通知自动唤醒面部解锁
         if (preferences(ModulePrefs).getBoolean("auto_wake_up_face_unlock_notification", false)) {
             loadHooker(AutoWakeUpFaceUnlockNotification)
+        }
+        //锁屏第三方小组件
+        if (preferences(ModulePrefs).getBoolean("lock_screen_third_party_widgets", false)) {
+            if (osCode >= 35) loadHooker(LockScreenThirdPartyWidgets)
         }
     }
 }
