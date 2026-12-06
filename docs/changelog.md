@@ -54,6 +54,7 @@ in [TG Channel’s associated groups](https://t.me/LuckyTool)**
 - COUI 轮廓光开关（主题设置中的 COUI 项，默认开启）
 - 分离式通知中心顶部日期与时钟居中 C17
 - 锁屏保留已查看的通知 C16+ (@oenderg)
+- 移除安全警告弹窗（oplus_secure_guard 拦截提示）C17
 
 #### 优化
 

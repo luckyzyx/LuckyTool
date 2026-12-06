@@ -49,6 +49,11 @@ object DialogRelatedPage {
             title = c.getString(R.string.remove_start_recording_or_casting_dialog),
         )
         switch(
+            key = "remove_anti_root_dialog",
+            title = c.getString(R.string.remove_anti_root_dialog),
+            summary = c.getString(R.string.remove_anti_root_dialog_summary),
+        )
+        switch(
             key = "force_show_toast_icon",
             title = c.getString(R.string.force_show_toast_icon),
         )

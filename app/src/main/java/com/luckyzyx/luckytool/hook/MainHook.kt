@@ -19,6 +19,7 @@ import com.luckyzyx.luckytool.hook.hookers.HookCloudService
 import com.luckyzyx.luckytool.hook.hookers.HookCorePatch
 import com.luckyzyx.luckytool.hook.hookers.HookDirectUI
 import com.luckyzyx.luckytool.hook.hookers.HookEngineerMode
+import com.luckyzyx.luckytool.hook.hookers.HookExSystemService
 import com.luckyzyx.luckytool.hook.hookers.HookExternalStorage
 import com.luckyzyx.luckytool.hook.hookers.HookFileManager
 import com.luckyzyx.luckytool.hook.hookers.HookGallery
@@ -176,6 +177,9 @@ class MainHook : YukiHookXposedModule {
 
         //系统界面
         loadApp("com.android.systemui", HookSystemUI)
+
+        //系统服务
+        loadApp("com.oplus.exsystemservice", HookExSystemService)
 
         //经典主题 Clock
         loadApp("com.oplus.keyguard.clock.base", HookKeyguardClock)

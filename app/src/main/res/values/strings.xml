@@ -761,6 +761,8 @@
     
     
     <string name="remove_access_device_log_dialog">Remove access device log dialog</string>
+    <string name="remove_anti_root_dialog">Remove security warning dialog</string>
+    <string name="remove_anti_root_dialog_summary">Remove the “Security warning” dialog shown after the system blocks a destructive operation</string>
     <string name="run_floating_window_tasks_in_foreground">Run floating window tasks in the foreground</string>
     <string name="custom_volume_dialog_background_transparency">Custom volume dialog background transparency</string>
     <string name="reduce_power_menu_display_delay">Reduce power menu display delay</string>

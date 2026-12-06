@@ -751,6 +751,8 @@
     <string name="remove_usb_connect_dialog_summary">連線USB後預設選擇檔案傳輸模式</string>
 
     <string name="remove_access_device_log_dialog">移除訪問裝置日誌對話方塊</string>
+    <string name="remove_anti_root_dialog">移除安全警告對話方塊</string>
+    <string name="remove_anti_root_dialog_summary">移除系統攔截破壞行為後彈出的「安全警告」對話方塊</string>
     <string name="run_floating_window_tasks_in_foreground">浮窗貼邊任務前台執行</string>
     <string name="custom_volume_dialog_background_transparency">自定義音量對話方塊背景透明度</string>
     <string name="reduce_power_menu_display_delay">減少電源選單顯示延遲</string>

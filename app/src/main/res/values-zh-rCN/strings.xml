@@ -680,6 +680,8 @@
     <string name="remove_usb_connect_dialog">移除 USB 连接对话框</string>
     <string name="remove_usb_connect_dialog_summary">连接 USB 后默认选择文件传输模式</string>
     <string name="remove_access_device_log_dialog">移除访问设备日志对话框</string>
+    <string name="remove_anti_root_dialog">移除安全警告弹窗</string>
+    <string name="remove_anti_root_dialog_summary">移除系统拦截破坏行为后弹出的“安全警告”对话框</string>
     <string name="run_floating_window_tasks_in_foreground">浮窗贴边任务前台运行</string>
     <string name="custom_volume_dialog_background_transparency">自定义音量对话框背景透明度</string>
     <string name="reduce_power_menu_display_delay">减少电源菜单显示延迟</string>
