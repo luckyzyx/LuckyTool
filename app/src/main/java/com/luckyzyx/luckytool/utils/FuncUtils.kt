@@ -67,19 +67,41 @@ fun getDeviceInfoEntries(controller: IGlobalFuncController? = null): List<Device
     fun value(vararg parts: String?): String = parts
         .filterNot { it.isNullOrBlank() || it.equals("null", ignoreCase = true) }
         .joinToString(" ").ifBlank { "—" }
+
     val serial = controller?.snInfo
     val chip = controller?.chipInfo
     val osCode = getOSVersionCode
     val osName = if (osCode > 0) runCatching { getOSVersionName(osCode) }.getOrNull()
         ?.takeUnless { it == "null" } else null
     val systemVersion = "Android ${Build.VERSION.RELEASE} (${Build.VERSION.SDK_INT})" +
-        (osName?.let { " · OS $it ($osCode)" } ?: "")
+            (osName?.let { " · OS $it ($osCode)" } ?: "")
     return buildList {
-        add(DeviceInfoEntry(R.string.model, value(getFingerPrintBrand, getFingerPrintModel, getModelMarketName())))
+        add(
+            DeviceInfoEntry(
+                R.string.model,
+                value(getFingerPrintBrand, getFingerPrintModel, getModelMarketName())
+            )
+        )
         add(DeviceInfoEntry(R.string.system, systemVersion))
         add(DeviceInfoEntry(R.string.version, value(controller?.otaVersion)))
-        add(DeviceInfoEntry(R.string.product, value(Build.PRODUCT, Build.DEVICE, controller?.cpuInfo, controller?.prjNameInfo, controller?.slotInfo)))
-        add(DeviceInfoEntry(R.string.build_version, value(Build.DISPLAY, getManifestEndVersion(controller?.manifestVersion))))
+        add(
+            DeviceInfoEntry(
+                R.string.product,
+                value(
+                    Build.PRODUCT,
+                    Build.DEVICE,
+                    controller?.cpuInfo,
+                    controller?.prjNameInfo,
+                    controller?.slotInfo
+                )
+            )
+        )
+        add(
+            DeviceInfoEntry(
+                R.string.build_version,
+                value(Build.DISPLAY, getManifestEndVersion(controller?.manifestVersion))
+            )
+        )
         add(DeviceInfoEntry(R.string.flash, value(controller?.flashInfo)))
         if (serial == chip) {
             add(DeviceInfoEntry(R.string.home_device_pas, value(controller?.pcbInfo, serial)))
@@ -560,12 +582,12 @@ fun getRefreshRateStatus(): Boolean = safeOfFalse {
     val command = CommandUtils.getRefreshRateStatus
     val result = ShellUtils.fastCmd(command)
     if (result.isBlank()) return@safeOfFalse false
-    return if (result.contains("Operation not permitted", true)) false
-    else when (result.filterNumber.toIntOrNull()) {
-        0 -> false
-        1 -> true
-        else -> false
-    }
+    return !result.contains("Operation not permitted", true) &&
+            when (result.filterNumber.toIntOrNull()) {
+                0 -> false
+                1 -> true
+                else -> false
+            }
 }
 
 /**
