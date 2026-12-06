@@ -785,13 +785,14 @@ fun getManifestEndVersion(string: String?): String {
 fun startMirageWindow(intent: Intent?): Int = MirageHangUpUtils.startMirageWindow(intent)
 
 /**
- * 把充电技术名称绘制成 drawable
+ * 按官方技术图标的尺寸把充电技术名称绘制成 drawable
  *
- * 官方技术图标是固定高度的矢量图 (如 os15_charge_tech_super_vooc_en 为 78x12dp),
- * 直接按字号绘制会比它高出半个字, 把下面的瓦数胶囊顶得更低; 这里按墨迹高度缩放到
- * [heightDp], 让 drawable 的占位与官方图标一致.
+ * 官方技术图标是固定尺寸的矢量图 (如 os15_charge_tech_super_vooc_en 为 78x12dp),
+ * 它决定这一行的占位与瓦数胶囊的位置; 模块取到的名称长短不一, 所以 drawable 固定为
+ * [width]x[height], 字号按两个方向中较小的一档缩放, 名称再长也只往里缩, 不撑开这一行.
+ * [width] 或 [height] 传 0 表示没有官方图标可参考, 此时退化为按墨迹尺寸绘制.
  */
-fun createTextDrawable(context: Context, text: String, heightDp: Float = 12F): Drawable {
+fun createTextDrawable(context: Context, text: String, width: Int, height: Int): Drawable {
     val paint = TextPaint().apply {
         color = Color.WHITE // 技术名称与官方图标同为白色
         textSize = 14F.dp
@@ -799,21 +800,28 @@ fun createTextDrawable(context: Context, text: String, heightDp: Float = 12F): D
         textAlign = Paint.Align.LEFT
     }
 
-    //先量一次墨迹高度, 再按目标高度反推字号
+    //先按初始字号量墨迹, 再按目标尺寸反推字号
     val ink = Rect()
     paint.getTextBounds(text, 0, text.length, ink)
-    if (ink.height() > 0) paint.textSize = paint.textSize * heightDp.dp / ink.height()
+    val padding = 1F.dp //留出抗锯齿与官方图标四周的空白
+    val boxWidth = width.takeIf { it > 0 } ?: (paint.measureText(text) + padding * 2).toInt()
+    val boxHeight = height.takeIf { it > 0 } ?: (ink.height() + padding * 2).toInt()
+    val contentWidth = boxWidth - padding * 2
+    val contentHeight = boxHeight - padding * 2
+    if (ink.width() > 0 && ink.height() > 0 && contentWidth > 0 && contentHeight > 0) {
+        paint.textSize *= minOf(
+            contentWidth / ink.width(),
+            contentHeight / ink.height()
+        )
+    }
 
-    val textWidth = paint.measureText(text)
     paint.getTextBounds(text, 0, text.length, ink)
-    val padding = 0.5F.dp //只留抗锯齿所需的留白
-
-    val bitmapWidth = (textWidth + padding * 2).toInt()
-    val bitmapHeight = (ink.height() + padding * 2).toInt()
-    val bitmap = createBitmap(bitmapWidth, bitmapHeight)
+    val bitmap = createBitmap(boxWidth.coerceAtLeast(1), boxHeight.coerceAtLeast(1))
     val canvas = Canvas(bitmap)
-    //按墨迹左上角对齐, 墨迹之外的空白不带进 drawable
-    canvas.drawText(text, padding - ink.left, padding - ink.top, paint)
+    //整体居中: 墨迹宽高之外的空白两侧对称, 换文案也不会左右跳
+    val x = (boxWidth - paint.measureText(text)) / 2F - ink.left
+    val y = (boxHeight - ink.height()) / 2F - ink.top
+    canvas.drawText(text, x, y, paint)
 
     return bitmap.toDrawable(context.resources)
 }
