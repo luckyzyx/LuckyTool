@@ -6,10 +6,12 @@ import com.luckyzyx.luckytool.hook.scopes.games.CloudConditionFeature
 import com.luckyzyx.luckytool.hook.scopes.games.CompetitionModeSound
 import com.luckyzyx.luckytool.hook.scopes.games.CustomBarrageNotificationWhitelist
 import com.luckyzyx.luckytool.hook.scopes.games.CustomMediaPlayerSupport
+import com.luckyzyx.luckytool.hook.scopes.games.DisableGameVolumeBarThicknessEffect
 import com.luckyzyx.luckytool.hook.scopes.games.EnableDeveloperPage
 import com.luckyzyx.luckytool.hook.scopes.games.EnableGameRunInBackground
 import com.luckyzyx.luckytool.hook.scopes.games.EnableSupportCompetitionMode
 import com.luckyzyx.luckytool.hook.scopes.games.EnableXModeFeature
+import com.luckyzyx.luckytool.hook.scopes.games.GameVolumeBarPercentDisplay
 import com.luckyzyx.luckytool.hook.scopes.games.RemoveGameAssistantTemperatureDetection
 import com.luckyzyx.luckytool.hook.scopes.games.RemoveRootCheck
 import com.luckyzyx.luckytool.hook.scopes.games.RemoveSomeVipLimit
@@ -84,6 +86,14 @@ object HookOplusGames : YukiBaseHooker() {
         //移除游戏助手工具推荐卡片
         if (!isNew && preferences(ModulePrefs).getBoolean("remove_tool_recommendation_card")) {
             if ((appVer?.versionCode ?: 0) >= 90000000) loadHooker(RemoveToolRecommendationCard)
+        }
+        //音量条百分比显示
+        if (preferences(ModulePrefs).getBoolean("enable_volume_bar_percent_display", false)) {
+            loadHooker(GameVolumeBarPercentDisplay)
+        }
+        //禁用音量条粗细效果
+        if (preferences(ModulePrefs).getBoolean("disable_volume_bar_thickness_effect", false)) {
+            loadHooker(DisableGameVolumeBarThicknessEffect)
         }
 
         //Source GameEyeProtectionFeature cosa_version_not_support
