@@ -59,14 +59,13 @@ object LockScreenChargingComponent : YukiBaseHooker() {
 
         private var oplusCharger: Any? = null
 
-        //OplusBatteryService 广播缓存: updateChargeAnim 有时拿不到 getChargeWattageOrigin, 用监听器兜底
-        private var cachedCpaWattage = -1
-        private var cachedWattage = -1
-
-        //广播兜底刷新: 记录当前动画瓦数视图与最近一次实时数据, 广播更新时直接推送文本
-        private var currentWattageView = WeakReference<TextView?>(null)
+        //最近一次有效瓦数: updateChargeAnim 与 ADDITIONAL_BATTERY_CHANGED 都会更新
+        //宿主与广播都可能给出 0 / -1 (这一刻没有数据), 只有有效值才允许覆盖, 否则已知瓦数会被冲成空
         private var lastCpaWattage = 0
         private var lastWattage: Int? = null
+
+        //当前动画的瓦数视图: 广播更新时直接推送到它上面
+        private var currentWattageView = WeakReference<TextView?>(null)
 
         //同一技术视图只挂一次布局监听, 避免每轮刷新重复注册
         private val techWidthSyncTargets = WeakHashMap<View, WeakReference<TextView>>()
@@ -244,10 +243,8 @@ object LockScreenChargingComponent : YukiBaseHooker() {
                                 name = "getChargeWattage"
                             }.invoke<String>()?.toIntOrNull()
 
-                            //缓存当前视图与实时数据, 供广播兜底直接推送
+                            //记录当前视图, 供广播直接刷新
                             currentWattageView = WeakReference(chargeWattageView)
-                            lastCpaWattage = cpaWattage
-                            lastWattage = wattage
                             chargeWattageView?.text = resolveWattageText(cpaWattage, wattage)
                         }
 
@@ -351,10 +348,8 @@ object LockScreenChargingComponent : YukiBaseHooker() {
                             val wattage = oplusChargeInfo.asResolver().firstMethod {
                                 name = "getChargeWattage"
                             }.invoke<String>()?.toIntOrNull()
-                            //缓存当前视图与实时数据, 供广播兜底直接推送
+                            //记录当前视图, 供广播直接刷新
                             currentWattageView = WeakReference(chargeWattageView)
-                            lastCpaWattage = cpaWattage
-                            lastWattage = wattage
                             chargeWattageView?.isVisible = true
                             chargeWattageView?.text = resolveWattageText(cpaWattage, wattage)
                         }
@@ -431,33 +426,38 @@ object LockScreenChargingComponent : YukiBaseHooker() {
         }
 
         /**
-         * 广播瓦数更新: 刷新缓存并直接推送到当前动画视图
-         * 系统不保证每次广播都会再次回调 updateChargeAnim, 只能自行刷新
+         * 广播瓦数更新: 刷新最近有效瓦数并推送到当前动画视图
+         * 系统不保证每次广播都会再次回调 updateChargeAnim, 只能自行刷新;
+         * 广播不保证带瓦数字段 (缺省 -1), 也不能借它把已知瓦数冲掉
          */
         private fun onWattageBroadcast(intent: Intent) {
-            cachedCpaWattage = intent.getIntExtra("cpa_charge_wattage", -1)
-            cachedWattage = intent.getIntExtra("chargewattage", -1)
-//            YLog.debug(msg = "onWattageBroadcast -> cpa: $cachedCpaWattage | wattage: $cachedWattage")
+            //拔电时清空, 否则上一次充电的瓦数会被带到下一次
+            if (intent.hasExtra("chargeplugged") && intent.getIntExtra("chargeplugged", -1) == 0) {
+                lastCpaWattage = 0
+                lastWattage = null
+            }
+            val text = resolveWattageText(
+                intent.getIntExtra("cpa_charge_wattage", -1),
+                intent.getIntExtra("chargewattage", -1)
+            )
             currentWattageView.get()?.takeIf { it.isAttachedToWindow }?.apply {
-                val text = resolveWattageText(lastCpaWattage, lastWattage)
                 if (text.isNotEmpty()) isVisible = true
                 setText(text)
             }
         }
 
         /**
-         * 瓦数文案: 优先取 updateChargeAnim 传入的实时值,
-         * 为0/缺失时回退到 ADDITIONAL_BATTERY_CHANGED 广播缓存的 chargewattage/cpa_charge_wattage
+         * 瓦数文案: 优先取 updateChargeAnim 传入的实时值, 没有时沿用最近一次有效值.
+         * 只有拿到有效值才更新记录: 宿主与广播在没数据时会给出 0 / -1, 拿来覆盖已知瓦数会让锁屏直接丢掉瓦数.
          * @param cpaWattage Int getChargeWattageOrigin
          * @param wattage Int? getChargeWattage
-         * @return String
+         * @return String 空串表示当前没有可用瓦数
          */
         private fun resolveWattageText(cpaWattage: Int, wattage: Int?): String {
-            val watt =
-                if (wattage != null && wattage > 0) wattage else cachedWattage.takeIf { it > 0 }
-            if (watt != null) return "${watt}W"
-            val cpa = if (cpaWattage > 0) cpaWattage else cachedCpaWattage.takeIf { it > 0 }
-            return if (cpa != null) "${cpa}W" else ""
+            if (cpaWattage > 0) lastCpaWattage = cpaWattage
+            if (wattage != null && wattage > 0) lastWattage = wattage
+            lastWattage?.takeIf { it > 0 }?.let { return "${it}W" }
+            return if (lastCpaWattage > 0) "${lastCpaWattage}W" else ""
         }
 
         private fun getChargeInfo(): Properties {
