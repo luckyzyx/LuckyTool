@@ -183,7 +183,7 @@ internal interface PrefStyle {
      * [leadingIcon] 原样透传，图标自己的着色由调用方给——两条线的输入框对图标默认色的处理不同。
      *
      * [label] 是输入框自己的字段名，填入值后仍然显示；[placeholder] 只在空值时顶替它。
-     * [readOnly] 用于值只由别的控件改写的格子：COUI 的输入框没有只读态，实现里忽略即可。
+     * [readOnly] 用于值只由别的控件改写的格子：COUI 线目前不把该参数转给输入框，只作语义声明。
      * [isError] 标出格式不合法的输入；[textStyle] 只对 material 线生效（例如十六进制框要等宽字体，
      * COUI 的字体由库统一决定）。[trailingIcon] 放清空键、筛选入口这类行尾控件。
      */

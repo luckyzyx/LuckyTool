@@ -641,7 +641,7 @@ internal fun MemcPackageDialog(
  * 字段间 8dp 由容器给，两条线一致。
  *
  * 包名格只用于展示选中的应用：空白浮层接住点击后打开选择器（输入框自己会吞掉按下/抬起），
- * 所以它带 readOnly——material 线的输入框真的进只读态；COUI 库没有只读态，只作语义声明，
+ * 所以它带 readOnly——material 线的输入框真的进只读态；COUI 线不转该参数，只作语义声明，
  * 实际可编辑性由浮层挡掉，值只能由选择器写入。
  */
 @Composable
@@ -877,7 +877,7 @@ internal fun MemcActivityDialog(
  * Activity 配置弹窗正文：包名 / ActivityName / 类型 + 提示，字段的外形与配色由样式位按外观线画。
  *
  * 包名与 ActivityName 都是选择结果、只能由选择器写入，所以两格用 [PickerField] 把点击转给选择器，
- * 并带 readOnly——material 线的输入框真的进只读态；COUI 库没有只读态，只作语义声明，
+ * 并带 readOnly——material 线的输入框真的进只读态；COUI 线不转该参数，只作语义声明，
  * 实际可编辑性由浮层挡掉。
  * ActivityName 在未选包名时会由 [onPickActivity] 先弹提示，这里不重复校验。
  * 字段间 8dp 由容器给，两条线一致。

@@ -387,8 +387,8 @@ internal object CouiPrefStyle : PrefStyle {
         keyboardOptions: KeyboardOptions,
         textStyle: TextStyle?,
     ) {
-        // 库的输入框没有只读态：只由别的控件改写的格子在这里仍可聚焦，落盘时机依旧由调用方守着；
-        // 字体也由库统一决定，textStyle 用不上
+        // readOnly 不转给 CouiTextField：接了会让格子真的进只读态，点按与选中行为随之改变，
+        // 而这些格子靠浮层接点击；落盘时机依旧由调用方守着，字体也由库统一决定，textStyle 用不上
         CouiTextField(
             value = value,
             onValueChange = onValueChange,

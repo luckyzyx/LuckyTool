@@ -531,7 +531,7 @@ fun AppDropdownItem(
     val pageColors = CouiPageDefaults.themeColors()
     val dark = CouiTheme.isDark
     val source = remember { MutableInteractionSource() }
-    val anchor = rememberCouiMenuAnchor()
+    val anchor = rememberCouiMenuAnchor(CouiPageDefaults.horizontalMargin)
     var expanded by remember { mutableStateOf(false) }
     val hasItems = items.isNotEmpty()
     val safeIndex = if (hasItems) selectedIndex.coerceIn(0, items.lastIndex) else -1
