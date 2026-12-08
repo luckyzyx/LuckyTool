@@ -22,7 +22,8 @@ description: "LuckyTool 接入 COUI-Kit 的约定：JitPack 渠道与版本、�
 - 17.0.0→17.0.1-alpha1 无破坏性变更：代码只动了 `coui/src/main/java/com/itos/coui/effect/CouiFloatingSurfaces.kt` 的浮动表面渲染（Android 14+ 跳过采样范围外的上游图层、复用光晕与无模糊材质输出），公开 API 不变，改版本号即可。
 - 其余公开 API 变化对项目无感：
   - `CouiDialogActionStyle` / `CouiDialogActionColors` 改为 `com.itos.coui.button` 中 `CouiButtonStyle` / `CouiButtonColors` 的 typealias，源码调用不变；`Dialog` 新增 `Transparent` 操作层级，主操作取 `controlAccent`。
-  - 新增 `com.itos.coui.button.Button`（胶囊文字按钮）与 `com.itos.coui.textfield`（`TextField` / `TextFieldSelector` / `UnderlinedTextField`）；`Button` 由 `app/src/main/java/com/luckyzyx/luckytool/ui/compose/components/coui/CouiActionButtons.kt` 的 `CouiTextButton`（Transparent 层级）/ `CouiFilledButton`（Primary 层级）使用，textfield 一套仍未使用。
+  - 新增 `com.itos.coui.button.Button`（胶囊文字按钮）与 `com.itos.coui.textfield`（`TextField` / `TextFieldSelector` / `UnderlinedTextField`）；`Button` 由 `app/src/main/java/com/luckyzyx/luckytool/ui/compose/components/coui/CouiActionButtons.kt` 的 `CouiTextButton`（Transparent 层级）/ `CouiFilledButton`（Primary 层级）使用；`UnderlinedTextField` 由 `app/src/main/java/com/luckyzyx/luckytool/ui/compose/components/coui/CouiTextField.kt` 的薄适配层使用（COUI 线的输入行），`TextField` / `TextFieldSelector` 仍未使用。
+  - 库的下划线输入行没有整体 `isError` 角色，只有 counter 的红：错误态要把 `CouiTextFieldDefaults.underlinedColors(isDark)` 的 `text` / `indicator` / `focusedIndicator` 换成 `errorCounter`，见 `app/src/main/java/com/luckyzyx/luckytool/ui/compose/components/coui/CouiTextField.kt`。
   - `TopAppBarButton` 可在顶栏外使用（新增显式 `backdrop: CouiBackdrop` 重载，缺省时回落 `ProvideCouiBackdrop`）；菜单位置计算支持 `offset` 与 RTL，并新增 `rememberCouiMenuAnchor(horizontalMargin)`。
   - `CouiText` 解析字体族改为 `as? Typeface`，解析失败回落系统字体（原来失败会抛 ClassCastException）；`couiLineSpacing` 转 internal。
   - `CouiSpotlight` 新增 `SpotlightPreset.TransparentMedium1`。
@@ -34,7 +35,7 @@ description: "LuckyTool 接入 COUI-Kit 的约定：JitPack 渠道与版本、�
 - 色板统一从 `app/src/main/java/com/luckyzyx/luckytool/ui/theme/CouiPalette.kt` 取：
   - `couiPresetColorScheme`（:20-24）：取色开关关闭时用 COUI 预设；
   - `couiColorScheme`（:39-74）：M3→COUI 翻译，用容器阶拉开层次（浅色页 surfaceContainer / 卡 surfaceContainerLow / 弹层 surfaceContainerHigh；深色整体上移一档；AMOLED 纯黑底 + 半透明白卡）；
-  - `couiMaterialColorScheme`（:81-111）：COUI→M3 反推，给 COUI 线内由 material3 渲染的部分（弹层/底部弹窗/输入框/滑块）同源强调色。
+  - `couiMaterialColorScheme`（:81-111）：COUI→M3 反推，给 COUI 线内由 material3 渲染的部分（弹层/底部弹窗/滑块）同源强调色。
 - `app/src/main/java/com/luckyzyx/luckytool/ui/theme/CouiAppTheme.kt:69` `materialTint = couiColors.card`：顶栏/底栏/弹层材质染色跟随卡片色，不要改回 surface。
 - 改动主题接线前重读 `app/src/main/java/com/luckyzyx/luckytool/ui/theme/CouiAppTheme.kt:19-29` 的取舍注释，不要推翻已决策的结论。
 

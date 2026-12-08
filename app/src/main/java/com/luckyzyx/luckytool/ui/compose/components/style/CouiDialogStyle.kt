@@ -12,17 +12,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -42,7 +35,6 @@ import com.luckyzyx.luckytool.ui.compose.components.coui.CouiAlertDialog
 import com.luckyzyx.luckytool.ui.compose.components.coui.CouiProgressDialog
 import com.luckyzyx.luckytool.ui.compose.components.coui.CouiTextField
 import com.luckyzyx.luckytool.ui.compose.components.rememberSyncedTextFieldState
-import kotlinx.coroutines.flow.first
 
 /** COUI 弹窗：按钮行由库按自身规范绘制，主操作是 Primary 样式 */
 internal object CouiDialogStyle : DialogStyle {
@@ -207,16 +199,8 @@ private fun MultilineInputDialog(
     maxLines: Int,
 ) {
     val field = rememberSyncedTextFieldState(value, onValueChange)
-    val focusRequester = remember { FocusRequester() }
-    val keyboard = LocalSoftwareKeyboardController.current
-    val windowInfo = LocalWindowInfo.current
-    // 弹窗是独立窗口：窗口拿到焦点前请求焦点不会接上输入法，所以先等窗口焦点，再请求焦点并显式拉起键盘
-    LaunchedEffect(Unit) {
-        snapshotFlow { windowInfo.isWindowFocused }.first { it }
-        if (focusRequester.requestFocus()) keyboard?.show()
-    }
-    // 多行输入框比键盘高：让弹窗窗口随输入法缩高，输入区才不会被键盘整个盖住；同时直接要求输入法弹出，
-    // 个别 ROM 上只 requestFocus 不会自动弹键盘
+    // 多行输入框比键盘高：让弹窗窗口随输入法缩高，输入区才不会被键盘整个盖住；
+    // 聚焦与拉起键盘交给输入框的 autoFocus（等窗口获焦再请求焦点，与库输入弹窗同一套时序）
     val view = LocalView.current
     SideEffect {
         (view.parent as? DialogWindowProvider)?.window?.setSoftInputMode(
@@ -247,11 +231,11 @@ private fun MultilineInputDialog(
                     .fillMaxWidth()
                     .padding(horizontal = CouiDialogDefaults.contentPadding)
                     .padding(bottom = 18.dp),
-                fieldModifier = Modifier.focusRequester(focusRequester),
                 placeholder = hint,
                 singleLine = false,
                 maxLines = maxLines,
                 keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+                autoFocus = true,
             )
         },
     )
