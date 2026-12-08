@@ -87,7 +87,8 @@ fun HomePage(activity: MainActivity, isCurrentPage: Boolean = true) {
     var aboutText by remember { mutableStateOf("") }
     var dexDialogVisible by remember { mutableStateOf(false) }
     var pendingOsVersion by remember { mutableStateOf("") }
-    var showRestartMenu by remember { mutableStateOf(false) }
+    // 重启菜单是顶栏的弹出菜单，这里只留它选中的动作，动作层换层成对话框
+    var pendingRestartAction by remember { mutableStateOf<String?>(null) }
     var showOptimizeDex by remember { mutableStateOf(false) }
     var showDonateList by remember { mutableStateOf(false) }
     var showQrType by remember { mutableIntStateOf(-1) }
@@ -174,7 +175,7 @@ fun HomePage(activity: MainActivity, isCurrentPage: Boolean = true) {
             updateVersion = updateInfo,
             showNotice = zh,
         ),
-        onRestart = { showRestartMenu = true },
+        onRestart = { pendingRestartAction = it },
         onAbout = {
             aboutText = if (settings.getBoolean("hidden_function", false)) "忆清鸣、luckyzyx T"
                 else "忆清鸣、luckyzyx"
@@ -209,9 +210,7 @@ fun HomePage(activity: MainActivity, isCurrentPage: Boolean = true) {
         )
     }
 
-    if (showRestartMenu) {
-        RestartMenuUtils.RestartMenuDialog(context) { showRestartMenu = false }
-    }
+    RestartMenuUtils.RestartMenuDialogs(context, pendingRestartAction) { pendingRestartAction = null }
 
     if (dexDialogVisible) {
         currentDialogStyle().Alert(

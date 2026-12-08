@@ -3,6 +3,7 @@ package com.luckyzyx.luckytool.utils
 import android.content.Context
 import android.os.Process
 import android.os.RemoteException
+import androidx.annotation.StringRes
 import androidx.collection.ArrayMap
 import androidx.collection.arrayMapOf
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -30,9 +32,9 @@ import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.service.ActivityManagerService
 import com.luckyzyx.luckytool.service.PackagesService
 import com.luckyzyx.luckytool.service.PowerService
-import com.luckyzyx.luckytool.ui.compose.components.ActionListDialog
-import com.luckyzyx.luckytool.ui.compose.components.ChoiceItem
 import com.luckyzyx.luckytool.ui.compose.components.ConfirmDialog
+import com.luckyzyx.luckytool.ui.compose.components.TopBarMenu
+import com.luckyzyx.luckytool.ui.compose.components.TopBarOverflowItem
 import com.luckyzyx.luckytool.ui.compose.components.coui.CouiProgressDialog
 import com.luckyzyx.luckytool.ui.compose.components.currentDialogStyle
 import com.luckyzyx.luckytool.ui.theme.LocalUiMode
@@ -69,153 +71,157 @@ object RestartMenuUtils {
 
     private val coroutineScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
+    /** 重启系统 */
+    private const val ACTION_REBOOT = "reboot"
+
+    /** 快速重启：只重起框架进程 */
+    private const val ACTION_FAST_REBOOT = "fast_reboot"
+
+    /** 重启作用域进程 */
+    private const val ACTION_RESTART_SCOPE = "restart_scope"
+
+    /** 仅重启此页作用域 */
+    private const val ACTION_RESTART_PAGE_SCOPE = "restart_page_scope"
+
+    /** 重新优化 Dex */
+    private const val ACTION_OPTIMIZE_DEX = "re_optimize_dex"
+
+    /** 仅优化此页作用域 */
+    private const val ACTION_OPTIMIZE_PAGE_SCOPE = "optimize_page_scope"
+
+    /** 重载进程 Hooker */
+    private const val ACTION_RELOAD_HOOKER = "reload_hooker"
+
+    /** 仅重载此页 Hooker */
+    private const val ACTION_RELOAD_PAGE_HOOKER = "reload_page_hooker"
+
     /**
-     * 重启主菜单 Compose 对话框（5 项）
+     * 弹出菜单条目：文案取字符串资源，dividerBefore 只在每组首项置位。
+     * @param key 选中后回传给 onSelect 的动作 key，与 ACTION_* 一致
      */
     @Composable
-    fun RestartMenuDialog(context: Context, onDismiss: () -> Unit) {
-        val items = listOf(
-            ChoiceItem(key = "restart_scope", title = stringResource(R.string.restart_scope)),
-            ChoiceItem(key = "re_optimize_dex", title = stringResource(R.string.re_optimize_dex)),
-            ChoiceItem(key = "reload_hooker", title = stringResource(R.string.reload_hooker)),
-            ChoiceItem(key = "reboot", title = stringResource(R.string.reboot)),
-            ChoiceItem(key = "fast_reboot", title = stringResource(R.string.fast_reboot)),
-        )
-        var showConfirmScope by remember { mutableStateOf(false) }
-        var showConfirmHooker by remember { mutableStateOf(false) }
-        var showOptimize by remember { mutableStateOf(false) }
-        var showConfirmReboot by remember { mutableStateOf(false) }
-        var showConfirmFastReboot by remember { mutableStateOf(false) }
-        when {
-            showConfirmScope -> ConfirmRestartAllScopeDialog(context, onDismiss)
-            showConfirmHooker -> ConfirmRestartAllHookerDialog(context, onDismiss)
-            showConfirmReboot -> ConfirmRebootDialog(context, onDismiss)
-            showConfirmFastReboot -> ConfirmFastRebootDialog(onDismiss)
-            showOptimize -> OptimizeDexDialog(
-                context,
-                buildScopeMaps(context, context.resources.getStringArray(R.array.xposed_scope)),
-                confirmFirst = true,
-                onDismiss
-            )
+    private fun restartMenuItem(
+        key: String,
+        @StringRes titleRes: Int,
+        onSelect: (String) -> Unit,
+        dividerBefore: Boolean = false,
+    ) = TopBarOverflowItem(
+        label = stringResource(titleRes),
+        onClick = { onSelect(key) },
+        dividerBefore = dividerBefore,
+    )
 
-            // 点行只把本层换成下一层对话框：重启、快速重启不可撤销，执行前都要再确认一次
-            else -> ActionListDialog(
-                title = stringResource(R.string.menu_reboot),
-                items = items,
-                onDismiss = onDismiss,
-                onSelect = { item ->
-                    when (item.key) {
-                        "restart_scope" -> showConfirmScope = true
-                        "re_optimize_dex" -> showOptimize = true
-                        "reload_hooker" -> showConfirmHooker = true
-                        "reboot" -> showConfirmReboot = true
-                        else -> showConfirmFastReboot = true
-                    }
-                },
-            )
-        }
+    /**
+     * 全局重启菜单：电源图标 + 分组弹出菜单。
+     *
+     * 条目按系统（重启系统、快速重启、重启作用域）、dex（重新优化 Dex）、热重载（重载 Hooker）
+     * 分三段，段首各画一条分割线；快速重启虽然只重起框架进程，仍与重启系统同段。选中项只回传
+     * key 并关掉菜单，确认与进度对话框由调用点在页面根部交给 [RestartMenuDialogs]。
+     * @param painter 按外观线选好的电源图标
+     * @param onSelect 菜单项动作 key
+     */
+    @Composable
+    fun RestartMenuButton(painter: Painter, onSelect: (String) -> Unit) {
+        TopBarMenu(
+            items = listOf(
+                restartMenuItem(ACTION_REBOOT, R.string.reboot, onSelect),
+                restartMenuItem(ACTION_FAST_REBOOT, R.string.fast_reboot, onSelect),
+                restartMenuItem(ACTION_RESTART_SCOPE, R.string.restart_scope, onSelect),
+                restartMenuItem(ACTION_OPTIMIZE_DEX, R.string.re_optimize_dex, onSelect, dividerBefore = true),
+                restartMenuItem(ACTION_RELOAD_HOOKER, R.string.reload_hooker, onSelect, dividerBefore = true),
+            ),
+            contentDescription = stringResource(R.string.menu_reboot),
+            painter = painter,
+        )
     }
 
     /**
-     * 重启部分作用域 Compose 对话框
+     * 页面作用域菜单：同一个电源图标，条目换成本页作用域的动作。
      *
-     * 「重启作用域」只作用于可 force-stop 的应用作用域，system/android 属框架作用域不能重启；
-     * system 与 App 混合的页面仍显示完整菜单，但重启/优化只覆盖可重启的那部分作用域，
-     * 重载 Hooker 仍覆盖页面声明的全部作用域（含 system）。
-     * @param scopes Array<String>
+     * 分组同全局菜单：系统、dex、热重载三段。system / android 属框架作用域不能重启，
+     * 只声明它们的页面只剩重载两项，此时不画分割线。
+     * @param scopes 页面声明的全部作用域
+     * @param painter 按外观线选好的电源图标
+     * @param onSelect 菜单项动作 key
      */
     @Composable
-    fun RestartScopeDialog(
-        context: Context, scopes: Array<String>, onDismiss: () -> Unit
-    ) {
+    fun RestartScopeMenuButton(scopes: Array<String>, painter: Painter, onSelect: (String) -> Unit) {
         if (scopes.isEmpty()) return
-        val restartableScopes = scopesToRestart(scopes)
-        val systemOnly = restartableScopes.isEmpty()
-        val items = if (systemOnly) {
+        val items = if (scopesToRestart(scopes).isEmpty()) {
             listOf(
-                ChoiceItem(key = "reload_hooker", title = stringResource(R.string.reload_hooker)),
-                ChoiceItem(
-                    key = "reload_page_hooker",
-                    title = stringResource(R.string.reload_only_this_page_hooker),
-                ),
+                restartMenuItem(ACTION_RELOAD_HOOKER, R.string.reload_hooker, onSelect),
+                restartMenuItem(ACTION_RELOAD_PAGE_HOOKER, R.string.reload_only_this_page_hooker, onSelect),
             )
         } else {
             listOf(
-                ChoiceItem(key = "restart_scope", title = stringResource(R.string.restart_scope)),
-                ChoiceItem(key = "re_optimize_dex", title = stringResource(R.string.re_optimize_dex)),
-                ChoiceItem(key = "reload_hooker", title = stringResource(R.string.reload_hooker)),
-                ChoiceItem(
-                    key = "restart_page_scope",
-                    title = stringResource(R.string.restart_only_this_page_scope),
-                ),
-                ChoiceItem(
-                    key = "optimize_page_scope",
-                    title = stringResource(R.string.optimize_only_this_page_scope),
-                ),
-                ChoiceItem(
-                    key = "reload_page_hooker",
-                    title = stringResource(R.string.reload_only_this_page_hooker),
-                ),
+                restartMenuItem(ACTION_RESTART_SCOPE, R.string.restart_scope, onSelect),
+                restartMenuItem(ACTION_RESTART_PAGE_SCOPE, R.string.restart_only_this_page_scope, onSelect),
+                restartMenuItem(ACTION_OPTIMIZE_DEX, R.string.re_optimize_dex, onSelect, dividerBefore = true),
+                restartMenuItem(ACTION_OPTIMIZE_PAGE_SCOPE, R.string.optimize_only_this_page_scope, onSelect),
+                restartMenuItem(ACTION_RELOAD_HOOKER, R.string.reload_hooker, onSelect, dividerBefore = true),
+                restartMenuItem(ACTION_RELOAD_PAGE_HOOKER, R.string.reload_only_this_page_hooker, onSelect),
             )
         }
-        var showConfirmScope by remember { mutableStateOf(false) }
-        var showConfirmHooker by remember { mutableStateOf(false) }
-        var showOptimize by remember { mutableStateOf(false) }
-        var optimizeScopes by remember { mutableStateOf(arrayMapOf<String, CharSequence>()) }
-        var optimizeConfirmFirst by remember { mutableStateOf(false) }
-        when {
-            showConfirmScope -> ConfirmRestartAllScopeDialog(context, onDismiss)
-            showConfirmHooker -> ConfirmRestartAllHookerDialog(context, onDismiss)
-            showOptimize -> OptimizeDexDialog(
-                context, optimizeScopes, optimizeConfirmFirst, onDismiss
-            )
+        TopBarMenu(items = items, contentDescription = stringResource(R.string.menu_reboot), painter = painter)
+    }
 
-            // 点行执行动作、关闭由动作自己决定（换另一层对话框的项不关）
-            else -> ActionListDialog(
-                title = stringResource(R.string.menu_reboot),
-                items = items,
-                onDismiss = onDismiss,
-                onSelect = { item ->
-                    if (systemOnly) {
-                        when (item.key) {
-                            "reload_hooker" -> showConfirmHooker = true
-                            else -> {
-                                restartHooker(context, scopes)
-                                onDismiss()
-                            }
-                        }
-                    } else {
-                        when (item.key) {
-                            "restart_scope" -> showConfirmScope = true
-                            "re_optimize_dex" -> {
-                                optimizeScopes = buildScopeMaps(
-                                    context,
-                                    context.resources.getStringArray(R.array.xposed_scope)
-                                )
-                                optimizeConfirmFirst = true
-                                showOptimize = true
-                            }
+    /**
+     * 全局重启菜单的动作层：按菜单回传的 key 展示确认或进度对话框。
+     *
+     * 与菜单分离成两层，是因为弹出菜单是顶栏按钮的一部分、而对话框要盖在整页之上。
+     * @param action [RestartMenuButton] 回传的动作 key，null 表示没有待处理的动作
+     * @param onDismiss 关闭对话框并清掉 action
+     */
+    @Composable
+    fun RestartMenuDialogs(context: Context, action: String?, onDismiss: () -> Unit) = when (action) {
+        null -> Unit
+        ACTION_REBOOT -> ConfirmRebootDialog(context, onDismiss)
+        ACTION_FAST_REBOOT -> ConfirmFastRebootDialog(onDismiss)
+        ACTION_RESTART_SCOPE -> ConfirmRestartAllScopeDialog(context, onDismiss)
+        ACTION_RELOAD_HOOKER -> ConfirmRestartAllHookerDialog(context, onDismiss)
+        ACTION_OPTIMIZE_DEX -> {
+            val xposedScope = remember { context.resources.getStringArray(R.array.xposed_scope) }
+            val scopeMaps = remember(xposedScope) { buildScopeMaps(context, xposedScope) }
+            OptimizeDexDialog(context, scopeMaps, confirmFirst = true, onDismiss)
+        }
+        // 菜单与对话框两层之间理论上不会出现未知 key，出现即收掉，避免详情页卡在半开的弹层上
+        else -> LaunchedEffect(action) { onDismiss() }
+    }
 
-                            "reload_hooker" -> showConfirmHooker = true
-                            "restart_page_scope" -> {
-                                restartScope(context, restartableScopes)
-                                onDismiss()
-                            }
-
-                            "optimize_page_scope" -> {
-                                optimizeScopes = buildScopeMaps(context, restartableScopes)
-                                optimizeConfirmFirst = false
-                                showOptimize = true
-                            }
-
-                            else -> {
-                                restartHooker(context, scopes)
-                                onDismiss()
-                            }
-                        }
-                    }
-                },
-            )
+    /**
+     * 页面作用域菜单的动作层：按菜单回传的 key 执行或换层对话框。
+     *
+     * 「仅重启此页作用域」「仅重载此页 Hooker」范围明确，选中即执行后关闭，不再多一次确认。
+     * @param scopes 页面声明的全部作用域
+     * @param action [RestartScopeMenuButton] 回传的动作 key，null 表示没有待处理的动作
+     * @param onDismiss 关闭对话框并清掉 action
+     */
+    @Composable
+    fun RestartScopeDialogs(context: Context, scopes: Array<String>, action: String?, onDismiss: () -> Unit) {
+        // 框架作用域不能重启，动作层与菜单用同一份过滤结果
+        val restartableScopes = remember(scopes) { scopesToRestart(scopes) }
+        when (action) {
+            null -> Unit
+            ACTION_RESTART_SCOPE -> ConfirmRestartAllScopeDialog(context, onDismiss)
+            ACTION_RELOAD_HOOKER -> ConfirmRestartAllHookerDialog(context, onDismiss)
+            ACTION_RESTART_PAGE_SCOPE -> LaunchedEffect(action) {
+                restartScope(context, restartableScopes)
+                onDismiss()
+            }
+            ACTION_OPTIMIZE_DEX -> {
+                val xposedScope = remember { context.resources.getStringArray(R.array.xposed_scope) }
+                val scopeMaps = remember(xposedScope) { buildScopeMaps(context, xposedScope) }
+                OptimizeDexDialog(context, scopeMaps, confirmFirst = true, onDismiss)
+            }
+            ACTION_OPTIMIZE_PAGE_SCOPE -> {
+                val scopeMaps = remember(restartableScopes) { buildScopeMaps(context, restartableScopes) }
+                OptimizeDexDialog(context, scopeMaps, confirmFirst = false, onDismiss)
+            }
+            ACTION_RELOAD_PAGE_HOOKER -> LaunchedEffect(action) {
+                restartHooker(context, scopes)
+                onDismiss()
+            }
+            else -> LaunchedEffect(action) { onDismiss() }
         }
     }
 

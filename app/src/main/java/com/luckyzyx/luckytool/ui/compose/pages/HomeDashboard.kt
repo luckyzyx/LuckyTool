@@ -97,7 +97,7 @@ internal data class HomeDashboardState(
 @Composable
 internal fun HomeDashboard(
     state: HomeDashboardState,
-    onRestart: () -> Unit,
+    onRestart: (String) -> Unit,
     onAbout: () -> Unit,
     onUpdate: () -> Unit,
     onStatusLongClick: (() -> Unit)?,

@@ -251,11 +251,16 @@ internal interface UiStyle {
         modifier: Modifier = Modifier,
     )
 
-    /** 顶栏「更多」溢出菜单：动作键 + 弹出列表，条目顺序即展示顺序 */
+    /**
+     * 顶栏弹出菜单：动作键 + 弹出列表，条目顺序即展示顺序。
+     *
+     * [painter] 是调用点按本外观线选好的动作键图标；触摸区、按压反馈与弹层观感由实现对象决定。
+     */
     @Composable
     fun TopBarOverflow(
         items: List<TopBarOverflowItem>,
         contentDescription: String?,
+        painter: Painter,
         modifier: Modifier = Modifier,
     )
 }
@@ -525,9 +530,10 @@ private object MaterialUiStyle : UiStyle {
     override fun TopBarOverflow(
         items: List<TopBarOverflowItem>,
         contentDescription: String?,
+        painter: Painter,
         modifier: Modifier,
     ) {
-        MaterialTopBarOverflowMenu(items, contentDescription, modifier)
+        MaterialTopBarOverflowMenu(items, contentDescription, painter, modifier)
     }
 }
 
@@ -669,9 +675,10 @@ private object CouiUiStyle : UiStyle {
     override fun TopBarOverflow(
         items: List<TopBarOverflowItem>,
         contentDescription: String?,
+        painter: Painter,
         modifier: Modifier,
     ) {
-        CouiTopBarOverflowMenu(items, contentDescription, modifier)
+        CouiTopBarOverflowMenu(items, contentDescription, painter, modifier)
     }
 }
 

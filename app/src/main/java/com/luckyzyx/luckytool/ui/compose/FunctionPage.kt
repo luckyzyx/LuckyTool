@@ -13,7 +13,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,7 +44,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.composables.icons.lucide.R as LucideR
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text as CouiText
 import com.itos.coui.theme.CouiTheme
@@ -54,6 +52,7 @@ import com.luckyzyx.luckytool.ui.activity.MainActivity
 import com.luckyzyx.luckytool.ui.compose.components.FunctionTopBarActions
 import com.luckyzyx.luckytool.ui.compose.components.LocalPageTopInset
 import com.luckyzyx.luckytool.ui.compose.components.PageScreen
+import com.luckyzyx.luckytool.ui.compose.components.RestartMenuTopBarAction
 import com.luckyzyx.luckytool.ui.compose.components.ScrollTarget
 import com.luckyzyx.luckytool.ui.compose.components.TopBarActionButton
 import com.luckyzyx.luckytool.ui.compose.components.TopBarOverflowItem
@@ -64,8 +63,6 @@ import com.luckyzyx.luckytool.ui.compose.components.NoteTone
 import com.luckyzyx.luckytool.ui.compose.components.PrefNote
 import com.luckyzyx.luckytool.ui.compose.components.currentPrefStyle
 import com.luckyzyx.luckytool.ui.compose.components.material.MaterialTextField
-import com.luckyzyx.luckytool.ui.theme.LocalUiMode
-import com.luckyzyx.luckytool.ui.theme.UiMode
 import com.luckyzyx.luckytool.utils.AppUtils
 import com.luckyzyx.luckytool.utils.LogUtils
 import com.luckyzyx.luckytool.utils.PrefState
@@ -85,18 +82,17 @@ fun FunctionPage(
 ) {
     // 面板外壳自己要按 visible 常驻组合才能跑退场动画，所以状态留在这里、外壳不包 if
     val showVersionInfo = remember { mutableStateOf(false) }
-    var showRestartMenu by remember { mutableStateOf(false) }
+    // 重启菜单是顶栏的弹出菜单，这里只留它选中的动作，动作层在页面根部换层成对话框
+    var pendingRestartAction by remember { mutableStateOf<String?>(null) }
 
     VersionInfoSheet(visible = showVersionInfo)
 
-    if (showRestartMenu) {
-        RestartMenuUtils.RestartMenuDialog(activity) { showRestartMenu = false }
-    }
+    RestartMenuUtils.RestartMenuDialogs(activity, pendingRestartAction) { pendingRestartAction = null }
 
     FunctionTreeScreen(
         onOpenPage = onOpenPage,
         onShowVersionInfo = { showVersionInfo.value = true },
-        onShowRestartMenu = { showRestartMenu = true },
+        onRestart = { pendingRestartAction = it },
     )
 }
 
@@ -106,7 +102,7 @@ fun FunctionPage(
 private fun FunctionTreeScreen(
     onOpenPage: (pageKey: String, title: String) -> Unit,
     onShowVersionInfo: () -> Unit,
-    onShowRestartMenu: () -> Unit,
+    onRestart: (String) -> Unit,
 ) {
     val context = LocalContext.current
     // 以 Configuration 作 key：语言/字号等变化后需要重建行数据里的页面标题
@@ -123,7 +119,7 @@ private fun FunctionTreeScreen(
         title = stringResource(R.string.nav_function),
         actions = {
             FunctionTopBarActions(
-                onRestart = onShowRestartMenu,
+                onRestart = onRestart,
                 onVersionInfo = onShowVersionInfo,
             )
         },
@@ -146,7 +142,8 @@ internal fun PageHost(
 ) {
     val context = LocalContext.current
     val spec = PageRegistry[route.pageKey]
-    var showRestartScope by remember { mutableStateOf(false) }
+    // 本页作用域菜单选中的动作，动作层同样在骨架之后换层成对话框
+    var pendingScopeAction by remember { mutableStateOf<String?>(null) }
 
     // 有图标且声明 showAsAction 的直接显示为图标按钮，其余收进溢出菜单
     val topActions = spec?.topActions.orEmpty()
@@ -158,19 +155,7 @@ internal fun PageHost(
         collapseEnabled = false,
         actions = {
             if (spec?.restartEnabled == true) {
-                if (LocalUiMode.current == UiMode.Coui) {
-                    TopBarActionButton(
-                        onClick = { showRestartScope = true },
-                        contentDescription = stringResource(R.string.menu_reboot),
-                        painter = painterResource(LucideR.drawable.lucide_ic_power),
-                    )
-                } else {
-                    TopBarActionButton(
-                        onClick = { showRestartScope = true },
-                        contentDescription = stringResource(R.string.menu_reboot),
-                        materialIcon = Icons.Filled.PowerSettingsNew,
-                    )
-                }
+                RestartMenuTopBarAction(scopes = spec.scopes) { pendingScopeAction = it }
             }
             topActions.forEach { action ->
                 if (action.showAsAction && action.icon != 0) {
@@ -256,11 +241,11 @@ internal fun PageHost(
         }
     }
 
-    if (showRestartScope) {
-        RestartMenuUtils.RestartScopeDialog(context, spec?.scopes ?: emptyArray()) {
-            showRestartScope = false
-        }
-    }
+    RestartMenuUtils.RestartScopeDialogs(
+        context = context,
+        scopes = spec?.scopes ?: emptyArray(),
+        action = pendingScopeAction,
+    ) { pendingScopeAction = null }
 }
 
 /**
