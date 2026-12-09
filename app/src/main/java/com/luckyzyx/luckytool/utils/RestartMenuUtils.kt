@@ -48,13 +48,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * 可 force-stop 重启的作用域：system/android 属框架作用域，重启/优化动作不覆盖它们，只留给重载 Hooker。
+ * 可 force-stop 重启的作用域：system/android 属框架作用域，重启/优化动作不覆盖它们，只留给热重载 Hooker。
  */
 internal fun scopesToRestart(scopes: Array<String>): Array<String> =
     scopes.filterNot { it == "system" || it == "android" }.toTypedArray()
 
 /**
- * 重载 Hooker 的作用域匹配名：框架作用域在不同框架里可能叫 system 或 android，
+ * 热重载 Hooker 的作用域匹配名：框架作用域在不同框架里可能叫 system 或 android，
  * 两个名字都保留，保证重载全部作用域（xposed_scope 里的 android）与页面作用域（system）都能匹配到框架进程。
  */
 internal fun scopesForReload(scopes: Array<String>): Set<String> =
@@ -65,6 +65,13 @@ internal fun scopesForReload(scopes: Array<String>): Set<String> =
         }
     }.toSet()
 
+/**
+ * 框架是否支持热重载 Hooker：只有 libxposed 运行时、且模块已连上框架服务时才为真。
+ * 取不到就按不支持处理，菜单里也就不会出现热重载条目。
+ */
+internal fun isHookerReloadAvailable(): Boolean =
+    runCatching { YukiHook.Module.reload.isAvailable }.getOrDefault(false)
+
 object RestartMenuUtils {
 
     private val TAG = "RestartMenuUtils"
@@ -74,7 +81,7 @@ object RestartMenuUtils {
     /** 重启系统 */
     private const val ACTION_REBOOT = "reboot"
 
-    /** 快速重启：只重起框架进程 */
+    /** 快速重启：结束 zygote 进程，框架与全部应用随之重启，内核不重启 */
     private const val ACTION_FAST_REBOOT = "fast_reboot"
 
     /** 重启作用域进程 */
@@ -83,13 +90,13 @@ object RestartMenuUtils {
     /** 仅重启此页作用域 */
     private const val ACTION_RESTART_PAGE_SCOPE = "restart_page_scope"
 
-    /** 重新优化 Dex */
+    /** 重新优化 Dex：清除 profile 并强制重新编译，用于系统或模块更新后应用仍加载旧编译产物 */
     private const val ACTION_OPTIMIZE_DEX = "re_optimize_dex"
 
     /** 仅优化此页作用域 */
     private const val ACTION_OPTIMIZE_PAGE_SCOPE = "optimize_page_scope"
 
-    /** 重载进程 Hooker */
+    /** 热重载 Hooker：让作用域进程重新加载模块代码，宿主不必重启；需框架支持 */
     private const val ACTION_RELOAD_HOOKER = "reload_hooker"
 
     /** 仅重载此页 Hooker */
@@ -114,22 +121,25 @@ object RestartMenuUtils {
     /**
      * 全局重启菜单：电源图标 + 分组弹出菜单。
      *
-     * 条目按系统（重启系统、快速重启、重启作用域）、dex（重新优化 Dex）、热重载（重载 Hooker）
-     * 分三段，段首各画一条分割线；快速重启虽然只重起框架进程，仍与重启系统同段。选中项只回传
-     * key 并关掉菜单，确认与进度对话框由调用点在页面根部交给 [RestartMenuDialogs]。
+     * 条目按系统（重启系统、快速重启、重启作用域）、dex（重新优化 Dex）、热重载（热重载 Hooker）
+     * 分三段，段首各画一条分割线；快速重启只结束 zygote 进程、内核不重启，仍与重启系统同段。框架不支持热重载时
+     * 整段不出现，dex 段成为末段。选中项只回传 key 并关掉菜单，确认与进度对话框由调用点在页面根部
+     * 交给 [RestartMenuDialogs]。
      * @param painter 按外观线选好的电源图标
      * @param onSelect 菜单项动作 key
      */
     @Composable
     fun RestartMenuButton(painter: Painter, onSelect: (String) -> Unit) {
+        val reloadAvailable = remember { isHookerReloadAvailable() }
         TopBarMenu(
             items = listOf(
                 restartMenuItem(ACTION_REBOOT, R.string.reboot, onSelect),
                 restartMenuItem(ACTION_FAST_REBOOT, R.string.fast_reboot, onSelect),
                 restartMenuItem(ACTION_RESTART_SCOPE, R.string.restart_scope, onSelect),
                 restartMenuItem(ACTION_OPTIMIZE_DEX, R.string.re_optimize_dex, onSelect, dividerBefore = true),
+            ) + if (reloadAvailable) listOf(
                 restartMenuItem(ACTION_RELOAD_HOOKER, R.string.reload_hooker, onSelect, dividerBefore = true),
-            ),
+            ) else emptyList(),
             contentDescription = stringResource(R.string.menu_reboot),
             painter = painter,
         )
@@ -138,8 +148,9 @@ object RestartMenuUtils {
     /**
      * 页面作用域菜单：同一个电源图标，条目换成本页作用域的动作。
      *
-     * 分组同全局菜单：系统、dex、热重载三段。system / android 属框架作用域不能重启，
-     * 只声明它们的页面只剩重载两项，此时不画分割线。
+     * 分组同全局菜单：系统、dex、热重载三段。system / android 属框架作用域不能重启，只声明它们的页面
+     * 只剩重载两项，此时不画分割线；框架不支持热重载时整段不出现，这类页面没有任何可用动作，连菜单
+     * 按钮一起不显示。
      * @param scopes 页面声明的全部作用域
      * @param painter 按外观线选好的电源图标
      * @param onSelect 菜单项动作 key
@@ -147,19 +158,29 @@ object RestartMenuUtils {
     @Composable
     fun RestartScopeMenuButton(scopes: Array<String>, painter: Painter, onSelect: (String) -> Unit) {
         if (scopes.isEmpty()) return
-        val items = if (scopesToRestart(scopes).isEmpty()) {
-            listOf(
+        val reloadAvailable = remember { isHookerReloadAvailable() }
+        val restartable = scopesToRestart(scopes).isNotEmpty()
+        if (!restartable && !reloadAvailable) return
+        val items = when {
+            !restartable -> listOf(
                 restartMenuItem(ACTION_RELOAD_HOOKER, R.string.reload_hooker, onSelect),
                 restartMenuItem(ACTION_RELOAD_PAGE_HOOKER, R.string.reload_only_this_page_hooker, onSelect),
             )
-        } else {
-            listOf(
+
+            reloadAvailable -> listOf(
                 restartMenuItem(ACTION_RESTART_SCOPE, R.string.restart_scope, onSelect),
                 restartMenuItem(ACTION_RESTART_PAGE_SCOPE, R.string.restart_only_this_page_scope, onSelect),
                 restartMenuItem(ACTION_OPTIMIZE_DEX, R.string.re_optimize_dex, onSelect, dividerBefore = true),
                 restartMenuItem(ACTION_OPTIMIZE_PAGE_SCOPE, R.string.optimize_only_this_page_scope, onSelect),
                 restartMenuItem(ACTION_RELOAD_HOOKER, R.string.reload_hooker, onSelect, dividerBefore = true),
                 restartMenuItem(ACTION_RELOAD_PAGE_HOOKER, R.string.reload_only_this_page_hooker, onSelect),
+            )
+
+            else -> listOf(
+                restartMenuItem(ACTION_RESTART_SCOPE, R.string.restart_scope, onSelect),
+                restartMenuItem(ACTION_RESTART_PAGE_SCOPE, R.string.restart_only_this_page_scope, onSelect),
+                restartMenuItem(ACTION_OPTIMIZE_DEX, R.string.re_optimize_dex, onSelect, dividerBefore = true),
+                restartMenuItem(ACTION_OPTIMIZE_PAGE_SCOPE, R.string.optimize_only_this_page_scope, onSelect),
             )
         }
         TopBarMenu(items = items, contentDescription = stringResource(R.string.menu_reboot), painter = painter)
@@ -270,7 +291,7 @@ object RestartMenuUtils {
     /**
      * 快速重启二次确认对话框
      *
-     * 快速重启只重起框架进程，所有应用都会掉线，同样需要先确认。
+     * 快速重启结束 zygote 进程，框架与全部应用都会重启，内核保持运行，同样需要先确认。
      */
     @Composable
     private fun ConfirmFastRebootDialog(onDismiss: () -> Unit) {
@@ -286,7 +307,9 @@ object RestartMenuUtils {
     }
 
     /**
-     * 重载全部作用域 Hooker 确认对话框
+     * 热重载全部作用域 Hooker 确认对话框
+     *
+     * 热重载只重建 Hooker 实例，已经创建的对象与界面状态不会回到初始值。
      */
     @Composable
     private fun ConfirmRestartAllHookerDialog(context: Context, onDismiss: () -> Unit) {
@@ -327,7 +350,7 @@ object RestartMenuUtils {
     }
 
     /**
-     * 重载部分Hooker
+     * 热重载部分 Hooker：走 YukiHook 的模块重载接口（libxposed 能力），宿主进程不重启。
      * @receiver Context
      * @param scopes Array<String>
      */
@@ -393,6 +416,9 @@ object RestartMenuUtils {
 
     /**
      * 优化 Dex 进度 Compose 对话框
+     *
+     * 优化会先清除应用的 profile 数据再强制重新编译，用于系统或模块更新后部分应用
+     * （例如系统界面）仍加载旧编译产物、模块不生效的情况。
      * @param confirmFirst 是否先弹出确认对话框
      */
     @Composable
