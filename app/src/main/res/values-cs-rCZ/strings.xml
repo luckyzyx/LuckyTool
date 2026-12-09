@@ -88,8 +88,11 @@
     <string name="re_optimize_dex">Znovu optimalizovat Dex</string>
     <string name="need_restart_scope">Je třeba restartovat scope</string>
     <string name="need_restart_system">Je třeba restartovat systém</string>
-    <string name="restart_scope_message">Opravdu chcete restartovat všechny procesy kromě systémového frameworku?\nPoužijte tuto možnost, pokud modul nefunguje!\nUjistěte se, že jsou zvoleny všechny relevantní rozsahy!</string>
-    <string name="re_optimize_dex_message">Znovu optimalizovat celý wish rozsah Dex?</string>
+    <string name="restart_scope_message">Opravdu chcete restartovat všechny procesy v rozsahu kromě systémového frameworku?\nAplikace budou násilně zastaveny a při příštím spuštění se do nich modul znovu injektuje.\nPoužijte po změně rozsahů nebo po aktualizaci modulu a ujistěte se, že jsou zaškrtnuté všechny potřebné rozsahy.</string>
+    <string name="reload_hooker">Hot reload hookeru</string>
+    <string name="reload_hooker_message">Opravdu chcete provést hot reload hookeru ve všech rozsazích?\nProcesy v rozsahu znovu načtou kód modulu na místě, takže se hostitelské aplikace nerestartují.\nPoužijte po aktualizaci modulu; obnovují se pouze instance hookeru, vytvořená rozhraní a stav objektů zůstávají.\nHot reload vyžaduje podporu frameworku.</string>
+    <string name="reload_only_this_page_hooker">Hot reload hookeru této stránky</string>
+    <string name="re_optimize_dex_message">Opravdu chcete znovu optimalizovat Dex pro všechny rozsahy?\nSmaže profilová data aplikací v rozsahu a vynutí rekompilaci Dex.\nPoužijte, když některé aplikace (například System UI) po aktualizaci systému nebo modulu stále používají starý zkompilovaný kód a modul nefunguje.\nAplikace se rekompilují jedna po druhé, takže to trvá déle.</string>
     <string name="re_optimize_dex_completed">Optimalizace dokončena, doporučuje se restartovat rozsah nebo systém</string>
     <string name="re_optimize_dex_failed">Optimalizace selhala</string>
     <string name="re_optimize_dex_optimizing">Optimalizuji</string>
@@ -100,7 +103,7 @@
     <string name="reboot">Restartovat systém</string>
     <string name="fast_reboot">Rychlý reboot</string>
     <string name="reboot_message">Restartovat systém?\nZařízení se okamžitě restartuje a neuložená data se ztratí.</string>
-    <string name="fast_reboot_message">Rychlý restart?\nVšechny aplikace se zavřou a systém se restartuje bez vypnutí.</string>
+    <string name="fast_reboot_message">Rychlý restart?\nUkončí se pouze proces zygote a systém znovu spustí Android framework, takže se všechny aplikace zavřou.\nJádro se nerestartuje, proto je to rychlejší než restart systému.</string>
     <string name="menu_versioninfo">Informace o verzi</string>
     <string name="scope_version_info">Informace o verzi rozsahu</string>
     <string name="show_system_app">Zobrazit systémové aplikace</string>

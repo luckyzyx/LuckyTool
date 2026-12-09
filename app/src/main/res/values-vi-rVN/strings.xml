@@ -90,8 +90,11 @@
     <string name="re_optimize_dex">Tối ưu lại Dex</string>
     <string name="need_restart_scope">Cần khởi động lại phạm vi</string>
     <string name="need_restart_system">Cần khởi động lại hệ thống</string>
-    <string name="restart_scope_message">Bạn có chắc chắn muốn khởi động lại tất cả các quy trình có phạm vi ngoại trừ khung hệ thống không?\nHãy sử dụng tùy chọn này nếu mô-đun không hoạt động!\nĐảm bảo rằng tất cả các phạm vi có liên quan đều được chọn!</string>
-    <string name="re_optimize_dex_message">Tối ưu hóa lại toàn bộ mục Dex?</string>
+    <string name="restart_scope_message">Bạn có chắc chắn muốn khởi động lại tất cả tiến trình trong phạm vi ngoại trừ khung hệ thống?\nCác ứng dụng này sẽ bị buộc dừng và mô-đun sẽ được chèn lại khi chúng khởi động lần sau.\nDùng sau khi thay đổi phạm vi hoặc cập nhật mô-đun, và hãy chắc chắn đã chọn tất cả phạm vi cần thiết.</string>
+    <string name="reload_hooker">Tải lại nóng hooker</string>
+    <string name="reload_hooker_message">Bạn có chắc chắn muốn tải lại nóng hooker trong tất cả phạm vi?\nCác tiến trình trong phạm vi tải lại mã mô-đun ngay tại chỗ, nên ứng dụng chủ không cần khởi động lại.\nDùng sau khi cập nhật mô-đun; chỉ các thực thể hooker được tạo lại, giao diện và trạng thái đối tượng đã tạo không bị đặt lại.\nTải lại nóng cần khung hỗ trợ.</string>
+    <string name="reload_only_this_page_hooker">Chỉ tải lại nóng hooker của trang này</string>
+    <string name="re_optimize_dex_message">Bạn có chắc chắn muốn tối ưu hóa lại Dex cho tất cả phạm vi?\nThao tác này xóa dữ liệu profile của các ứng dụng trong phạm vi và buộc biên dịch lại Dex.\nDùng khi sau khi cập nhật hệ thống hoặc mô-đun, một số ứng dụng (ví dụ Giao diện hệ thống) vẫn dùng mã đã biên dịch cũ và mô-đun không có tác dụng.\nCác ứng dụng được biên dịch lại lần lượt nên mất khá nhiều thời gian.</string>
     <string name="re_optimize_dex_completed">Tối ưu hóa hoàn tất, khuyến nghị khởi động lại phạm vi hoặc hệ thống</string>
     <string name="re_optimize_dex_failed">Tối ưu hóa thất bại</string>
     <string name="re_optimize_dex_optimizing">Đang tối ưu hóa</string>
@@ -102,7 +105,7 @@
     <string name="reboot">Khởi động lại hệ thống</string>
     <string name="fast_reboot">Khởi động nhanh</string>
     <string name="reboot_message">Khởi động lại hệ thống?\nThiết bị sẽ khởi động lại ngay và dữ liệu chưa lưu sẽ mất.</string>
-    <string name="fast_reboot_message">Khởi động lại nhanh?\nMọi ứng dụng sẽ đóng và hệ thống khởi động lại mà không tắt máy.</string>
+    <string name="fast_reboot_message">Khởi động lại nhanh?\nChỉ tiến trình zygote bị kết thúc và hệ thống khởi động lại khung Android, do đó mọi ứng dụng sẽ đóng.\nNhân (kernel) không khởi động lại nên nhanh hơn khởi động lại hệ thống.</string>
     <string name="menu_versioninfo">Thông tin phiên bản</string>
     <string name="scope_version_info">Thông tin phiên bản</string>
     <string name="show_system_app">Hiển thị ứng dụng hệ thống</string>

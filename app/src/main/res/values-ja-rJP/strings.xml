@@ -88,8 +88,11 @@
     <string name="re_optimize_dex">Dexを再最適化</string>
     <string name="need_restart_scope">スコープの再起動が必要です</string>
     <string name="need_restart_system">システムの再起動が必要です</string>
-    <string name="restart_scope_message">システムフレームワークを除くすべてのスコープをされたプロセスを再起動してもよろしいですか?\nこれはモジュールが正常に動作していない場合に使用します!\n関連するすべてのスコープがチェックされている事を確認してください!</string>
-    <string name="re_optimize_dex_message">すべてのスコープのDexを再最適化します。続行しますか？</string>
+    <string name="restart_scope_message">システムフレームワークを除く、すべてのスコープのプロセスを再起動してもよろしいですか？\nこれらのアプリを強制停止し、次回起動時にモジュールを再度注入します。\nスコープの変更やモジュールの更新後に使用します。必要なスコープがすべて選択されているか確認してください。</string>
+    <string name="reload_hooker">Hooker をホットリロード</string>
+    <string name="reload_hooker_message">すべてのスコープの Hooker をホットリロードしてもよろしいですか？\nスコープのプロセスがモジュールのコードをその場で読み直すため、ホストアプリを再起動する必要はありません。\nモジュール更新後に反映させるために使用します。再構築されるのは Hooker インスタンスのみで、作成済みの画面やオブジェクトの状態はリセットされません。\nホットリロードにはフレームワークの対応が必要です。</string>
+    <string name="reload_only_this_page_hooker">このページの Hooker のみをホットリロード</string>
+    <string name="re_optimize_dex_message">すべてのスコープの Dex を再最適化してもよろしいですか？\nスコープのアプリの profile データを消去し、Dex を強制的に再コンパイルします。\nシステムやモジュールの更新後、一部のアプリ（システム UI など）が古いコンパイル結果を使い続けてモジュールが反映されない場合に使用します。\nアプリごとに順番に再コンパイルするため、時間がかかります。</string>
     <string name="re_optimize_dex_completed">Optimization completed, it is recommended to restart the scope or system</string>
     <string name="re_optimize_dex_failed">最適化失敗</string>
     <string name="re_optimize_dex_optimizing">最適化中</string>
@@ -100,7 +103,7 @@
     <string name="reboot">システムを再起動</string>
     <string name="fast_reboot">高速な再起動</string>
     <string name="reboot_message">システムを再起動しますか？\n端末はすぐに再起動し、保存していない内容は失われます。</string>
-    <string name="fast_reboot_message">クイック再起動しますか？\nすべてのアプリが終了し、電源を切らずにシステムが再起動します。</string>
+    <string name="fast_reboot_message">クイック再起動しますか？\nzygote プロセスのみを終了し、システムが Android フレームワークを起動し直すため、すべてのアプリが終了します。\nカーネルは再起動しないので、システムの再起動より高速です。</string>
     <string name="menu_versioninfo">バージョンの情報</string>
     <string name="scope_version_info">スコープのバージョンの情報</string>
     <string name="show_system_app">システムアプリを表示</string>

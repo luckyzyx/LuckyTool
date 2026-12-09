@@ -99,8 +99,11 @@
     <string name="re_optimize_dex">Dex\'i yeniden optimize et</string>
     <string name="need_restart_scope">Kapsamın yeniden başlatılması gerekiyor</string>
     <string name="need_restart_system">Sistemin yeniden başlatılması gerekiyor</string>
-    <string name="restart_scope_message">Sistem framework hariç tüm kapsam içi süreçleri yeniden başlatmak istediğinizden emin misiniz?\nModül düzgün çalışmıyorsa bunu kullanın!\nİlgili tüm kapsamların (scope) işaretlendiğinden emin olun!</string>
-    <string name="re_optimize_dex_message">Tüm kapsam içi (scope) Dex dosayalarını yeniden optimize et?</string>
+    <string name="restart_scope_message">Sistem framework hariç tüm kapsam içi süreçleri yeniden başlatmak istediğinizden emin misiniz?\nBu uygulamalar zorla durdurulur ve bir sonraki başlatılışlarında modül yeniden enjekte edilir.\nKapsamları değiştirdikten veya modülü güncelledikten sonra kullanın ve gereken tüm kapsamların işaretli olduğundan emin olun.</string>
+    <string name="reload_hooker">Hooker\'ı sıcak yeniden yükle</string>
+    <string name="reload_hooker_message">Tüm kapsamlardaki hooker\'ı sıcak yeniden yüklemek istediğinizden emin misiniz?\nKapsam içi süreçler modül kodunu yerinde yeniden yükler, bu yüzden ana uygulamalar yeniden başlatılmaz.\nModülü güncelledikten sonra kullanın; yalnızca hooker örnekleri yeniden oluşturulur, oluşturulmuş arayüzler ve nesne durumları sıfırlanmaz.\nSıcak yeniden yükleme framework desteği gerektirir.</string>
+    <string name="reload_only_this_page_hooker">Yalnızca bu sayfanın hooker\'ını sıcak yeniden yükle</string>
+    <string name="re_optimize_dex_message">Tüm kapsamlar için Dex\'i yeniden optimize etmek istediğinizden emin misiniz?\nKapsam içi uygulamaların profil verilerini temizler ve Dex\'in yeniden derlenmesini zorunlu kılar.\nSistem veya modül güncellemesinden sonra bazı uygulamalar (örneğin Sistem Arayüzü) hâlâ eski derlenmiş kodu kullanıyorsa ve modül etkisiz kalıyorsa kullanın.\nUygulamalar tek tek yeniden derlenir, bu yüzden uzun sürer.</string>
     <string name="re_optimize_dex_completed">Optimizasyon tamamlandı, kapsamı veya sistemi yeniden başlatmanız önerilir</string>
     <string name="re_optimize_dex_failed">Optimizasyon başarısız</string>
     <string name="re_optimize_dex_optimizing">Optimize ediliyor</string>
@@ -111,7 +114,7 @@
     <string name="reboot">Sistemi Yeniden Başlat</string>
     <string name="fast_reboot">Hızlı yeniden başlat (Fast Reboot)</string>
     <string name="reboot_message">Sistem yeniden başlatılsın mı?\nCihaz hemen yeniden başlar ve kaydedilmemiş veriler kaybolur.</string>
-    <string name="fast_reboot_message">Hızlı yeniden başlatma?\nTüm uygulamalar kapanır ve sistem cihazı kapatmadan yeniden başlar.</string>
+    <string name="fast_reboot_message">Hızlı yeniden başlatma?\nYalnızca zygote süreci sonlandırılır ve sistem Android framework\'ünü yeniden başlatır, bu yüzden tüm uygulamalar kapanır.\nÇekirdek yeniden başlamaz, dolayısıyla sistem yeniden başlatmadan daha hızlıdır.</string>
     <string name="menu_versioninfo">Sürüm Bilgisi</string>
     <string name="scope_version_info">Kapsam sürüm bilgisi</string>
     <string name="show_system_app">Sistem uygulamalarını (APP) göster</string>

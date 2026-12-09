@@ -88,8 +88,11 @@
     <string name="re_optimize_dex">Ri-ottimizzare Dex</string>
     <string name="need_restart_scope">È necessario riavviare</string>
     <string name="need_restart_system">Necessario riavviare il sistema</string>
-    <string name="restart_scope_message">Sei sicuro di voler riavviare tutti i processi tranne il framework di sistema?\nUsalo se il modulo non funziona!\nAssicurarsi che tutti gli ambiti pertinenti siano controllati!</string>
-    <string name="re_optimize_dex_message">Riottimizzare tutti gli scopi Dex?</string>
+    <string name="restart_scope_message">Sei sicuro di voler riavviare tutti i processi con scope, escluso il framework di sistema?\nVengono arrestati forzatamente e il modulo viene iniettato di nuovo al loro prossimo avvio.\nUsalo dopo aver modificato gli scope o aggiornato il modulo e assicurati che tutti gli scope necessari siano selezionati.</string>
+    <string name="reload_hooker">Hot reload dell\'hooker</string>
+    <string name="reload_hooker_message">Sei sicuro di voler eseguire l\'hot reload dell\'hooker in tutti gli scope?\nI processi con scope ricaricano il codice del modulo sul posto, quindi le app host non si riavviano.\nUsalo dopo aver aggiornato il modulo; vengono ricreati solo gli hooker, mentre le interfacce e lo stato degli oggetti già creati non vengono azzerati.\nL\'hot reload richiede il supporto del framework.</string>
+    <string name="reload_only_this_page_hooker">Hot reload dell\'hooker di questa pagina</string>
+    <string name="re_optimize_dex_message">Sei sicuro di voler ri-ottimizzare il Dex per tutti gli scope?\nCancella i dati del profilo delle app con scope e forza la ricompilazione del Dex.\nUsalo quando, dopo un aggiornamento del sistema o del modulo, alcune app (ad esempio l\'interfaccia di sistema) usano ancora codice compilato obsoleto e il modulo non ha effetto.\nLe app vengono ricompilate una per una, quindi richiede tempo.</string>
     <string name="re_optimize_dex_completed">Ottimizzazione completata, si consiglia di riavviare il processo o il sistema</string>
     <string name="re_optimize_dex_failed">Ottimizzazione fallita</string>
     <string name="re_optimize_dex_optimizing">Ottimizzazione</string>
@@ -100,7 +103,7 @@
     <string name="reboot">Riavvia il sistema</string>
     <string name="fast_reboot">Riavvio veloce</string>
     <string name="reboot_message">Riavviare il sistema?\nIl dispositivo si riavvia subito e i dati non salvati vanno persi.</string>
-    <string name="fast_reboot_message">Riavvio rapido?\nTutte le app vengono chiuse e il sistema si riavvia senza spegnersi.</string>
+    <string name="fast_reboot_message">Riavvio rapido?\nViene terminato solo il processo zygote e il sistema riavvia il framework Android, chiudendo tutte le app.\nIl kernel resta in esecuzione, quindi è più veloce di un riavvio completo.</string>
     <string name="menu_versioninfo">Informazioni sulla versione</string>
     <string name="scope_version_info">Informazioni Versione</string>
     <string name="show_system_app">Mostra App di Sistema</string>
