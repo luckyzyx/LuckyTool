@@ -54,6 +54,7 @@ Entries for versions before `1.3.5_beta` are currently only available in the
 - COUI contour glow switch in the theme settings (on by default)
 - Keep seen notifications on the lock screen C16+ (@oenderg)
 - Remove the security warning dialog (oplus_secure_guard interception prompt) C17
+- Disable the VPN weak network monitor dialog C17
 
 #### Optimized
 

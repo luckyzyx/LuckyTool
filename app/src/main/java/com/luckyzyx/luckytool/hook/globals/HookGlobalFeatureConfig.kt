@@ -51,6 +51,11 @@ object HookGlobalFeatureConfig : YukiBaseHooker() {
                 put("oplus.software.radio.hfp_call_shared_not_support", false)
             }
 
+            //Source NAS OplusNetworkModule initNetworkAvailable VPN 弱网监控弹窗
+            if (preferences(ModulePrefs).getBoolean("disable_vpn_monitor_dialog", false)) {
+                put("oplus.software.radio.vpn_monitor", false)
+            }
+
             //Source SystemUI 强制启用高斯模糊
             if (preferences(ModulePrefs).getBoolean("force_enable_systemui_blur_feature", false)) {
                 put("oplus.software.display.osie_aisdr2hdr_support", false) //C12

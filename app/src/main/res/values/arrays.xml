@@ -47,6 +47,7 @@
         <item>com.oplus.audio.effectcenter</item>
         <item>com.oplus.appplatform</item>
         <item>com.oplus.eyeprotect</item>
+        <item>com.oplus.subsys</item>
         <item>com.oplus.mediacontroller</item>
         <item>com.oplus.exsystemservice</item>
         <item>com.oplus.keyguard.clock.base</item>

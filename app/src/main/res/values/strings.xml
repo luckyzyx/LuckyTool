@@ -210,6 +210,7 @@
     <string name="enable_full_brightness_refresh_rate_minimum_one">Enable full brightness refresh rate minimum 1</string>
     <string name="enable_full_brightness_refresh_rate_minimum_one_summary">Some models may conflict with Game Assistant, causing the screen to flicker.</string>
     <string name="disable_long_press_home_key_start_speech_asssist">Disable long press HOME key to start speech assistant</string>
+    <string name="disable_vpn_monitor_dialog">Disable VPN weak network monitor dialog</string>
     
     <!-- CorePatch -->
     <string name="ColorOSCorePatchTip">The official ColorOS installer needs to be used with Core Patch</string>

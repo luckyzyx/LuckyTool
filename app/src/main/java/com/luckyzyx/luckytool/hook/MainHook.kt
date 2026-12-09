@@ -59,6 +59,7 @@ import com.luckyzyx.luckytool.hook.hookers.HookSettings
 import com.luckyzyx.luckytool.hook.hookers.HookSmartSidebar
 import com.luckyzyx.luckytool.hook.hookers.HookSoundRecorder
 import com.luckyzyx.luckytool.hook.hookers.HookSpeechAssist
+import com.luckyzyx.luckytool.hook.hookers.HookSubsys
 import com.luckyzyx.luckytool.hook.hookers.HookSystemUI
 import com.luckyzyx.luckytool.hook.hookers.HookThemeStore
 import com.luckyzyx.luckytool.hook.hookers.HookUIEngine
@@ -124,6 +125,7 @@ import java.io.File
         "com.oplus.audio.effectcenter",
         "com.oplus.appplatform",
         "com.oplus.eyeprotect",
+        "com.oplus.subsys",
         "com.oplus.mediacontroller",
         "com.oplus.exsystemservice",
         "com.oplus.keyguard.clock.base",
@@ -236,6 +238,9 @@ class MainHook : YukiHookXposedModule {
 
         //护眼
         loadApp("com.oplus.eyeprotect", HookEyeProtect)
+
+        //子系统（NAS 网络增强模块宿主）
+        loadApp("com.oplus.subsys", HookSubsys)
 
         //主题商店
         loadApp("com.heytap.themestore", HookThemeStore)

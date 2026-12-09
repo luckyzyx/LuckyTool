@@ -207,6 +207,7 @@
     <string name="enable_full_brightness_refresh_rate_minimum_one">啟用全亮度刷新率最低為1</string>
     <string name="enable_full_brightness_refresh_rate_minimum_one_summary">部分機型可能會與遊戲助手衝突而導致閃屏</string>
     <string name="disable_long_press_home_key_start_speech_asssist">禁用長按HOME鍵啟動語音助手</string>
+    <string name="disable_vpn_monitor_dialog">禁用VPN弱網監控彈窗</string>
 
     <!-- CorePatch -->
     <string name="ColorOSCorePatchTip">ColorOS官方安裝器需要搭配核心破解使用</string>
