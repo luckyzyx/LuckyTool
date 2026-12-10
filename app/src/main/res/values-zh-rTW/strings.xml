@@ -312,6 +312,8 @@
     <string name="remove_notification_pin_number_limit">移除通知置頂數量限制</string>
     <string name="enable_keep_notification_when_app_stop">啟用應用停止時保留通知</string>
     <string name="enable_global_notification_simple_banner_mode">啟用全域性通知簡潔橫幅模式</string>
+    <string name="notification_icon_pack_enabled">通知圖示跟隨圖示包</string>
+    <string name="notification_icon_pack_enabled_summary">使用桌面目前圖示包為該應用程式繪製的圖示；切換圖示包後需重新啟動 System UI</string>
 
     <string name="remove_small_window_reply_whitelist">移除浮窗回覆白名單</string>
     <string name="set_small_window_reply_blacklist">設定浮窗回覆黑名單</string>

@@ -55,6 +55,7 @@ Entries for versions before `1.3.5_beta` are currently only available in the
 - Keep seen notifications on the lock screen C16+ (@oenderg)
 - Remove the security warning dialog (oplus_secure_guard interception prompt) C17
 - Disable the VPN weak network monitor dialog C17
+- Notification row icons follow the desktop icon pack C17
 
 #### Optimized
 

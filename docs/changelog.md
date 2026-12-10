@@ -56,6 +56,7 @@ in [TG Channel’s associated groups](https://t.me/LuckyTool)**
 - 锁屏保留已查看的通知 C16+ (@oenderg)
 - 移除安全警告弹窗（oplus_secure_guard 拦截提示）C17
 - 禁用 VPN 弱网监控弹窗 C17
+- 通知行内图标跟随桌面图标包 C17
 
 #### 优化
 

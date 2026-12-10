@@ -315,6 +315,8 @@
     <string name="remove_notification_pin_number_limit">Remove the limit on the number of pinned notifications</string>
     <string name="enable_keep_notification_when_app_stop">Enable keep notifications when the application stops</string>
     <string name="enable_global_notification_simple_banner_mode">Enable global notifications simple banner mode</string>
+    <string name="notification_icon_pack_enabled">Notification icon follows icon pack</string>
+    <string name="notification_icon_pack_enabled_summary">Use the icon the current desktop icon pack draws for the app; restart System UI after switching packs</string>
     
     <string name="remove_small_window_reply_whitelist">Remove small window reply whitelist</string>
     <string name="set_small_window_reply_blacklist">Set small window reply blacklist</string>

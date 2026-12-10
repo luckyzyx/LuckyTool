@@ -111,6 +111,13 @@ object StatusBarNotifyPage {
                     c.sendPrefsValue("system", "enable_global_notification_simple_banner_mode", v)
                 },
             )
+            if (osCode >= 40) {
+                switch(
+                    key = "notification_icon_pack_enabled",
+                    title = c.getString(R.string.notification_icon_pack_enabled),
+                    summary = c.getString(R.string.notification_icon_pack_enabled_summary),
+                )
+            }
         }
     }
 }
