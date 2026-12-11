@@ -4,7 +4,10 @@ import android.content.Context
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.test.core.app.ApplicationProvider
 import com.luckyzyx.luckytool.ui.theme.ColorMode
+import com.luckyzyx.luckytool.ui.theme.ThemeController
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -63,6 +66,47 @@ class ThemeUtilsTest {
         assertEquals(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM, ThemeUtils.nightModeFor(""))
         assertEquals(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM, ThemeUtils.nightModeFor("abc"))
         assertEquals(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM, ThemeUtils.nightModeFor("99"))
+    }
+
+    @Test
+    fun `legacy dark_theme values still carry amoled`() {
+        // 旧版把纯黑编码在 3 / 7 里：升级后开关缺省时仍是当时的观感
+        context.putString(SettingsPrefs, "dark_theme", "3")
+        assertTrue(ThemeController.getAppSettings(context).amoled)
+        context.putString(SettingsPrefs, "dark_theme", "7")
+        assertTrue(ThemeController.getAppSettings(context).amoled)
+        context.putString(SettingsPrefs, "dark_theme", "1")
+        assertFalse(ThemeController.getAppSettings(context).amoled)
+    }
+
+    @Test
+    fun `explicit amoled switch wins over the stored value`() {
+        context.putString(SettingsPrefs, "dark_theme", "3")
+        context.putBoolean(SettingsPrefs, ThemeController.KEY_DARK_AMOLED, false)
+        assertFalse(ThemeController.getAppSettings(context).amoled)
+
+        // 跟随系统也能纯黑：明暗与纯黑是两个独立的键
+        context.putString(SettingsPrefs, "dark_theme", "0")
+        context.putBoolean(SettingsPrefs, ThemeController.KEY_DARK_AMOLED, true)
+        val settings = ThemeController.getAppSettings(context)
+        assertEquals(ColorMode.SYSTEM, settings.colorMode)
+        assertTrue(settings.amoled)
+    }
+
+    @Test
+    fun `mode axis folds amoled and monet variants into three choices`() {
+        assertEquals(ColorMode.SYSTEM, ColorMode.SYSTEM.modeAxis)
+        assertEquals(ColorMode.SYSTEM, ColorMode.MONET_SYSTEM.modeAxis)
+        assertEquals(ColorMode.LIGHT, ColorMode.LIGHT.modeAxis)
+        assertEquals(ColorMode.LIGHT, ColorMode.MONET_LIGHT.modeAxis)
+        for (mode in listOf(
+            ColorMode.DARK,
+            ColorMode.DARK_AMOLED,
+            ColorMode.MONET_DARK,
+            ColorMode.MONET_DARK_AMOLED
+        )) {
+            assertEquals(mode.name, ColorMode.DARK, mode.modeAxis)
+        }
     }
 
     @Test

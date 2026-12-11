@@ -67,7 +67,7 @@ fun ColorMode.resolveDarkTheme(): Boolean = when {
  * - dynamicColor 开启且 Android 12+ 时以系统 primary 为种子动态取色；
  * - 否则使用自定义主题色（key_color）或默认种子色（0xFF6750A4）；
  * - palette_style / color_spec 偏好控制取色风格与色彩规格，SPEC_2025 在不支持的风格上回退 SPEC_2021；
- * - AMOLED 模式（ColorMode.DARK_AMOLED）下所有背景槽位纯黑；
+ * - 深色纯黑开关（dark_theme_amoled）在深色下把所有背景槽位改成纯黑；
  * - 主题切换时全色板弹性动画过渡，并同步系统栏前景色。
  */
 @Composable
@@ -82,7 +82,7 @@ fun MaterialAppTheme(
     val colorScheme = rememberAppColorScheme(
         seedColor = seedColor,
         isDark = darkTheme,
-        isAmoled = colorMode.isAmoled,
+        isAmoled = appSettings.amoled && darkTheme,
         style = appSettings.paletteStyle,
         specVersion = appSettings.colorSpec,
     )

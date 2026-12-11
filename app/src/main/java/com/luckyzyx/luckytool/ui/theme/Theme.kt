@@ -23,6 +23,7 @@ import com.materialkolor.dynamiccolor.ColorSpec
  * 24a68742b「修改暗黑模式配置的存储值」），4-7 为动态取色(Monet)的同义变体，规则为
  * 「非 Monet 值 + 4」（4 跟随系统 / 5 深色 / 6 浅色 / 7 深色 AMOLED）。
  * 因此升级不会改变既有观感：旧版存下的「总是开启(1)」仍解析为深色。
+ * 3 / 7 只为存量兼容而保留，这一版起不再写入：纯黑与明暗分开存，见 [ThemeController.KEY_DARK_AMOLED]。
  *
  * 该取值表同时被 [com.luckyzyx.luckytool.utils.ThemeUtils] 用于设置 Activity 的
  * DayNight 模式。两侧必须保持同一明暗：Compose 界面为深色而平台主题为浅色时，
@@ -46,13 +47,21 @@ enum class ColorMode(val value: Int) {
     val isDark: Boolean
         get() = this == DARK || this == MONET_DARK || this == DARK_AMOLED || this == MONET_DARK_AMOLED
 
-    /** 是否为 AMOLED 纯黑深色 */
+    /** 存量取值里是否编码了 AMOLED 纯黑（3 / 7）；运行期是否纯黑看 [AppSettings.amoled] */
     val isAmoled: Boolean
         get() = this == DARK_AMOLED || this == MONET_DARK_AMOLED
 
     /** 是否走动态取色（Follow system color）分支 */
     val isMonet: Boolean
         get() = this == MONET_SYSTEM || this == MONET_LIGHT || this == MONET_DARK || this == MONET_DARK_AMOLED
+
+    /** 明暗三档轴：跟随系统 / 浅色 / 深色；深色的各种存量取值（AMOLED、Monet）都折算到深色 */
+    val modeAxis: ColorMode
+        get() = when {
+            isSystem -> SYSTEM
+            isDark -> DARK
+            else -> LIGHT
+        }
 
     /** 去动态取色：保留明暗与 AMOLED 语义 */
     fun toNonMonetMode(): ColorMode = when (this) {
@@ -97,6 +106,8 @@ fun ColorSpec.SpecVersion.effectiveFor(style: PaletteStyle): ColorSpec.SpecVersi
 /** 主题相关的应用设置快照 */
 data class AppSettings(
     val colorMode: ColorMode = ColorMode.SYSTEM,
+    /** 深色下是否使用 AMOLED 纯黑；明暗实际为浅色时不起作用 */
+    val amoled: Boolean = false,
     /** 0 表示跟随系统取色 */
     val keyColor: Int = 0,
     val paletteStyle: PaletteStyle = PaletteStyle.TonalSpot,
@@ -120,6 +131,9 @@ object ThemeController {
     /** COUI 线轮廓光开关：控制组件表面描边与内光晕，不影响模糊、材质与外投影。 */
     const val KEY_COUI_CONTOUR_GLOW = "coui_contour_glow"
 
+    /** 深色纯黑开关：与明暗分开存，跟随系统时同样生效；旧版把 AMOLED 编码在 dark_theme 的 3 / 7 里。 */
+    const val KEY_DARK_AMOLED = "dark_theme_amoled"
+
     fun getUiMode(context: Context): UiMode = UiMode.fromValue(
         context.getString(SettingsPrefs, KEY_UI_MODE, UiMode.DEFAULT_VALUE)
     ).coerceAvailable()
@@ -135,6 +149,8 @@ object ThemeController {
         val colorMode = ColorMode.fromValue(
             context.getString(SettingsPrefs, "dark_theme", "0").toIntOrNull() ?: 0
         )
+        // 键缺失时回落存量取值：旧版把 AMOLED 编进 dark_theme 的 3 / 7，升级后开关仍是当时的观感
+        val amoled = context.getBoolean(SettingsPrefs, KEY_DARK_AMOLED, colorMode.isAmoled)
         val keyColor = context.getInt(SettingsPrefs, "key_color", 0)
         val paletteStyle = PaletteStyle.entries.firstOrNull {
             it.name == context.getString(
@@ -156,6 +172,7 @@ object ThemeController {
         val couiContourGlow = context.getBoolean(SettingsPrefs, KEY_COUI_CONTOUR_GLOW, true)
         return AppSettings(
             colorMode = colorMode,
+            amoled = amoled,
             keyColor = keyColor,
             paletteStyle = paletteStyle,
             colorSpec = colorSpec,

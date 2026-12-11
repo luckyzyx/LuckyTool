@@ -75,6 +75,7 @@ in [TG Channel’s associated groups](https://t.me/LuckyTool)**
 
 - 排序面板的反转改为标题行开关，长语种译文不再把开关挤出屏幕
 - 捐赠列表排序与搜索命中解密缓存，不再每次重读文件
+- 暗色模式拆成明暗三选一与深色纯黑开关，跟随系统时也能用 AMOLED
 
 #### 修复
 
