@@ -26,6 +26,8 @@
     <string name="dark_theme_on">Always on</string>
     <string name="dark_theme_follow_system" translatable="false">@string/follow_system</string>
     <string name="dark_theme_on_amoled">Deep dark (AMOLED)</string>
+    <string name="dark_theme_deep_black">Pure black in dark mode</string>
+    <string name="dark_theme_deep_black_summary">Use pure black for dark backgrounds (AMOLED). Also applies when following the system; no effect in light mode.</string>
     <string name="theme_palette">Theme palette</string>
     <string name="theme_palette_summary">Theme color, palette style and color spec</string>
     <string name="theme_color_title">Theme color</string>
@@ -1035,6 +1037,8 @@
     <string name="remove_game_voice_changer_whitelist">Remove game voice changer whitelist</string>
     <string name="remove_game_assistant_temperature_detection">Remove Game Assistant temperature detection</string>
     <string name="remove_game_assistant_temperature_detection_summary">Mainly solves the problem of excessive temperature in X mode</string>
+    <string name="disable_game_volume_bar_takeover">Disable game assistant volume bar takeover</string>
+    <string name="disable_game_volume_bar_takeover_summary">Volume keys in games go back to the system volume bar; the game assistant no longer shows its own volume panel</string>
     <string name="custom_barrage_notification_whitelist">Custom barrage notification whitelist</string>
     <string name="custom_barrage_notification_whitelist_message">Add applications based on the original whitelist</string>
     

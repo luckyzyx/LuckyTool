@@ -6,6 +6,7 @@ import com.luckyzyx.luckytool.hook.scopes.games.CloudConditionFeature
 import com.luckyzyx.luckytool.hook.scopes.games.CompetitionModeSound
 import com.luckyzyx.luckytool.hook.scopes.games.CustomBarrageNotificationWhitelist
 import com.luckyzyx.luckytool.hook.scopes.games.CustomMediaPlayerSupport
+import com.luckyzyx.luckytool.hook.scopes.games.DisableGameVolumeBarTakeover
 import com.luckyzyx.luckytool.hook.scopes.games.DisableGameVolumeBarThicknessEffect
 import com.luckyzyx.luckytool.hook.scopes.games.EnableDeveloperPage
 import com.luckyzyx.luckytool.hook.scopes.games.EnableGameRunInBackground
@@ -86,6 +87,10 @@ object HookOplusGames : YukiBaseHooker() {
         //移除游戏助手工具推荐卡片
         if (!isNew && preferences(ModulePrefs).getBoolean("remove_tool_recommendation_card")) {
             if ((appVer?.versionCode ?: 0) >= 90000000) loadHooker(RemoveToolRecommendationCard)
+        }
+        //禁用游戏助手音量条接管
+        if (preferences(ModulePrefs).getBoolean("disable_game_volume_bar_takeover", false)) {
+            loadHooker(DisableGameVolumeBarTakeover)
         }
         //音量条百分比显示
         if (preferences(ModulePrefs).getBoolean("enable_volume_bar_percent_display", false)) {

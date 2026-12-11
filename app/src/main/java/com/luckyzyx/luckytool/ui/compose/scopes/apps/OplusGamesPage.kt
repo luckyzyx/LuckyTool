@@ -240,6 +240,11 @@ object OplusGamesPage {
                 key = "enable_x_mode_feature",
                 title = c.getString(R.string.enable_x_mode_feature),
             )
+            switch(
+                key = "disable_game_volume_bar_takeover",
+                title = c.getString(R.string.disable_game_volume_bar_takeover),
+                summary = c.getString(R.string.disable_game_volume_bar_takeover_summary),
+            )
             if (!isNew) {
                 switch(
                     key = "enable_gt_mode_feature",

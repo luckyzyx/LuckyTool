@@ -23,6 +23,8 @@
     <string name="dark_theme_off">总是关闭</string>
     <string name="dark_theme_on">总是开启</string>
     <string name="dark_theme_on_amoled">深色（AMOLED 纯黑）</string>
+    <string name="dark_theme_deep_black">深色使用纯黑（AMOLED）</string>
+    <string name="dark_theme_deep_black_summary">深色模式下背景换成纯黑；「跟随系统」时同样生效，浅色模式下无影响</string>
     <string name="theme_palette">主题配色</string>
     <string name="theme_palette_summary">主题色、调色风格与色彩规格</string>
     <string name="theme_color_title">主题色</string>
@@ -914,6 +916,8 @@
     <string name="remove_game_voice_changer_whitelist">移除游戏变声白名单</string>
     <string name="remove_game_assistant_temperature_detection">移除游戏助手温度检测</string>
     <string name="remove_game_assistant_temperature_detection_summary">主要解决在 X 模式中温度过高问题</string>
+    <string name="disable_game_volume_bar_takeover">禁用游戏助手音量条接管</string>
+    <string name="disable_game_volume_bar_takeover_summary">游戏内按音量键回到系统音量条，游戏助手不再弹出自己的音量面板</string>
     <string name="custom_barrage_notification_whitelist">自定义弹幕通知白名单</string>
     <string name="custom_barrage_notification_whitelist_message">在原有白名单的基础上添加应用</string>
     <!--CloudService-->
