@@ -74,7 +74,8 @@ internal interface DialogStyle {
      *
      * [maxLines] > 1 时两条线都换成可换行的多行输入框；COUI 库自带的输入弹窗只有单行，
      * 多行由通用弹窗外壳承载，因此多行下没有清空键。
-     * [clearContentDescription] 是 COUI 线单行输入框清空键的无障碍描述，material 线与多行用不上。
+     * [clearContentDescription] 是 COUI 线单行输入框清空键的无障碍描述，material 线与多行用不上；
+     * 省略时用通用的「清除」，不需要每处调用都传。
      */
     @Composable
     fun Input(

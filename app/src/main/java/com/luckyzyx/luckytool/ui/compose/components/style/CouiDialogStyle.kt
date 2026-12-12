@@ -16,6 +16,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -30,6 +31,7 @@ import com.itos.coui.shape.CouiShape
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text as CouiText
 import com.itos.coui.theme.CouiTheme
+import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.ui.compose.components.DialogStyle
 import com.luckyzyx.luckytool.ui.compose.components.coui.CouiAlertDialog
 import com.luckyzyx.luckytool.ui.compose.components.coui.CouiProgressDialog
@@ -161,8 +163,8 @@ internal object CouiDialogStyle : DialogStyle {
                 style = CouiDialogActionStyle.Primary,
                 colors = CouiDialogDefaults.primaryActionColors(CouiTheme.colorScheme.accent),
             ),
-            // 省略时库给中英双语默认文案；调用方没给描述时传空串，清空键仍可用，只是没有朗读文本
-            clearContentDescription = clearContentDescription.orEmpty(),
+            // 库要求清空键的无障碍描述非空，空串会直接抛 IllegalArgumentException；调用方没给时退回通用「清除」
+            clearContentDescription = clearContentDescription ?: stringResource(R.string.clear),
             title = title,
             message = message,
             placeholder = hint,
