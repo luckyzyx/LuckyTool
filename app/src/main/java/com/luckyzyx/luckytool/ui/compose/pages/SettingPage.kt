@@ -11,11 +11,16 @@ import android.provider.OpenableColumns
 import android.util.ArraySet
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContract
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.Delete
@@ -26,26 +31,36 @@ import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.SaveAlt
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.SystemUpdateAlt
 import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material.icons.rounded.Update
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.lucide.R as LucideR
 import com.itos.coui.dialog.CouiDialogAction
 import com.itos.coui.dialog.CouiDialogActionStyle
@@ -58,11 +73,14 @@ import com.luckyzyx.luckytool.ui.compose.components.ChoiceItem
 import com.luckyzyx.luckytool.ui.compose.components.ConfirmDialog
 import com.luckyzyx.luckytool.ui.compose.components.DataResultDialog
 import com.luckyzyx.luckytool.ui.compose.components.LocalPageTopInset
+import com.luckyzyx.luckytool.ui.compose.components.PageScaffold
 import com.luckyzyx.luckytool.ui.compose.components.PageScreen
 import com.luckyzyx.luckytool.ui.compose.components.PrefIcon
 import com.luckyzyx.luckytool.ui.compose.components.PrefRowChevron
+import com.luckyzyx.luckytool.ui.compose.components.UpdateDialogHost
+import com.luckyzyx.luckytool.ui.compose.components.UpdateStage
 import com.luckyzyx.luckytool.ui.compose.components.coui.CouiAlertDialog
-import com.luckyzyx.luckytool.ui.compose.components.PageScaffold
+import com.luckyzyx.luckytool.ui.compose.components.currentDialogStyle
 import com.luckyzyx.luckytool.ui.theme.ThemeController
 import com.luckyzyx.luckytool.ui.theme.ThemePrefs
 import com.luckyzyx.luckytool.ui.theme.UiMode
@@ -73,17 +91,22 @@ import com.luckyzyx.luckytool.utils.FileUtils
 import com.luckyzyx.luckytool.utils.IntentPrefs
 import com.luckyzyx.luckytool.utils.LogUtils
 import com.luckyzyx.luckytool.utils.ModulePrefs
+import com.luckyzyx.luckytool.utils.NetProxy
 import com.luckyzyx.luckytool.utils.OtherPrefs
 import com.luckyzyx.luckytool.utils.PrefState
 import com.luckyzyx.luckytool.utils.PrefsTarget
 import com.luckyzyx.luckytool.utils.SettingsPrefs
+import com.luckyzyx.luckytool.utils.UpdateSources
+import com.luckyzyx.luckytool.utils.UpdateUtils
 import com.luckyzyx.luckytool.utils.backupAllPrefs
 import com.luckyzyx.luckytool.utils.base64Decode
 import com.luckyzyx.luckytool.utils.base64Encode
 import com.luckyzyx.luckytool.utils.clearAllPrefs
 import com.luckyzyx.luckytool.utils.formatDate
+import com.luckyzyx.luckytool.utils.formatDateTimeMillis
 import com.luckyzyx.luckytool.utils.getOSVersionCode
 import com.luckyzyx.luckytool.utils.getOSVersionName
+import com.luckyzyx.luckytool.utils.getVersionCode
 import com.luckyzyx.luckytool.utils.isZh
 import com.luckyzyx.luckytool.utils.openUrl
 import com.luckyzyx.luckytool.utils.prefsData
@@ -139,6 +162,48 @@ fun SettingPage(activity: MainActivity, onOpenTheme: () -> Unit = {}) {
     var showBackupDialog by remember { mutableStateOf(false) }
     var showClearDialog by remember { mutableStateOf(false) }
     var showFeedbackDialog by remember { mutableStateOf(false) }
+    // 更新分区：检测与下载源刷新各有一份忙碌态，互不阻塞
+    var checkingUpdate by remember { mutableStateOf(false) }
+    var updateStage by remember { mutableStateOf<UpdateStage?>(null) }
+    var showSourcesDialog by remember { mutableStateOf(false) }
+    var sourcesBusy by remember { mutableStateOf(false) }
+    // 下载源刷新成功后自增，让「下载源」行的摘要重新取一次清单
+    var sourcesVersion by remember { mutableStateOf(0) }
+    // 下载源测速：结果按源名记毫秒，键进了表就是测完了，值为 null 表示这条连不上
+    var speedResult by remember { mutableStateOf<Map<String, Long?>>(emptyMap()) }
+    // 代理分项编辑：null 表示没在编辑；代理模式走 prefs 流，切换后立刻决定要不要显示分项
+    var proxyField by remember { mutableStateOf<String?>(null) }
+    var proxyDraft by remember { mutableStateOf("") }
+    val proxyMode by settings.stringFlow(NetProxy.KEY_MODE, NetProxy.DEFAULT_MODE)
+        .collectAsStateWithLifecycle()
+    var lastCheckAt by remember { mutableStateOf(settings.getLong(KEY_LAST_UPDATE_CHECK, 0L)) }
+    // 检测结果的 toast 在非 Composable 的函数里用，先在这里取一次
+    val checkUpdateLatestText = stringResource(R.string.check_update_latest)
+    val checkUpdateFailedText = stringResource(R.string.check_update_failed)
+
+    // 手动检测：忽略缓存与「自动检测」开关——开关只管进主页时要不要查，点这一下是明确意图。
+    // 有更新就直接弹更新日志，没有更新只提示一句，免得弹空窗。
+    fun checkUpdateNow() {
+        if (checkingUpdate) return
+        checkingUpdate = true
+        UpdateUtils(context).checkUpdate(
+            force = true,
+            onFailed = {
+                checkingUpdate = false
+                context.showToast(checkUpdateFailedText)
+            },
+        ) { info ->
+            checkingUpdate = false
+            val now = System.currentTimeMillis()
+            settings.set(KEY_LAST_UPDATE_CHECK, now)
+            lastCheckAt = now
+            if (info.fileName.isEmpty() || info.downloadUrl.isEmpty() || getVersionCode >= info.code) {
+                context.showToast(checkUpdateLatestText)
+            } else {
+                updateStage = UpdateStage.Changelog(info)
+            }
+        }
+    }
 
     PageScaffold(
         title = stringResource(R.string.nav_setting),
@@ -164,6 +229,38 @@ fun SettingPage(activity: MainActivity, onOpenTheme: () -> Unit = {}) {
             val themePaletteSummary = stringResource(R.string.theme_palette_summary)
             val autoCheckUpdateTitle = stringResource(R.string.auto_check_update)
             val autoCheckUpdateSummary = stringResource(R.string.auto_check_update_summary)
+            val updateSettingsTitle = stringResource(R.string.update_settings_title)
+            val checkUpdateNowTitle = stringResource(R.string.check_update_now)
+            val checkUpdateNeverText = stringResource(R.string.check_update_never)
+            val proxyModeTitle = stringResource(R.string.proxy_mode_title)
+            val proxyModeSummary = stringResource(R.string.proxy_mode_summary)
+            val proxyModeSystem = stringResource(R.string.proxy_mode_system)
+            val proxyModeOff = stringResource(R.string.proxy_mode_off)
+            val proxyModeManual = stringResource(R.string.proxy_mode_manual)
+            val proxyTypeTitle = stringResource(R.string.proxy_type_title)
+            val proxyHostTitle = stringResource(R.string.proxy_host_title)
+            val proxyPortTitle = stringResource(R.string.proxy_port_title)
+            val proxyUserTitle = stringResource(R.string.proxy_user_title)
+            val proxyPasswordTitle = stringResource(R.string.proxy_password_title)
+            val downloadSourcesTitle = stringResource(R.string.download_sources_title)
+            val downloadSourcesBuiltin = stringResource(R.string.download_sources_builtin)
+            val downloadSourcesRemote = stringResource(R.string.download_sources_remote)
+            val notSetText = stringResource(R.string.not_set)
+            val lastCheckSummary = stringResource(
+                R.string.check_update_last,
+                if (lastCheckAt <= 0L) {
+                    checkUpdateNeverText
+                } else {
+                    formatDateTimeMillis("yyyy-MM-dd HH:mm", lastCheckAt) ?: checkUpdateNeverText
+                },
+            )
+            // 刷新下载源后 sourcesVersion 变了就重新取一次清单
+            val activeSources = remember(sourcesVersion) { UpdateSources.active(context) }
+            val downloadSourcesSummary = stringResource(
+                R.string.download_sources_summary,
+                if (UpdateSources.isRemote(context)) downloadSourcesRemote else downloadSourcesBuiltin,
+                activeSources.size,
+            )
             val biometricUnlockTitle = stringResource(R.string.enable_biometric_unlock_verification)
             val tileAutoStartTitle = stringResource(R.string.tile_auto_start)
             val tileAutoStartSummary = stringResource(R.string.tile_auto_start_summary)
@@ -228,8 +325,10 @@ fun SettingPage(activity: MainActivity, onOpenTheme: () -> Unit = {}) {
                     )
 
                 }
-                // ---------------- 其他 ----------------
-                group {
+                // ---------------- 更新 ----------------
+                // 自动检测 / 立即检测 / 网络代理 / 下载源集中成一组：它们只服务「检测与下载更新」这一条链，
+                // 散进「其他」里会让用户找下载源时先翻遍整页设置
+                group(title = updateSettingsTitle) {
                     switch(
                         key = "auto_check_update",
                         title = autoCheckUpdateTitle,
@@ -237,6 +336,87 @@ fun SettingPage(activity: MainActivity, onOpenTheme: () -> Unit = {}) {
                         default = true,
                         leading = { PrefIcon(Icons.Rounded.SystemUpdate, painter = painterResource(LucideR.drawable.lucide_ic_refresh_cw)) },
                     )
+                    click(
+                        title = checkUpdateNowTitle,
+                        summary = lastCheckSummary,
+                        enabled = !checkingUpdate,
+                        leading = { PrefIcon(Icons.Rounded.Update, painter = painterResource(LucideR.drawable.lucide_ic_refresh_cw)) },
+                        value = "",
+                        trailing = {
+                            if (checkingUpdate) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                )
+                            } else {
+                                PrefRowChevron()
+                            }
+                        },
+                        onClick = { checkUpdateNow() },
+                    )
+                    // 代理只用于本模块发出的请求（检测更新与下载安装包），不改系统代理
+                    list(
+                        key = NetProxy.KEY_MODE,
+                        title = proxyModeTitle,
+                        entries = arrayOf(proxyModeSystem, proxyModeOff, proxyModeManual),
+                        entryValues = arrayOf(
+                            NetProxy.MODE_SYSTEM,
+                            NetProxy.MODE_OFF,
+                            NetProxy.MODE_MANUAL,
+                        ),
+                        default = NetProxy.DEFAULT_MODE,
+                        summary = proxyModeSummary,
+                        leading = { PrefIcon(Icons.Rounded.Speed, painter = painterResource(LucideR.drawable.lucide_ic_signal)) },
+                        // 改完就地重建 OkHttpClient，之后发起的检测与下载直接用新代理
+                        onChange = { NetProxy.apply(context) },
+                    )
+                    if (proxyMode == NetProxy.MODE_MANUAL) {
+                        list(
+                            key = NetProxy.KEY_TYPE,
+                            title = proxyTypeTitle,
+                            entries = arrayOf("HTTP", "SOCKS"),
+                            entryValues = arrayOf(NetProxy.TYPE_HTTP, NetProxy.TYPE_SOCKS),
+                            default = NetProxy.DEFAULT_TYPE,
+                            leading = { PrefIcon(Icons.Rounded.Settings, painter = painterResource(LucideR.drawable.lucide_ic_sliders_horizontal)) },
+                            onChange = { NetProxy.apply(context) },
+                        )
+                        // 主机 / 端口 / 账号密码统一走输入弹窗：值写回 prefs 后立刻重建 OkHttpClient
+                        listOf(
+                            proxyHostTitle to NetProxy.KEY_HOST,
+                            proxyPortTitle to NetProxy.KEY_PORT,
+                            proxyUserTitle to NetProxy.KEY_USER,
+                            proxyPasswordTitle to NetProxy.KEY_PASSWORD,
+                        ).forEach { (title, key) ->
+                            val stored = settings.getString(key).orEmpty()
+                            click(
+                                title = title,
+                                summary = when {
+                                    stored.isEmpty() -> notSetText
+                                    // 密码不明文回显：改密码就是重新输入一遍
+                                    key == NetProxy.KEY_PASSWORD -> "••••••"
+                                    else -> stored
+                                },
+                                leading = { PrefIcon(Icons.Rounded.Settings, painter = painterResource(LucideR.drawable.lucide_ic_sliders_horizontal)) },
+                                value = "",
+                                trailing = { PrefRowChevron() },
+                                onClick = {
+                                    proxyDraft = stored
+                                    proxyField = key
+                                },
+                            )
+                        }
+                    }
+                    click(
+                        title = downloadSourcesTitle,
+                        summary = downloadSourcesSummary,
+                        leading = { PrefIcon(Icons.Rounded.SystemUpdateAlt, painter = painterResource(LucideR.drawable.lucide_ic_hard_drive_download)) },
+                        value = "",
+                        trailing = { PrefRowChevron() },
+                        onClick = { showSourcesDialog = true },
+                    )
+                }
+                // ---------------- 其他 ----------------
+                group {
                     if (deviceSecure) {
                         switch(
                             key = "enable_biometric_unlock_verification",
@@ -343,6 +523,103 @@ fun SettingPage(activity: MainActivity, onOpenTheme: () -> Unit = {}) {
             }
         }
         scopeContent()
+    }
+
+    // 更新对话框与主页共用同一套流转（更新日志 → 已下载），设置页不额外区分开发版
+    UpdateDialogHost(context, stage = updateStage) { updateStage = it }
+
+    if (showSourcesDialog) {
+        val sourceList = UpdateSources.active(context)
+        // 摘要只讲清这一份清单从哪来、有几条；模板太长，逐条摊进正文会把弹窗撑成一屏网址
+        val sourcesSummary = stringResource(
+            R.string.download_sources_summary,
+            stringResource(
+                if (UpdateSources.isRemote(context)) R.string.download_sources_remote
+                else R.string.download_sources_builtin
+            ),
+            sourceList.size,
+        )
+        // 打开弹窗或刷新完清单后自动测一遍：用户要的比较依据就在这一屏上，按钮位留给「刷新」和「关闭」
+        LaunchedEffect(showSourcesDialog, sourcesVersion) {
+            // 先清掉上一次的数字，免得重测期间旧值还挂在屏幕上冒充新结果
+            speedResult = emptyMap()
+            // 刷新会重跑这一块，上一次还没回来的慢源不能再往新结果里写
+            val runId = sourcesVersion
+            // 回来一条补一条：进了表就是测完了，值为 null 表示这条连不上
+            UpdateSources.speedTest(
+                sourceList,
+                onSource = { name, cost ->
+                    if (runId == sourcesVersion) speedResult = speedResult + (name to cost)
+                },
+            )
+        }
+        val speedFailedText = stringResource(R.string.download_sources_speed_failed)
+        currentDialogStyle().Alert(
+            onDismissRequest = { showSourcesDialog = false },
+            title = stringResource(R.string.download_sources_title),
+            message = sourcesSummary,
+            confirmLabel = stringResource(R.string.refresh),
+            confirmEnabled = !sourcesBusy,
+            onConfirm = {
+                sourcesBusy = true
+                // force：手动刷新就是要真的联网，不吃 24 小时的缓存
+                UpdateSources.refresh(context, force = true) { _, fetched ->
+                    sourcesBusy = false
+                    if (fetched) sourcesVersion++
+                    context.showToast(
+                        context.getString(
+                            if (fetched) R.string.download_sources_refresh_done
+                            else R.string.download_sources_refresh_failed
+                        ),
+                    )
+                }
+            },
+            secondaryLabel = stringResource(R.string.close),
+            onSecondary = { showSourcesDialog = false },
+        ) {
+            if (sourcesBusy) {
+                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+            }
+            // 只列名字和耗时：名字和下载源菜单一一对应，模板留给远端清单本身；耗时只在本机此刻有意义，刷新即重测
+            // 每条源回来就当场换成数字，不必等最慢的那条；耗时固定落在行的右端，数字不会跑到名字后面
+            sourceList.forEach { source ->
+                // null 表示这条还没测回来（右端转圈），测完了给耗时或失败文案
+                val value = if (!speedResult.containsKey(source.name)) null
+                else speedResult[source.name]?.let { "$it ms" } ?: speedFailedText
+                SourceSpeedRow(name = source.name, value = value)
+            }
+            // 最快的那条单独提一句：放在列表下面，免得它每变一次就把上面的行整体推一下
+            speedResult.entries.mapNotNull { entry -> entry.value?.let { entry.key to it } }
+                .minByOrNull { it.second }
+                ?.let { (name, cost) ->
+                    currentDialogStyle().BodyText(
+                        stringResource(R.string.download_sources_fastest, name, cost),
+                        Modifier,
+                    )
+                }
+        }
+    }
+
+    proxyField?.let { key ->
+        currentDialogStyle().Input(
+            title = when (key) {
+                NetProxy.KEY_HOST -> stringResource(R.string.proxy_host_title)
+                NetProxy.KEY_PORT -> stringResource(R.string.proxy_port_title)
+                NetProxy.KEY_USER -> stringResource(R.string.proxy_user_title)
+                else -> stringResource(R.string.proxy_password_title)
+            },
+            value = proxyDraft,
+            onValueChange = { proxyDraft = it },
+            onDismissRequest = { proxyField = null },
+            confirmLabel = stringResource(R.string.save),
+            onConfirm = {
+                settings.set(key, proxyDraft.trim())
+                // 主机 / 端口 / 账号密码都参与 OkHttpClient 构建，写完立刻生效
+                NetProxy.apply(context)
+                proxyField = null
+            },
+            keyboardType = if (key == NetProxy.KEY_PORT) KeyboardType.Number else KeyboardType.Text,
+        )
     }
 
     if (showDonateList) {
@@ -754,3 +1031,37 @@ private data class DataResult(
 
 /** 备份目录（外部存储相对路径）：只用来预设文件选择器打开的位置，真实落点由用户在选择器里确认 */
 private const val DOWNLOAD_TOOL_DIR = "Download/LuckyTool"
+
+/** 上次手动检测更新的时间（毫秒），只用来给设置页的「立即检测」行显示时间 */
+private const val KEY_LAST_UPDATE_CHECK = "last_update_check"
+
+/**
+ * 下载源的一行：源名贴左、耗时贴右，测速还没回来的那条在右端转圈。
+ *
+ * 右列从右边缘往左量，转圈和耗时占同一处：测完换成数字时行内容不会整体挪位，
+ * 也不会像拼成一串那样把耗时挤到名字后面。
+ */
+@Composable
+private fun SourceSpeedRow(name: String, value: String?, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // 左列留 weight 占满剩余宽度，右列的位置才由右边缘决定；源名本身不要撑满，撑满会被正文样式居中
+        Box(modifier = Modifier.weight(1f)) {
+            currentDialogStyle().BodyText(name, Modifier)
+        }
+        Box(
+            modifier = Modifier.widthIn(min = 88.dp),
+            contentAlignment = Alignment.CenterEnd,
+        ) {
+            if (value == null) {
+                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+            } else {
+                currentDialogStyle().BodyText(value, Modifier)
+            }
+        }
+    }
+}

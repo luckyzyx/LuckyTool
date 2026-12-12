@@ -56,6 +56,9 @@ Entries for versions before `1.3.5_beta` are currently only available in the
 - Remove the security warning dialog (oplus_secure_guard interception prompt) C17
 - Disable the VPN weak network monitor dialog C17
 - Notification row icons follow the desktop icon pack C17
+- Configurable download sources: a built-in list overridden by a remote list, with a per-source speed test
+- Built-in network proxy (follow system / direct / manual, HTTP and SOCKS5 authentication)
+- New "Update" section in Settings: check for updates on demand
 
 #### Optimized
 
@@ -74,6 +77,8 @@ Entries for versions before `1.3.5_beta` are currently only available in the
 - The reverse toggle in the sort panel now sits in the title row, so long translations no longer push it off screen
 - Donation list sorting and searching reuse the decoded data instead of re-reading the file
 - Split the dark mode choice into light / dark / follow-system plus a separate pure-black (AMOLED) switch, so following the system can use pure black too
+- Update check now parses the release with a cache: only uploaded APK assets, verified by SHA-256, falling back to the cached release silently on failure
+- Update dialogs follow the COUI style, download sources are chosen from a popup menu, and the download progress is drawn on the "Update now" button
 
 #### Fixed
 

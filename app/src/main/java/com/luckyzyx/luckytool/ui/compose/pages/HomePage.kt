@@ -28,6 +28,8 @@ import com.luckyzyx.luckytool.ui.activity.MainActivity
 import com.luckyzyx.luckytool.ui.compose.components.ActionListDialog
 import com.luckyzyx.luckytool.ui.compose.components.ChoiceItem
 import com.luckyzyx.luckytool.ui.compose.components.MainPageActivationEffect
+import com.luckyzyx.luckytool.ui.compose.components.UpdateDialogHost
+import com.luckyzyx.luckytool.ui.compose.components.UpdateStage
 import com.luckyzyx.luckytool.ui.compose.components.currentDialogStyle
 import com.luckyzyx.luckytool.ui.service.XposedServiceBridge
 import com.luckyzyx.luckytool.ui.shell.ShellBadgeState
@@ -39,10 +41,6 @@ import com.luckyzyx.luckytool.utils.DonateUtils
 import com.luckyzyx.luckytool.utils.PrefState
 import com.luckyzyx.luckytool.utils.RestartMenuUtils
 import com.luckyzyx.luckytool.utils.SettingsPrefs
-import com.luckyzyx.luckytool.utils.UpdateChangelogDialog
-import com.luckyzyx.luckytool.utils.UpdateDownloadProgressDialog
-import com.luckyzyx.luckytool.utils.UpdateDownloadSourceDialog
-import com.luckyzyx.luckytool.utils.UpdateDownloadedDialog
 import com.luckyzyx.luckytool.utils.UpdateUtils
 import com.luckyzyx.luckytool.utils.copyStr
 import com.luckyzyx.luckytool.utils.getDeviceInfoEntries
@@ -56,7 +54,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 
 /**
  * 主页数据与操作入口，展示层按当前主题使用对应的原生组件。
@@ -116,6 +113,8 @@ fun HomePage(activity: MainActivity, isCurrentPage: Boolean = true) {
     fun checkForUpdates() {
         if (!settings.getBoolean("auto_check_update", true)) return
         UpdateUtils(activity, isDev).checkUpdate { info ->
+            // 没有安装包的发布给不出可点的下载入口，当作没有更新处理
+            if (info.fileName.isEmpty() || info.downloadUrl.isEmpty()) return@checkUpdate
             // 只留存发布信息，长按状态卡是否可用在展示侧按当前 isDev 现场判定
             latestUpdate = info
             // 导航角标：有新版本时在「主页」tab 上提示（受主题页的导航角标开关控制）
@@ -279,39 +278,8 @@ fun HomePage(activity: MainActivity, isCurrentPage: Boolean = true) {
         DonateUtils.DonateQRDialog(showQrType) { showQrType = -1 }
     }
 
-    when (val stage = updateStage) {
-        null -> Unit
-        is UpdateStage.Changelog -> UpdateChangelogDialog(
-            context, stage.info, isDev,
-            onDismiss = { updateStage = null },
-            onDownload = {
-                val apkFile = UpdateUtils(context).prepareApkFile(stage.info.fileName)
-                updateStage = if (apkFile.exists()) {
-                    UpdateStage.Downloaded(stage.info, apkFile)
-                } else {
-                    UpdateStage.Source(stage.info, apkFile)
-                }
-            },
-        )
-        is UpdateStage.Source -> UpdateDownloadSourceDialog(
-            context, stage.info.downloadUrl, isDev,
-            onDismiss = { updateStage = null },
-            onSelect = { url -> updateStage = UpdateStage.Downloading(stage.apkFile, url) },
-        )
-        is UpdateStage.Downloaded -> UpdateDownloadedDialog(
-            context, stage.apkFile, isDev,
-            onDismiss = { updateStage = null },
-            onDownloadAgain = {
-                stage.apkFile.delete()
-                updateStage = UpdateStage.Source(stage.info, stage.apkFile)
-            },
-            onInstall = { UpdateUtils(context).installApk(stage.apkFile) },
-        )
-        is UpdateStage.Downloading -> UpdateDownloadProgressDialog(
-            context, stage.apkFile, stage.url,
-            onDismiss = { updateStage = null },
-        )
-    }
+    // 更新对话框由共用宿主渲染，主页只持有状态
+    UpdateDialogHost(context, updateStage) { updateStage = it }
 }
 
 /**
@@ -348,12 +316,4 @@ private object DeviceInfoCache {
     fun put(otaVersion: String?, value: List<DeviceInfoEntry>) {
         snapshot = Snapshot(otaVersion, value)
     }
-}
-
-/** 更新对话框状态机：更新日志 → 下载源 → 下载中 → 已下载 */
-private sealed class UpdateStage {
-    data class Changelog(val info: UpdateUtils.UpdateInfo) : UpdateStage()
-    data class Source(val info: UpdateUtils.UpdateInfo, val apkFile: File) : UpdateStage()
-    data class Downloaded(val info: UpdateUtils.UpdateInfo, val apkFile: File) : UpdateStage()
-    data class Downloading(val apkFile: File, val url: String) : UpdateStage()
 }
