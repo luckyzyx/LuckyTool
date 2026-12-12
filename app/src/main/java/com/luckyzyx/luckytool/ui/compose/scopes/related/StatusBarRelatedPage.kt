@@ -54,6 +54,16 @@ object StatusBarRelatedPage {
                 key = "statusbar_double_click_lock_screen",
                 title = c.getString(R.string.statusbar_double_click_lock_screen),
             )
+            list(
+                key = "statusbar_slide_control_mode",
+                title = c.getString(R.string.statusbar_slide_control_mode),
+                entries = c.resources.getStringArray(R.array.statusbar_slide_control_mode_entries),
+                entryValues = arrayOf("0", "1", "2", "3"),
+                default = "0",
+                summary = c.getString(R.string.current_mode) + ": %s\n" +
+                        c.getString(R.string.statusbar_slide_control_mode_summary),
+                notify = true,
+            )
             if (getOSVersionCode >= 26) {
                 switch(
                     key = "vibrate_when_opening_the_statusbar",
