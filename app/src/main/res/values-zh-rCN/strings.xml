@@ -1532,4 +1532,8 @@
     <string name="metis_rule_browser_card_summary">目标为其他浏览器且链接是合法 http(s) 的卡片参与重定向。实验性：需要自身应用处理链接的卡片可能受影响</string>
     <string name="back_during_app_launch_goes_to_app">应用打开动画期间返回手势留在应用内</string>
     <string name="back_during_app_launch_goes_to_app_summary">应用仍在打开时，返回手势在应用内返回上一页，而不是回到桌面</string>
+    <string name="show_airpods_left_right_battery">显示 AirPods 左右耳电量</string>
+    <string name="show_airpods_left_right_battery_summary">当 LibrePods 等应用提供电量时，在蓝牙设置中分别显示左右耳电量。仅改变显示，系统不会自行连接 AirPods。</string>
+    <string name="enable_native_airpods_support">启用原生 AirPods 支持</string>
+    <string name="enable_native_airpods_support_summary">开启 ColorOS 自带的 AirPods 支持（默认仅国内版）：在蓝牙设置中显示左右耳与充电盒电量；若「我的设备」包含 AirPods 页面，还可调节降噪等。更改后请重启蓝牙。</string>
 </resources>

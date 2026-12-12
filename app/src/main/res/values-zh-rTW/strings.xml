@@ -1663,4 +1663,8 @@
     <string name="allow_third_party_installer_summary">依系統預設選擇開啟 APK，允許記住第三方安裝程式</string>
     <string name="back_during_app_launch_goes_to_app">應用程式開啟動畫期間返回手勢留在應用程式內</string>
     <string name="back_during_app_launch_goes_to_app_summary">應用程式仍在開啟時，返回手勢在應用程式內返回上一頁，而不是回到主畫面</string>
+    <string name="show_airpods_left_right_battery">顯示 AirPods 左右耳電量</string>
+    <string name="show_airpods_left_right_battery_summary">當 LibrePods 等應用程式提供電量時，在藍牙設定中分別顯示左右耳電量。僅改變顯示，系統不會自行連線 AirPods。</string>
+    <string name="enable_native_airpods_support">啟用原生 AirPods 支援</string>
+    <string name="enable_native_airpods_support_summary">開啟 ColorOS 內建的 AirPods 支援（預設僅中國版）：在藍牙設定中顯示左右耳與充電盒電量；若「我的裝置」包含 AirPods 頁面，還可調整降噪等。變更後請重新啟動藍牙。</string>
 </resources>

@@ -13,6 +13,7 @@ import com.luckyzyx.luckytool.hook.hookers.HookBattery
 import com.luckyzyx.luckytool.hook.hookers.HookBeaconLink
 import com.luckyzyx.luckytool.hook.hookers.HookBrowser
 import com.luckyzyx.luckytool.hook.hookers.HookCalendar
+import com.luckyzyx.luckytool.hook.hookers.HookBluetooth
 import com.luckyzyx.luckytool.hook.hookers.HookCamera
 import com.luckyzyx.luckytool.hook.hookers.HookClaw
 import com.luckyzyx.luckytool.hook.hookers.HookCloudService
@@ -333,6 +334,9 @@ class MainHook : YukiHookXposedModule {
 
         //无线设置
         loadApp("com.oplus.wirelesssettings", HookWirelessSettings)
+
+        //蓝牙
+        loadApp("com.android.bluetooth", HookBluetooth)
 
         //健康
         loadApp("com.heytap.health", HookHealth)

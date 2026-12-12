@@ -1716,4 +1716,8 @@
     <string name="metis_rule_browser_card_summary">Redirect cards that point to another browser with a valid http(s) link. Experimental: cards that need their own app to handle the link may break</string>
     <string name="back_during_app_launch_goes_to_app">Back gesture during app opening stays in the app</string>
     <string name="back_during_app_launch_goes_to_app_summary">While an app is still opening, swiping back goes back a page in the app instead of returning to the home screen</string>
+    <string name="show_airpods_left_right_battery">Show AirPods left/right battery</string>
+    <string name="show_airpods_left_right_battery_summary">Shows separate left and right earbud battery in Bluetooth settings when an app such as LibrePods reports it. Only changes the display; ColorOS doesn\'t connect to the AirPods itself.</string>
+    <string name="enable_native_airpods_support">Enable native AirPods support</string>
+    <string name="enable_native_airpods_support_summary">Turns on ColorOS\'s built-in AirPods support (China ROMs only by default): left, right and case battery in Bluetooth settings, and the AirPods page with noise control if your My Devices app includes it. Restart Bluetooth after changing.</string>
 </resources>
