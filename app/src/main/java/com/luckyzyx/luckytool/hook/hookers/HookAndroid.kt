@@ -43,6 +43,7 @@ import com.luckyzyx.luckytool.hook.scopes.android.ScrollToTopWhiteList
 import com.luckyzyx.luckytool.hook.scopes.android.SetAppUpdateDotDisplayMode
 import com.luckyzyx.luckytool.hook.scopes.android.SystemEnableVolumeKeyControlFlashlight
 import com.luckyzyx.luckytool.hook.scopes.android.UsbDebuggingAutoAuthorize
+import com.luckyzyx.luckytool.hook.scopes.android.VolumeKeyLongPressSkipTrack
 import com.luckyzyx.luckytool.hook.scopes.android.ZoomWindowConfig
 import com.luckyzyx.luckytool.utils.A13
 import com.luckyzyx.luckytool.utils.A16
@@ -127,6 +128,9 @@ object HookAndroid : YukiBaseHooker() {
 
         //启用音量键控制手电筒手势
         loadHooker(SystemEnableVolumeKeyControlFlashlight)
+
+        //长按音量键切歌
+        loadHooker(VolumeKeyLongPressSkipTrack)
 
         //快捷键拦截（无操作接管 / 自定义响铃切换）
         if (osCode >= 36) loadHooker(ActionButtonKeyInterceptor)
