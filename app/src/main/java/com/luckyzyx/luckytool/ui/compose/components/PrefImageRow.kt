@@ -32,6 +32,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.R as LucideR
+import com.itos.coui.icon.Icon as CouiIcon
 import com.luckyzyx.luckytool.ui.theme.LocalUiMode
 import com.luckyzyx.luckytool.ui.theme.UiMode
 import kotlinx.coroutines.Dispatchers
@@ -191,7 +192,7 @@ fun PrefVideoPreview(
             // 叠在遮罩上的播放标记：前景恒为白色、尺寸跟缩略图走；
             // COUI 线用 Lucide play，Material 线保留 M3 PlayArrow。
             if (LocalUiMode.current == UiMode.Coui) {
-                Icon(
+                CouiIcon(
                     painter = painterResource(LucideR.drawable.lucide_ic_play),
                     contentDescription = null,
                     tint = Color.White,

@@ -58,6 +58,7 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -89,6 +90,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.itos.coui.icon.Icon as CouiIcon
 import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.theme.CouiTheme
@@ -765,7 +767,7 @@ private fun ThemeModeSelector(state: ThemeScreenState) {
                     },
                 ) {
                     if (LocalUiMode.current == UiMode.Coui) {
-                        Icon(
+                        CouiIcon(
                             painter = painterResource(
                                 when (mode) {
                                     ColorMode.SYSTEM -> LucideR.drawable.lucide_ic_sun_moon
@@ -774,6 +776,7 @@ private fun ThemeModeSelector(state: ThemeScreenState) {
                                 }
                             ),
                             contentDescription = label,
+                            tint = LocalContentColor.current,
                         )
                     } else {
                         Icon(
@@ -1061,7 +1064,7 @@ private fun CouiPreviewCard(isDark: Boolean) {
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
+                CouiIcon(
                     painter = painterResource(LucideR.drawable.lucide_ic_house),
                     contentDescription = null,
                     tint = colors.accent,

@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.unit.dp
+import com.itos.coui.icon.Icon as CouiIcon
 import com.itos.coui.icons.CouiIcons
 import com.itos.coui.menu.CouiMenuItem
 import com.itos.coui.menu.couiMenuAnchor
@@ -200,7 +201,7 @@ internal fun CouiTopBarActionButton(
     modifier: Modifier = Modifier,
 ) {
     CouiTopBarIconButton(onClick = onClick, modifier = modifier) {
-        Icon(
+        CouiIcon(
             painter = painter,
             contentDescription = contentDescription,
             modifier = Modifier.size(24.dp),

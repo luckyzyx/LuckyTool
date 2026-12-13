@@ -12,7 +12,6 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -34,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.itos.coui.checkbox.Checkbox as CouiCheckbox
+import com.itos.coui.icon.Icon
 import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.radiobutton.RadioButton as CouiRadioButton
 import com.itos.coui.layout.Footer as CouiFooter

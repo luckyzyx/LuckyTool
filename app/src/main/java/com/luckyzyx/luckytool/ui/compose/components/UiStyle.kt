@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.itos.coui.effect.CouiFloatingRenderer
 import com.itos.coui.effect.couiNavigationFeedback
+import com.itos.coui.icon.Icon as CouiIcon
 import com.itos.coui.navigation.CouiNavigationItem
 import com.itos.coui.navigation.NavigationBar as CouiNavigationBar
 import com.itos.coui.shape.CouiCapsuleShape
@@ -888,7 +889,7 @@ private fun CouiFlatTabsBar(
             ) {
                 val tabIcon: @Composable () -> Unit = {
                     val icons = tab.iconPair()
-                    Icon(
+                    CouiIcon(
                         imageVector = if (selected) icons.selected else icons.unselected,
                         contentDescription = null,
                         modifier = Modifier.size(24.dp),

@@ -1,11 +1,11 @@
 package com.luckyzyx.luckytool.ui.compose.components.coui
 
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.itos.coui.icon.Icon
 import com.itos.coui.icons.CouiIcons
 import com.itos.coui.theme.CouiTheme
 import com.luckyzyx.luckytool.R

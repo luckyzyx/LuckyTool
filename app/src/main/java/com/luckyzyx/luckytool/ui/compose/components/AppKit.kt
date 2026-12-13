@@ -18,7 +18,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -46,6 +45,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.itos.coui.effect.couiButtonFeedback
+import com.itos.coui.icon.Icon as CouiKitIcon
 import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.menu.CouiMenuItem
 import com.itos.coui.menu.couiMenuAnchor
@@ -375,7 +375,7 @@ fun AppSwitchItem(
             icon = leading ?: when {
                 painter != null -> {
                     {
-                        Icon(
+                        CouiKitIcon(
                             painter = painter,
                             contentDescription = null,
                             tint = pageColors.title,
@@ -563,7 +563,7 @@ fun AppDropdownItem(
                 icon = leading ?: when {
                     painter != null -> {
                         {
-                            Icon(
+                            CouiKitIcon(
                                 painter = painter,
                                 contentDescription = null,
                                 tint = pageColors.title,
@@ -689,7 +689,7 @@ private fun CouiIcon(
     height: androidx.compose.ui.unit.Dp = width,
     modifier: Modifier = Modifier,
 ) {
-    androidx.compose.material3.Icon(
+    CouiKitIcon(
         imageVector = vector,
         contentDescription = null,
         tint = tint,

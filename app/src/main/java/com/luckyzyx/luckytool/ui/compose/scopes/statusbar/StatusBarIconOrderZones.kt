@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.composables.icons.lucide.R as LucideR
+import com.itos.coui.icon.Icon as CouiIcon
 import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text as CouiText
@@ -954,7 +955,7 @@ private fun CouiOrderItemRow(
                 .then(handleDragModifier),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
+            CouiIcon(
                 painter = painterResource(LucideR.drawable.lucide_ic_menu),
                 contentDescription = null,
                 tint = CouiTheme.colorScheme.onSurface,

@@ -30,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import com.itos.coui.icon.Icon as CouiIcon
 import com.itos.coui.icons.CouiIcons
 import com.itos.coui.search.CouiSearchBarDefaults
 import com.itos.coui.shape.CouiCapsuleShape
@@ -176,7 +177,7 @@ private fun ClearSearchButton(onClick: () -> Unit, enabled: Boolean, colors: App
             contentAlignment = Alignment.Center,
         ) {
             when (LocalUiMode.current) {
-                UiMode.Coui -> Icon(
+                UiMode.Coui -> CouiIcon(
                     imageVector = CouiIcons.Filled.Close,
                     contentDescription = stringResource(R.string.appinfo_clear_search),
                     modifier = Modifier.size(AppListHeadSpec.FieldClearGlyphSize),
@@ -198,7 +199,7 @@ private fun ClearSearchButton(onClick: () -> Unit, enabled: Boolean, colors: App
 @Composable
 private fun SearchLeadingIcon(tint: Color) {
     when (LocalUiMode.current) {
-        UiMode.Coui -> Icon(
+        UiMode.Coui -> CouiIcon(
             imageVector = CouiIcons.Outlined.Search,
             contentDescription = null,
             modifier = Modifier.size(AppListHeadSpec.FieldIconSize),
@@ -237,7 +238,7 @@ private fun SearchSlotIcon(
         contentAlignment = Alignment.Center,
     ) {
         when (LocalUiMode.current) {
-            UiMode.Coui -> Icon(
+            UiMode.Coui -> CouiIcon(
                 imageVector = couiIcon,
                 contentDescription = contentDescription,
                 modifier = Modifier.size(AppListHeadSpec.FieldIconSize),

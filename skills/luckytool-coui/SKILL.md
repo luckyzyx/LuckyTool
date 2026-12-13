@@ -11,7 +11,7 @@ description: "LuckyTool 接入 COUI-Kit 的约定：JitPack 渠道与版本、�
 
 ## 依赖渠道与版本（硬事实）
 - 坐标走 JitPack：`com.github.itoseo.coui-kit`（coui / coui-material3 / coui-icons 三件套同版本）。
-- 当前版本：`gradle/libs.versions.toml` 中 `coui = "17.0.1-alpha1"`。
+- 当前版本：`gradle/libs.versions.toml` 中 `coui = "17.0.1"`。
 - 版本号从 17.0.0 起跟随 ColorOS 基线：`17.0.N` 是该基线下的第 N 个正式版（同步发布到 Maven Central 与 JitPack），下个正式版之前的预览叫 `17.0.1-alphaN`（仅 JitPack）。号段变了不代表换了库，升级照旧按 tag 查 diff。
 - 不要回退到 Maven Central 的 `io.github.itoseo:coui-*`（该渠道止步 alpha17），项目仍固定走 JitPack 坐标。
 - 升级流程：先查 JitPack 构建状态与 GitHub tag diff（Release 未必有，以 tag 为准），再改 toml，然后一次 gradle 跑完验证（见「构建与红测」）。
@@ -19,10 +19,11 @@ description: "LuckyTool 接入 COUI-Kit 的约定：JitPack 渠道与版本、�
 - alpha25→17.0.0 唯一的破坏性变更，项目已迁移：
   - `InputDialog` 删掉 `value: TextFieldValue` / `onValueChange` 重载，只留 `state: TextFieldState` 入口；`app/src/main/java/com/luckyzyx/luckytool/ui/compose/components/style/CouiDialogStyle.kt:164` 改用 `rememberSyncedTextFieldState(value, onValueChange)`。
   - `clearContentDescription` 变为可选（省略时库给中英双语文案），项目仍显式传 `.orEmpty()`：调用方没给描述时清空键没有朗读文本。
-- 17.0.0→17.0.1-alpha1 无破坏性变更：代码只动了 `coui/src/main/java/com/itos/coui/effect/CouiFloatingSurfaces.kt` 的浮动表面渲染（Android 14+ 跳过采样范围外的上游图层、复用光晕与无模糊材质输出），公开 API 不变，改版本号即可。
+- 17.0.0→17.0.1-alpha1→17.0.1 无破坏性变更：alpha1 只动了 `coui/src/main/java/com/itos/coui/effect/CouiFloatingSurfaces.kt` 的浮动表面渲染（Android 14+ 跳过采样范围外的上游图层、复用光晕与无模糊材质输出）。
+- 17.0.1 正式版相对 alpha1 的实质变化（tag `v17.0.1-alpha1`→`v17.0.1`）：`Button` 重构为尾随内容槽主入口（旧 `text: String` 重载保留但标 `@Deprecated`）、新增 `com.itos.coui.icon.Icon` 与 `com.itos.coui.progressbar.ProgressBar`、`ConicGlowProgressBar` 拆出渲染与运动模块、新增 `couiGlassPanel` 便捷入口、`SegmentedControl` 普通填色分支放开到 API 31、`CouiTopAppBarDefaults` 补多窗口状态栏测量、`CouiSpring` 修 120Hz 隔帧掉帧；`coui/theme/CouiContent.kt` 的 `CouiIcon`（internal）被删，`CouiTheme.contentColor` 转公开。
 - 其余公开 API 变化对项目无感：
   - `CouiDialogActionStyle` / `CouiDialogActionColors` 改为 `com.itos.coui.button` 中 `CouiButtonStyle` / `CouiButtonColors` 的 typealias，源码调用不变；`Dialog` 新增 `Transparent` 操作层级，主操作取 `controlAccent`。
-  - 新增 `com.itos.coui.button.Button`（胶囊文字按钮）与 `com.itos.coui.textfield`（`TextField` / `TextFieldSelector` / `UnderlinedTextField`）；`Button` 由 `app/src/main/java/com/luckyzyx/luckytool/ui/compose/components/coui/CouiActionButtons.kt` 的 `CouiTextButton`（Transparent 层级）/ `CouiFilledButton`（Primary 层级）使用；`UnderlinedTextField` 由 `app/src/main/java/com/luckyzyx/luckytool/ui/compose/components/coui/CouiTextField.kt` 的薄适配层使用（COUI 线的输入行），`TextField` / `TextFieldSelector` 仍未使用。
+  - 新增 `com.itos.coui.button.Button`（胶囊文字按钮）与 `com.itos.coui.textfield`（`TextField` / `TextFieldSelector` / `UnderlinedTextField`）；`Button` 由 `app/src/main/java/com/luckyzyx/luckytool/ui/compose/components/coui/CouiActionButtons.kt` 的 `CouiTextButton`（Transparent 层级）/ `CouiFilledButton`（Primary 层级）使用，17.0.1 起走尾随 `content` 槽：`CouiText(text = text, kind = CouiTextKind.Button)` 取 `ProvideCouiContent` 给的启用/禁用内容色，不再用 `@Deprecated` 的 `text:` 重载；`UnderlinedTextField` 由 `app/src/main/java/com/luckyzyx/luckytool/ui/compose/components/coui/CouiTextField.kt` 的薄适配层使用（COUI 线的输入行），`TextField` / `TextFieldSelector` 仍未使用。
   - 库的下划线输入行没有整体 `isError` 角色，只有 counter 的红：错误态要把 `CouiTextFieldDefaults.underlinedColors(isDark)` 的 `text` / `indicator` / `focusedIndicator` 换成 `errorCounter`，见 `app/src/main/java/com/luckyzyx/luckytool/ui/compose/components/coui/CouiTextField.kt`。
   - `TopAppBarButton` 可在顶栏外使用（新增显式 `backdrop: CouiBackdrop` 重载，缺省时回落 `ProvideCouiBackdrop`）；菜单位置计算支持 `offset` 与 RTL，并新增 `rememberCouiMenuAnchor(horizontalMargin)`。
   - `CouiText` 解析字体族改为 `as? Typeface`，解析失败回落系统字体（原来失败会抛 ClassCastException）；`couiLineSpacing` 转 internal。
@@ -41,8 +42,9 @@ description: "LuckyTool 接入 COUI-Kit 的约定：JitPack 渠道与版本、�
 
 ## SDK 门槛（红线 1）
 库 minSdk=31，调用前判 `Build.VERSION.SDK_INT`：
-- 34+（UPSIDE_DOWN_CAKE）才可用：NavigationBar / Fab / TopAppBarButton / TopAppBarSearch / ChipTab / ChipTabRow / SegmentedControl / MessageInputBar / couiShadow / CouiFloatingRenderer / CouiShadowRenderer。
+- 34+（UPSIDE_DOWN_CAKE）才可用：NavigationBar / Fab / TopAppBarButton / TopAppBarSearch / ChipTab / ChipTabRow / MessageInputBar / couiShadow / CouiFloatingRenderer / CouiShadowRenderer。
 - 33+（TIRAMISU）才可用：RuntimeShader 模糊、轮廓光、CouiMetaballRenderer、弹窗面板材质。
+- `SegmentedControl` 17.0.1 起普通填色分支只要求 API 31（仅 `backdrop` 透明模糊模式要 34，低版本 `check` 抛错并回落 `renderer = null`）；项目 COUI 线整体门槛仍是 34，现有判定不用改。
 - 项目 COUI 外观线整体门槛在 `app/src/main/java/com/luckyzyx/luckytool/ui/theme/UiMode.kt:22`：`isAvailable = this != Coui || SDK_INT >= UPSIDE_DOWN_CAKE`，新增 COUI 入口沿用同一判定。
 
 ## 背景源（红线 2）
@@ -53,9 +55,18 @@ description: "LuckyTool 接入 COUI-Kit 的约定：JitPack 渠道与版本、�
 - 独立 Renderer 禁止跨节点共享；需要同一成员作用于多个实例时 `copy()` 重新绑，与 KavaRef 约定一致。
 - 浮层传 `visible` 常驻，禁止外包 `if (visible)` 条件组合。
 
+## 17.0.1 新增组件：接入现状
+- `com.itos.coui.icon.Icon`（ImageVector / Painter / ImageBitmap 三重载）：已接入，COUI 分支的图标统一走它，Material 分支保持 `androidx.compose.material3.Icon`（同文件两者共存时用 import 别名）。
+  - 默认色调不同：material3 取 `LocalContentColor.current`，库版取 `CouiTheme.contentColor`。替换没有显式 `tint` 的调用点时，要把原来隐式生效的颜色显式传进去。
+  - 三个重载的首个参数都是 `modifier`：位置参数写法会把 painter 当成 modifier 而编译失败，调用必须用命名参数（`painter = ...` / `imageVector = ...`）。
+  - 无障碍语义与 material3 等价：库版委托 `androidx.compose.foundation.Image`，内容描述非空时同样暴露 `contentDescription` 与 `Role.Image`（`CouiIconSemanticsTest` 用 Robolectric 断言钉住），换用后无需补 `semantics`。
+- `com.itos.coui.progressbar.ProgressBar`：未接入。它是 `@RequiresApi(33)` 的横向媒体进度条（0..1 确定进度、可拖动 seek、可选锥光着色器），没有环形与不确定形态；`app/src/main/java/com/luckyzyx/luckytool/ui/compose/components/coui/CouiProgress.kt` 的环形/条形指示器全是不定长进度，其中 `CouiLinearProgressIndicator` 目前没有调用点。等出现跑在 API 33+ 的真实确定进度再用。
+- `Modifier.couiGlassPanel`：未接入。`@RequiresApi(34)`，且必须有不含自身节点的背景采样源（`LocalCouiBackdrop` 或 COUI Scaffold 的独立栏位）；项目浮层只有裸 `Dialog`（独立窗口，取不到页面背景）与库自带 `BottomSheet`（自带材质），没有落点。要给非按钮的浮层面板做玻璃时才用。
+- `CouiCollapsingAppBarState` 的搜索退场折叠修复（`canScrollBackward` / `keepCollapsedOnSearchExit`，逻辑在 `updateSearch`）：不适用于本项目。`app/src/main/java/com/luckyzyx/luckytool/ui/compose/components/coui/CouiPageScaffold.kt` 是自研折叠，只按滚动量改 `logicalFraction`、用 `restoreCollapsedFraction` 还原，从不使用库的 state，因此不存在「搜索退场强制恢复展开」这条路径。
+
 ## 已知红测基线（不要当回归）
 - `com.luckyzyx.luckytool.ui.compose.PageTopAppBarTest` 的 4 个 Coui 折叠标题栏用例在 Robolectric 下稳定失败（alpha16 起历代如此，alpha23 复测仍失败）：错误 `cannot swizzle value of type 'shader'` 或 `'color' is not a valid layout qualifier`，根因是 Robolectric 的 RuntimeShader 解析器不支持 COUI TopAppBarSurface 的 Compose 模糊 shader。
-- 真机不受影响。全量测试预期只有上述 4 个失败，总数随测试集变化（alpha22 基线 217 tests / 4 failed；alpha23 复测 234 / 4，多出的是当时未提交的新测试；alpha25 复测 234 / 4，仍是同一 4 例、错误同上；17.0.0 复测 234 / 4，同一 4 例、错误同为 `cannot swizzle value of type 'shader'`；17.0.1-alpha1 复测 234 / 4，仍是同一 4 例）；出现新增失败才需要排查。
+- 真机不受影响。全量测试预期只有上述 4 个失败，总数随测试集变化（alpha22 基线 217 tests / 4 failed；alpha23 复测 234 / 4，多出的是当时未提交的新测试；alpha25 复测 234 / 4，仍是同一 4 例、错误同上；17.0.0 复测 234 / 4，同一 4 例、错误同为 `cannot swizzle value of type 'shader'`；17.0.1-alpha1 复测 234 / 4，仍是同一 4 例；17.0.1 复测 236 / 4，同一 4 例、错误同为 `cannot swizzle value of type 'shader'`，总数 234→236 来自期间已提交的 HomeDashboardTest / ThemeUtilsTest 增改，与本版无关；新增 CouiIconSemanticsTest 后为 237 / 4）；出现新增失败才需要排查。
 
 ## 构建与提交
 - 任何 gradle 任务都会让 `app/version.properties` 的 versionCode +1（`app/build.gradle.kts:28` 配置阶段自增，改写逻辑在 :191-201），验证时能一次跑完就别拆多次。

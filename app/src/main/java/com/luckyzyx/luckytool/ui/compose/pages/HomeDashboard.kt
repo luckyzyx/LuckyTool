@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.R as LucideR
 import com.itos.coui.layout.CouiPageDefaults
+import com.itos.coui.icon.Icon as CouiIcon
 import com.itos.coui.scroll.rememberCouiOverscrollEffect
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text as CouiText
@@ -509,7 +510,7 @@ private fun HomeIcon(symbol: HomeSymbol, tint: Color, modifier: Modifier) {
             HomeSymbol.Expand -> LucideR.drawable.lucide_ic_chevron_down
             HomeSymbol.Collapse -> LucideR.drawable.lucide_ic_chevron_up
         }
-        Icon(painterResource(res), contentDescription = null, tint = tint, modifier = modifier)
+        CouiIcon(painter = painterResource(res), contentDescription = null, tint = tint, modifier = modifier)
     } else {
         val vector: ImageVector = when (symbol) {
             HomeSymbol.Active -> Icons.Rounded.CheckCircleOutline

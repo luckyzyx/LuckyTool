@@ -17,6 +17,8 @@ import androidx.compose.ui.unit.dp
 import com.itos.coui.button.Button
 import com.itos.coui.button.CouiButtonStyle
 import com.itos.coui.effect.couiButtonFeedback
+import com.itos.coui.text.CouiTextKind
+import com.itos.coui.text.Text as CouiText
 import com.itos.coui.theme.CouiTheme
 
 /**
@@ -33,12 +35,13 @@ internal fun CouiTextButton(
     enabled: Boolean = true,
 ) {
     Button(
-        text = text,
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
         style = CouiButtonStyle.Transparent,
-    )
+    ) {
+        CouiText(text = text, kind = CouiTextKind.Button)
+    }
 }
 
 /**
@@ -54,12 +57,13 @@ internal fun CouiFilledButton(
     enabled: Boolean = true,
 ) {
     Button(
-        text = text,
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
         style = CouiButtonStyle.Primary,
-    )
+    ) {
+        CouiText(text = text, kind = CouiTextKind.Button)
+    }
 }
 
 /**
