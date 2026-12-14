@@ -21,6 +21,7 @@ import com.luckyzyx.luckytool.hook.scopes.android.EnableKeepNotificationWhenAppS
 import com.luckyzyx.luckytool.hook.scopes.android.EnableVideoMemcFrameInsertion
 import com.luckyzyx.luckytool.hook.scopes.android.ForceAllAppsSupportSplitScreen
 import com.luckyzyx.luckytool.hook.scopes.android.ForceEnable32BitSupport
+import com.luckyzyx.luckytool.hook.scopes.android.HideFloatingRecents
 import com.luckyzyx.luckytool.hook.scopes.android.HookFloatMirageWindow
 import com.luckyzyx.luckytool.hook.scopes.android.HookGMSRestrict
 import com.luckyzyx.luckytool.hook.scopes.android.HookIPackageManager
@@ -104,6 +105,9 @@ object HookAndroid : YukiBaseHooker() {
 
         //浮窗
         loadHooker(ZoomWindowConfig())
+
+        //最近任务隐藏小窗
+        if (osCode >= 30) loadHooker(HideFloatingRecents)
 
         //全景工作台（平板三分屏）
         if (preferences(ModulePrefs).getBoolean("panorama_work_station", false)) {

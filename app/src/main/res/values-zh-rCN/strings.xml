@@ -1533,4 +1533,6 @@
     <string name="metis_rule_browser_card_summary">目标为其他浏览器且链接是合法 http(s) 的卡片参与重定向。实验性：需要自身应用处理链接的卡片可能受影响</string>
     <string name="back_during_app_launch_goes_to_app">应用打开动画期间返回手势留在应用内</string>
     <string name="back_during_app_launch_goes_to_app_summary">应用仍在打开时，返回手势在应用内返回上一页，而不是回到桌面</string>
+    <string name="hide_floating_window_in_recents">在最近任务中隐藏小窗</string>
+    <string name="hide_floating_window_in_recents_summary">小窗任务在悬浮期间不在最近任务中显示，恢复全屏后重新出现。切换后立即生效。</string>
 </resources>

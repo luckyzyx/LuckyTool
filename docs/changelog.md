@@ -60,6 +60,7 @@ in [TG Channel’s associated groups](https://t.me/LuckyTool)**
 - 下载源可更换：内置清单 + 远端清单覆盖，逐源测速
 - 内置网络代理（跟随系统 / 直连 / 手动指定，支持 HTTP 与 SOCKS5 认证）
 - 设置页新增「更新」分区：立即检测更新
+- 在最近任务中隐藏悬浮小窗 C14+
 
 #### 优化
 

@@ -1,6 +1,7 @@
 package com.luckyzyx.luckytool.ui.compose.scopes.related
 
 import com.luckyzyx.luckytool.R
+import com.luckyzyx.luckytool.hook.scopes.android.FloatingRecentsPolicy
 import com.luckyzyx.luckytool.ui.compose.PageSpec
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.getOSVersionCode
@@ -8,7 +9,7 @@ import com.luckyzyx.luckytool.utils.sendPrefsValue
 import com.topjohnwu.superuser.ShellUtils
 
 /**
- * 浮窗/分屏页：浮窗显示模式、多浮窗上限、分屏与全景工作台开关，
+ * 浮窗/分屏页：浮窗显示模式、多浮窗上限、最近任务隐藏小窗、分屏与全景工作台开关，
  * 写入 system 侧 prefs；SystemUI 侧开关经 sendPrefsValue 推给 com.android.systemui。
  */
 object FloatingWindowRelatedPage {
@@ -54,6 +55,16 @@ object FloatingWindowRelatedPage {
                     onChange = {
                         c.sendPrefsValue("com.android.systemui", "run_floating_window_tasks_in_foreground", it)
                     },
+                )
+            }
+            // 最近任务中隐藏小窗
+            if (osCode >= 30) {
+                switch(
+                    key = FloatingRecentsPolicy.PREFERENCE_KEY,
+                    title = c.getString(R.string.hide_floating_window_in_recents),
+                    summary = c.getString(R.string.hide_floating_window_in_recents_summary),
+                    default = false,
+                    onChange = { c.sendPrefsValue("system", FloatingRecentsPolicy.PREFERENCE_KEY, it) },
                 )
             }
             // 分屏

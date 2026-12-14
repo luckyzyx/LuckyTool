@@ -59,6 +59,7 @@ Entries for versions before `1.3.5_beta` are currently only available in the
 - Configurable download sources: a built-in list overridden by a remote list, with a per-source speed test
 - Built-in network proxy (follow system / direct / manual, HTTP and SOCKS5 authentication)
 - New "Update" section in Settings: check for updates on demand
+- Hide floating windows in recent tasks C14+
 
 #### Optimized
 
