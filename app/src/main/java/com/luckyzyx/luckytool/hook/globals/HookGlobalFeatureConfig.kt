@@ -140,14 +140,6 @@ object HookGlobalFeatureConfig : YukiBaseHooker() {
                 if (osCode >= 37) put("oplus.software.systemui.pin_task", true)
             }
 
-            //Source Mms 移除验证码悬浮窗 FeatureOption.java / com.oplus.common -> C12
-            if (preferences(ModulePrefs).getBoolean(
-                    "remove_verification_code_floating_window", false
-                )
-            ) {
-                put("oplus.software.inputmethod.verify_code_enable", false)
-            }
-
             //Source Gestures 启用隔空手势
             if (preferences(ModulePrefs).getBoolean("force_enable_aon_gestures", false)) {
                 put("oplus.software.aon_enable", true)
