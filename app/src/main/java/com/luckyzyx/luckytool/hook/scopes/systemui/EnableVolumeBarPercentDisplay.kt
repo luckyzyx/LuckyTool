@@ -17,11 +17,11 @@ object EnableVolumeBarPercentDisplay : YukiBaseHooker() {
         dataChannel.wait<String>("custom_volume_bar_percent_color") { color = it }
 
         //Source OplusVolumeSeekBar
-        //挂最外层 draw 而不是 drawActiveTrack：条体绘制内部按主题/模糊分支走且会临时裁剪画布，
-        //横竖屏的分支与行高都不同，只有最外层画完再写字才能保证两种形态都落在条上
+        //挂子类自己的 drawActiveTrack：draw 在父类 COUIVerticalSeekBar 上且为 final，
+        //而 drawActiveTrack 只由音量条重写，不会把百分比画到控制中心的 OplusQsVerticalSeekBar 上
         "com.oplus.systemui.volume.OplusVolumeSeekBar".toClass().resolve().apply {
             firstMethod {
-                name = "draw"
+                name = "drawActiveTrack"
                 parameters(Canvas::class)
             }.hook {
                 after {
