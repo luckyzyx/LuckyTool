@@ -1063,6 +1063,7 @@
     <string name="remove_game_assistant_temperature_detection_summary">Mainly solves the problem of excessive temperature in X mode</string>
     <string name="disable_game_volume_bar_takeover">Disable game assistant volume bar takeover</string>
     <string name="disable_game_volume_bar_takeover_summary">Volume keys in games go back to the system volume bar; the game assistant no longer shows its own volume panel</string>
+    <string name="enable_game_volume_bar_percent_display">Enable game assistant volume bar percentage display</string>
     <string name="custom_barrage_notification_whitelist">Custom barrage notification whitelist</string>
     <string name="custom_barrage_notification_whitelist_message">Add applications based on the original whitelist</string>
     

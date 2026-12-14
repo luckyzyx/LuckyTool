@@ -92,8 +92,8 @@ object HookOplusGames : YukiBaseHooker() {
         if (preferences(ModulePrefs).getBoolean("disable_game_volume_bar_takeover", false)) {
             loadHooker(DisableGameVolumeBarTakeover)
         }
-        //音量条百分比显示
-        if (preferences(ModulePrefs).getBoolean("enable_volume_bar_percent_display", false)) {
+        //游戏助手音量条百分比显示
+        if (preferences(ModulePrefs).getBoolean("enable_game_volume_bar_percent_display", false)) {
             loadHooker(GameVolumeBarPercentDisplay)
         }
         //禁用音量条粗细效果

@@ -245,6 +245,10 @@ object OplusGamesPage {
                 title = c.getString(R.string.disable_game_volume_bar_takeover),
                 summary = c.getString(R.string.disable_game_volume_bar_takeover_summary),
             )
+            switch(
+                key = "enable_game_volume_bar_percent_display",
+                title = c.getString(R.string.enable_game_volume_bar_percent_display),
+            )
             if (!isNew) {
                 switch(
                     key = "enable_gt_mode_feature",

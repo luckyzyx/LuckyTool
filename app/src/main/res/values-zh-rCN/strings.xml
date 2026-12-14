@@ -943,6 +943,7 @@
     <string name="remove_game_assistant_temperature_detection_summary">主要解决在 X 模式中温度过高问题</string>
     <string name="disable_game_volume_bar_takeover">禁用游戏助手音量条接管</string>
     <string name="disable_game_volume_bar_takeover_summary">游戏内按音量键回到系统音量条，游戏助手不再弹出自己的音量面板</string>
+    <string name="enable_game_volume_bar_percent_display">启用游戏助手音量条百分比显示</string>
     <string name="custom_barrage_notification_whitelist">自定义弹幕通知白名单</string>
     <string name="custom_barrage_notification_whitelist_message">在原有白名单的基础上添加应用</string>
     <!--CloudService-->
