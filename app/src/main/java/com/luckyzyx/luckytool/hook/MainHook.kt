@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import com.highcapable.yukihookapi.annotation.xposed.YukiHookLibXposedEntry
 import com.highcapable.yukihookapi.hook.factory.configure
 import com.highcapable.yukihookapi.hook.factory.encase
+import com.highcapable.yukihookapi.hook.log.YLog
 import com.highcapable.yukihookapi.hook.xposed.YukiHookXposedModule
 import com.luckyzyx.luckytool.hook.hookers.HookAlarmClock
 import com.luckyzyx.luckytool.hook.hookers.HookAndroid
@@ -161,6 +162,7 @@ class MainHook : YukiHookXposedModule {
     override fun onInit() = configure {
         logging {
             tag = MainHook.TAG
+            level = YLog.Level.DEBUG
         }
     }
 

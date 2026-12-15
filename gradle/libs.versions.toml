@@ -3,8 +3,8 @@ agp = "9.5.3"
 kotlin = "2.4.21"
 ksp = "2.3.12"
 
-yukihook = "1.5.1"
-kavaref = "1.1.1"
+yukihook = "1.5.2"
+kavaref = "1.2.0"
 betterandroid = "1.1.6"
 
 compose-bom = "2026.11.01"
