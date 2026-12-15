@@ -87,6 +87,11 @@ object HookLauncher : YukiBaseHooker() {
             if (osCode >= 26 && dockerBackgroundBlurEnabled) {
                 loadHooker(ForceEnableDockerBackgroundBlur(dexKitBridge))
             }
+
+            //移除最近任务列表底部APP图标（可读方法名、堆叠模式分支与 DexKit 混淆定位分层适配）
+            if (preferences(ModulePrefs).getBoolean("remove_bottom_app_icon_of_recent_task_list", false)) {
+                loadHooker(RemoveBottomAppIconOfRecentTaskList(dexKitBridge))
+            }
         }
 
         //HookLauncherFeatureFlags
@@ -117,10 +122,6 @@ object HookLauncher : YukiBaseHooker() {
         //最近任务列表长按APP图标打开应用详情
         if (preferences(ModulePrefs).getBoolean("long_press_app_icon_open_app_details", false)) {
             loadHooker(LongPressAppIconOpenAppDetails)
-        }
-        //移除最近任务列表底部APP图标
-        if (preferences(ModulePrefs).getBoolean("remove_bottom_app_icon_of_recent_task_list", false)) {
-            loadHooker(RemoveBottomAppIconOfRecentTaskList)
         }
         //移除App更新圆点
         if (osCode >= 33) loadHooker(RemoveAppUpdateGreenDot)
