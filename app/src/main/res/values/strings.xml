@@ -1122,7 +1122,9 @@
     <string name="custom_aon_gesture_video_whitelist">Custom video gesture whitelist</string>
     <string name="custom_aon_gesture_whitelist_tips">Fill in the package name that needs to be added to the whitelist</string>
     <string name="enable_volume_key_control_flashlight">Enable the volume keys to control the flashlight</string>
-    <string name="enable_volume_key_control_flashlight_summary">Support power button to turn off flashlight</string>
+    <string name="enable_volume_key_control_flashlight_summary">Long press the volume down key to turn the flashlight on or off when the screen is off</string>
+    <string name="enable_power_key_turn_off_flashlight">Enable the power button to turn off the flashlight</string>
+    <string name="enable_power_key_turn_off_flashlight_summary">Press the power button to turn off the flashlight while it is on</string>
     
     <!--FullScreenGestureRelated-->
     <string name="FullScreenGestureRelated">Full screen gesture related</string>

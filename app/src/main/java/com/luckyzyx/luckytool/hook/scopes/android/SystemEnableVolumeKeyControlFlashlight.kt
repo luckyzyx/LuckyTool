@@ -11,7 +11,11 @@ import com.luckyzyx.luckytool.utils.getOSVersionCode
 object SystemEnableVolumeKeyControlFlashlight : YukiBaseHooker() {
     override fun onHook() {
         if (getOSVersionCode < 27) return
-        val isEnable = preferences(ModulePrefs).getBoolean("enable_volume_key_control_flashlight", false)
+        //两个手电筒开关任一开启都需要补实例
+        val isEnable = preferences(ModulePrefs).run {
+            getBoolean("enable_power_key_turn_off_flashlight", false) ||
+                getBoolean("enable_volume_key_control_flashlight", false)
+        }
 
         //Source OplusScreenOffTorchHelper
         "com.android.server.power.OplusScreenOffTorchHelper".toClassOrNull()?.resolve()?.apply {

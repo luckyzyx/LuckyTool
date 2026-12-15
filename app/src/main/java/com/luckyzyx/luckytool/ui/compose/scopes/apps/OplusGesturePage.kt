@@ -41,8 +41,18 @@ object OplusGesturePage {
     ) {
         val c = requireNotNull(context) { "PageScreen 未注入 Context" }
 
-        // 音量键手电筒
+        // 手电筒快捷控制
         if (getOSVersionCode >= 27) {
+            switch(
+                key = "enable_power_key_turn_off_flashlight",
+                title = c.getString(R.string.enable_power_key_turn_off_flashlight),
+                summary = arraySummaryLine(
+                    c.getString(R.string.enable_power_key_turn_off_flashlight_summary),
+                    c.getString(R.string.need_restart_system),
+                ),
+                // 旧开关原本同时启用电源键关闭手电筒，新键未写入时沿用旧键
+                default = state.getBoolean("enable_volume_key_control_flashlight", false),
+            )
             switch(
                 key = "enable_volume_key_control_flashlight",
                 title = c.getString(R.string.enable_volume_key_control_flashlight),
@@ -50,6 +60,19 @@ object OplusGesturePage {
                     c.getString(R.string.enable_volume_key_control_flashlight_summary),
                     c.getString(R.string.need_restart_system),
                 ),
+                beforeApply = { newValue, apply ->
+                    // 旧开关原本同时控制两个功能：改旧键前先把新电源键开关按当前生效值落盘，
+                    // 避免旧键变化连带改变尚未写入的新键的回落值
+                    val powerKey = "enable_power_key_turn_off_flashlight"
+                    state.set(
+                        powerKey,
+                        state.getBoolean(
+                            powerKey,
+                            state.getBoolean("enable_volume_key_control_flashlight", false),
+                        ),
+                    )
+                    apply(newValue)
+                },
             )
         }
         // 隔空手势

@@ -146,12 +146,12 @@ object HookGlobalFeatureConfig : YukiBaseHooker() {
                 put("oplus.software.aon_gestureui_enable", true)
             }
             //Source Gestures 启用音量键控制手电筒
-            if (preferences(ModulePrefs).getBoolean(
-                    "enable_volume_key_control_flashlight", false
-                )
-            ) {
-                put("oplus.software.powerkey_disbale_turnoff_torch", false)
+            if (preferences(ModulePrefs).getBoolean("enable_volume_key_control_flashlight", false)) {
                 put("oplus.software.key_quickoperate_torch", true)
+            }
+            //Source PhoneWindowManagerExtImpl 启用电源键关闭手电筒
+            if (preferences(ModulePrefs).getBoolean("enable_power_key_turn_off_flashlight", false)) {
+                put("oplus.software.powerkey_disbale_turnoff_torch", false)
             }
 
             //Source PermissionController 解锁默认桌面限制

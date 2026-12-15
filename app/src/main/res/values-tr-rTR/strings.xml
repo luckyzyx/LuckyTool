@@ -947,7 +947,7 @@
     <string name="custom_aon_gesture_video_whitelist">Özel video el hareketleri (gesture) beyaz listesi</string>
     <string name="custom_aon_gesture_whitelist_tips">Beyaz listeye eklenmesi gereken uygulamanın paket adını (package name) doldurun</string>
     <string name="enable_volume_key_control_flashlight">Ses tuşlarının el fenerini kontrol etmesini etkinleştir</string>
-    <string name="enable_volume_key_control_flashlight_summary">Güç düğmesiyle de el feneri kapatmayı destekler (Ekran kapalıyken güç tuşana basmak)</string>
+    <string name="enable_volume_key_control_flashlight_summary">Ekran kapalıyken ses kısma tuşuna uzun basarak el fenerini açın veya kapatın</string>
     
     <!--FullScreenGestureRelated-->
     <string name="FullScreenGestureRelated">Tam ekran el hareketleriyle (gestures) ilgili</string>

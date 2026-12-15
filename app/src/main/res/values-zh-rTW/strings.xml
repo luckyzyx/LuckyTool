@@ -1099,7 +1099,9 @@
     <string name="custom_aon_gesture_video_whitelist">自定義影片手勢白名單</string>
     <string name="custom_aon_gesture_whitelist_tips">填寫需要新增到白名單的包名</string>
     <string name="enable_volume_key_control_flashlight">啟用音量鍵控制手電筒</string>
-    <string name="enable_volume_key_control_flashlight_summary">支援電源鍵關閉手電筒</string>
+    <string name="enable_volume_key_control_flashlight_summary">息屏時長按音量下鍵開啟或關閉手電筒</string>
+    <string name="enable_power_key_turn_off_flashlight">啟用電源鍵關閉手電筒</string>
+    <string name="enable_power_key_turn_off_flashlight_summary">手電筒開啟時按電源鍵即可關閉</string>
 
     <!--FullScreenGestureRelated-->
     <string name="FullScreenGestureRelated">全面屏手勢相關</string>
