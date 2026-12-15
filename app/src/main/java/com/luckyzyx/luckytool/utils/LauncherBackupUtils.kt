@@ -645,6 +645,11 @@ object LauncherBackupTransfer {
 
     // ---------------- 内部实现 ----------------
 
+    /**
+     * 备份一份快照到备份目录并执行保留策略。
+     * [protected] 是这次淘汰绝不能删掉的文件：恢复前补拍时传正在恢复的目标快照，
+     * 它会和刚写出的新文件一起排除在淘汰候选之外。
+     */
     private suspend fun backupLocked(
         context: Context,
         tag: LauncherSnapshotTag,
@@ -678,7 +683,9 @@ object LauncherBackupTransfer {
             return@withContext sent
         }
         scan(context, file)
-        evict(dir, file)
+        // 淘汰必须同时保住刚写好的新快照和保护目标：恢复前补拍会把份数顶到上限，
+        // 只保新文件会删掉用户正要恢复的那份，随后下发的恢复指令只能报「备份文件无法打开」
+        evict(dir, file, protected)
         LauncherTaskResult.Success(file)
     }
 
@@ -785,13 +792,16 @@ object LauncherBackupTransfer {
         }
     }
 
-    /** 保留策略：按文件名列表算，protected（正在恢复的目标）永不删除 */
-    private fun evict(dir: File, protected: File?) {
+    /**
+     * 保留策略：按文件名列表算，[keep] 里的文件（刚写好的新快照、正在恢复的目标）永不删除；
+     * 名字不合快照约定的文件解析不到，自然不会进候选。
+     */
+    internal fun evict(dir: File, vararg keep: File?) {
         val files = runCatching { dir.listFiles()?.filter { it.isFile } ?: emptyList() }.getOrDefault(emptyList())
         val snapshots = LauncherBackupUtils.parseSnapshotFiles(files.map { it.name to it.length() })
-        val excluded = if (protected == null) emptySet() else setOfNotNull(
-            LauncherBackupUtils.parseSnapshotName(protected.name)?.name
-        )
+        val excluded = keep.mapNotNull { file ->
+            file?.let { LauncherBackupUtils.parseSnapshotName(it.name)?.name }
+        }.toSet()
         LauncherBackupUtils.planEvictions(snapshots, excluded = excluded).forEach { snapshot ->
             runCatching { File(dir, snapshot.fileName).delete() }
         }
