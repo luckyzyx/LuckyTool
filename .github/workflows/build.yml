@@ -81,7 +81,7 @@ jobs:
           yes | sdkmanager --sdk_root="$SDK" --licenses > /dev/null || true
           sdkmanager --sdk_root="$SDK" --install "platform-tools" "platforms;android-37.0" "platforms;android-37.1" "build-tools;37.0.0"
 
-      # 工程依赖的是 mavenLocal 里 fork 过的 com.highcapable.kavaref:1.1.1（MemberScope 在 *OrNull 查询后
+      # 工程依赖的是 mavenLocal 里 fork 过的 com.highcapable.kavaref:1.2.0（MemberScope 在 *OrNull 查询后
       # 还会把 optional 状态还原回去），Maven Central 的同版本没有这个行为，runner 上也没有本地产物，
       # 所以先把 fork 发布进 ~/.m2；settings.gradle.kts 里 mavenLocal 排第一，且只放行这个 group。
       # 取 fork 仓库的 fork 分支（main 只是跟上游的同步分支），分支头会随 fork 更新移动，
@@ -93,7 +93,7 @@ jobs:
           set -euo pipefail
           # 目录名必须能当类名用：gropify 会拿项目目录名生成源码，带连字符直接报 Illegal class name
           FORK="${RUNNER_TEMP}/KavaRef"
-          git clone --quiet --branch "${KAVAREF_FORK_BRANCH}" https://github.com/luckyzyx/KavaRef-Fork.git "${FORK}" \
+          git clone --quiet --branch "${KAVAREF_FORK_BRANCH}" https://github.com/luckyzyx/KavaRef.git "${FORK}" \
             || { echo "::error::拉取 KavaRef fork 的 ${KAVAREF_FORK_BRANCH} 分支失败"; exit 1; }
           cd "${FORK}"
           chmod +x ./gradlew
@@ -114,9 +114,9 @@ jobs:
             sleep 10
           done
           M2="${HOME}/.m2/repository/com/highcapable/kavaref"
-          for f in kavaref-core/1.1.1/kavaref-core-1.1.1.jar \
-                   kavaref-extension/1.1.1/kavaref-extension-1.1.1.jar \
-                   kavaref-android/1.1.1/kavaref-android-1.1.1.aar; do
+          for f in kavaref-core/1.2.0/kavaref-core-1.2.0.jar \
+                   kavaref-extension/1.2.0/kavaref-extension-1.2.0.jar \
+                   kavaref-android/1.2.0/kavaref-android-1.2.0.aar; do
             if [ ! -f "${M2}/${f}" ]; then
               echo "::error::fork 没有发布出 ${f}"
               exit 1
