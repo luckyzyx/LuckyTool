@@ -531,7 +531,8 @@ fun AppDropdownItem(
     val pageColors = CouiPageDefaults.themeColors()
     val dark = CouiTheme.isDark
     val source = remember { MutableInteractionSource() }
-    val anchor = rememberCouiMenuAnchor(CouiPageDefaults.horizontalMargin)
+    // 无参锚点按触点定位；传 horizontalMargin 会切到相对控件居中的按钮锚点，菜单不再跟随点击位置
+    val anchor = rememberCouiMenuAnchor()
     var expanded by remember { mutableStateOf(false) }
     val hasItems = items.isNotEmpty()
     val safeIndex = if (hasItems) selectedIndex.coerceIn(0, items.lastIndex) else -1
