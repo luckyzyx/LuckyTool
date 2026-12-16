@@ -1,6 +1,8 @@
 package com.luckyzyx.luckytool.hook
 
 import android.annotation.SuppressLint
+import com.highcapable.kavaref.KavaRef
+import com.highcapable.kavaref.runtime.KavaRefRuntime
 import com.highcapable.yukihookapi.annotation.xposed.YukiHookLibXposedEntry
 import com.highcapable.yukihookapi.hook.factory.configure
 import com.highcapable.yukihookapi.hook.factory.encase
@@ -21,8 +23,8 @@ import com.luckyzyx.luckytool.hook.hookers.HookCorePatch
 import com.luckyzyx.luckytool.hook.hookers.HookDirectUI
 import com.luckyzyx.luckytool.hook.hookers.HookEngineerMode
 import com.luckyzyx.luckytool.hook.hookers.HookExSystemService
-import com.luckyzyx.luckytool.hook.hookers.HookEyeProtect
 import com.luckyzyx.luckytool.hook.hookers.HookExternalStorage
+import com.luckyzyx.luckytool.hook.hookers.HookEyeProtect
 import com.luckyzyx.luckytool.hook.hookers.HookFileManager
 import com.luckyzyx.luckytool.hook.hookers.HookGallery
 import com.luckyzyx.luckytool.hook.hookers.HookGesture
@@ -159,11 +161,17 @@ import java.io.File
 )
 class MainHook : YukiHookXposedModule {
 
-    override fun onInit() = configure {
-        logging {
-            tag = MainHook.TAG
-            level = YLog.Level.DEBUG
+    override fun onInit() {
+        configure {
+            logging {
+                tag = MainHook.TAG
+                // 模块自身日志保持 DEBUG，便于排查 hook 问题
+                level = YLog.Level.DEBUG
+            }
         }
+        // YLog 的 level setter 会把 KavaRef.logLevel 同步为 DEBUG，这里单独降到 INFO，
+        // 只屏蔽 KavaRef 每次解析成员时输出的 [FILTER] 调试日志，模块自身 YLog.debug 不受影响
+        KavaRef.logLevel = KavaRefRuntime.LogLevel.INFO
     }
 
     companion object {
