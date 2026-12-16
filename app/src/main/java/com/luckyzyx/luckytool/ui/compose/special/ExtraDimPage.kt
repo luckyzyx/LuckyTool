@@ -25,7 +25,8 @@ import kotlinx.coroutines.withContext
  * ## 状态模型
  * 真相在 [android.provider.Settings.Secure]（[ExtraDimUtils] 的三个键），页面状态只做镜像：
  * 每次读/写后都回读真实键值，不做 prefs 落盘，也不长期依赖乐观值。
- * 键未设置时强度读作 null，此时滑块显示最低档并在说明里写明「跟随系统最弱档」，用户拖动前不写键。
+ * 键未设置时调暗等级读作 null，滑块按系统最弱档显示为 100% 亮度并在说明里写明尚未设置，用户拖动前不写键。
+ * 滑条对外显示亮度（100 - 调暗等级，右端更亮），写入前再换回调暗等级，方向与系统设置页一致。
  *
  * ## 门禁（关键，别删）
  * 颜色变换未加速（[ExtraDimUtils.isSupported] 为 false）时框架套用的是全零颜色矩阵，
@@ -121,12 +122,13 @@ object ExtraDimPage {
         }
 
         group {
-            // 强度：拖动结束才写键（每帧写 shell 会卡手势）；键缺失时显示最低档且不写
+            // 亮度：键里存调暗等级，滑块显示 100 - 等级（右端更亮）；拖动结束才写键（每帧写 shell 会卡手势）
             slider(
                 title = c.getString(R.string.extra_dim_level),
-                value = { level.value ?: ExtraDimUtils.MIN_LEVEL },
+                value = { ExtraDimUtils.levelToBrightness(level.value) },
                 valueRange = ExtraDimUtils.MIN_LEVEL..ExtraDimUtils.MAX_LEVEL,
-                // 键还没写过时滑条停在最弱档，说明为什么拖动才会写
+                valueLabel = { "$it%" },
+                // 键还没写过时滑块按最弱档停在 100%，说明为什么拖动才会写
                 summary = if (level.value == null) {
                     c.getString(R.string.extra_dim_level_follow_min)
                 } else {
@@ -134,8 +136,10 @@ object ExtraDimPage {
                 },
                 enabled = { supported.value },
             ) { stepped ->
-                level.value = stepped
-                writer.launch { writeAndReload(c) { ExtraDimUtils.writeLevel(stepped) } }
+                // 滑块给的是亮度，镜像状态与写键都用反向换算后的调暗等级
+                val nextLevel = ExtraDimUtils.brightnessToLevel(stepped)
+                level.value = nextLevel
+                writer.launch { writeAndReload(c) { ExtraDimUtils.writeLevel(nextLevel) } }
             }
         }
 
