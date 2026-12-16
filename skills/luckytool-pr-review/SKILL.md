@@ -8,7 +8,7 @@ description: "LuckyTool 审阅并修正外部 PR 的清单与改法：类名常�
 # LuckyTool 外部 PR 审阅与修正
 
 本技能只收 `AGENTS.md` 没写死的那部分。AGENTS.md 已经规定的（链式拦截优先、KavaRef 链式 `resolve()`、
-DexKit 桥的生命周期、注释只讲作用与用法、提交风格、versionCode）不再重复；这里给的是「历史 PR 合并之后
+DexKit 桥的生命周期、代码注释全覆盖且只讲作用与用法、提交风格、versionCode）不再重复；这里给的是「历史 PR 合并之后
 每次都要追加一次 refactor 的那几处」，以及它们的判定与改法。
 
 ## 执行步骤
@@ -95,13 +95,16 @@ dexKitBridge.findClass {
 - 名字不可靠时按结构取：`runData.invokes.filter { it.descriptor == "(Ljava/lang/String;Z)V" }`、`usingFields`、`it.typeName == classOf<LinkedHashSet<*>>().name`。
 - 拿实例：`data.getMethodInstance(loader)`；需要 loader 的查询别把 `loader` 丢掉（`className.toClass(loader)`）。
 
-### 7. KDoc 与块注释：中文、讲因果、标来源位置
+### 7. 代码注释：全量覆盖、中文、讲因果、标来源位置
 
-反例是 PR 里的中英双语长段（先说中文、再整段英文复述 ColorOS 行为）。本项目要求：
+反例是 PR 里的中英双语长段（先说中文、再整段英文复述 ColorOS 行为），以及整段没有任何注释的裸代码。本项目要求：
 
-- 对象 KDoc 一行说清「拦什么、效果是什么」，需要时再补 2-4 行说明「为什么必须在两处拦」这类因果；
+- **所有新增或改写的代码都要有注释**：类 / 对象、常量 / 字段、方法 / 函数缺一不可，改已有逻辑时同步更新对应注释，不留裸成员、不让注释与实现脱节；
+- 对象 / 类 KDoc 一行说清「拦什么、效果是什么」或职责与作用范围，需要时再补 2-4 行说明「为什么必须在两处拦」这类因果；流程复杂的按步骤分点列出；
+- 常量 / 字段注释说清含义与用途；状态、缓存、时间窗这类写清生命周期或约束；
+- 方法 / 函数 KDoc 说清做什么、关键行为与副作用、调用注意点；hook 函数写明拦截目标与改完的效果；
 - 每个 hook 点前用 `//Source XxxClass (C17)` 标出被 hook 的宿主（这是运行期定位事实，要保留）；
-- 块内注释解释「为什么这样取值」，不解释代码字面意思。
+- 块内注释解释「为什么这样取值 / 为什么这样分支 / 用的时候注意什么」，不解释代码字面意思；关键分支、跳过 / 回退条件、顺序依赖处都要有说明。
 
 范例：`BackDuringAppLaunch.kt` 的对象 KDoc 与 `//Source QuickBackInputPolicy (C17)`；`ShowMediaCardInNotificationPanel.kt` 的 `//1. Source LiveAlertInteractorImpl …`。
 
