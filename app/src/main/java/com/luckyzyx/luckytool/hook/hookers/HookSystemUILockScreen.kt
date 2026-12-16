@@ -79,7 +79,7 @@ object HookSystemUILockScreen : YukiBaseHooker() {
         }
         //锁屏第三方小组件
         if (preferences(ModulePrefs).getBoolean("lock_screen_third_party_widgets", false)) {
-            if (osCode >= 35) loadHooker(LockScreenThirdPartyWidgets)
+            if (osCode >= 37) loadHooker(LockScreenThirdPartyWidgets)
         }
     }
 }

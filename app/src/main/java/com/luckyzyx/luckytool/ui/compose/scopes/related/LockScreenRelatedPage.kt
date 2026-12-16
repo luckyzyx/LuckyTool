@@ -228,7 +228,7 @@ object LockScreenRelatedPage {
                     summary = c.getString(R.string.keep_seen_lock_screen_notifications_summary),
                 )
             }
-            if (osCode >= 35) {
+            if (osCode >= 37) {
                 switch(
                     key = "lock_screen_third_party_widgets",
                     title = c.getString(R.string.lock_screen_third_party_widgets),

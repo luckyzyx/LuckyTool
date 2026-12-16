@@ -9,7 +9,7 @@ object HookWallpapers : YukiBaseHooker() {
     override fun onHook() {
         val osCode = getOSVersionCode
         if (preferences(ModulePrefs).getBoolean("lock_screen_third_party_widgets", false)) {
-            if (osCode >= 35) loadHooker(LockScreenThirdPartyWidgets)
+            if (osCode >= 37) loadHooker(LockScreenThirdPartyWidgets)
         }
     }
 }
