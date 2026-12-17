@@ -9,12 +9,24 @@ import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.interceptAll
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
+import com.highcapable.yukihookapi.hook.log.YLog
 import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import org.luckypray.dexkit.DexKitBridge
 
+/**
+ * 自定义相机机型水印。
+ *
+ * 读取模块设置中的水印文案，分别处理水印生成结果里的 OnePlus 识别串、
+ * 机型名称读取方法的返回值，以及会清除中文的水印文案处理方法的返回值。
+ *
+ * @property dexKitBridge 仅在 [onHook] 执行期间有效的 DexKit 桥，用于定位水印相关类与方法
+ */
 class CustomModelWaterMark(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
+
+    /** 读取水印文案并挂载机型水印相关的三组 hook */
     override fun onHook() {
+        //模块设置中的自定义水印文案；留空或 None 表示不修改水印
         val waterMark = preferences(ModulePrefs).getString("custom_model_watermark", "None")
         if (waterMark.isBlank() || waterMark == "None") return
 
@@ -33,25 +45,31 @@ class CustomModelWaterMark(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
                 }
             }.apply {
                 checkDataList("CustomModelWaterMark Shot")
-                single().className.toClass().resolve().apply {
-                    firstMethod {
-                        name(single().methodName)
-                        parameters(Context::class, Float::class, VagueType, VagueType)
-                        returnType(single().returnTypeName)
-                    }.hook {
-                        after {
-                            val hashMap = result<HashMap<String, Any>>() ?: return@after
-                            hashMap["key_watermark_part_a_line"]?.apply {
-                                firstField { type = ArrayList::class }.of(this)
-                                    .get<ArrayList<String>>()?.apply {
+                singleOrNull()?.let { data ->
+                    data.className.toClass().resolve().apply {
+                        //水印文案存放在 ArrayList 字段中，安装期解析一次；运行期按对象 copy() 后绑定实例
+                        val arrayListField = firstFieldOrNull { type = ArrayList::class }
+                        if (arrayListField == null) {
+                            YLog.error("CustomModelWaterMark -> 未找到 ArrayList 水印字段")
+                        }
+                        firstMethod {
+                            name(data.methodName)
+                            parameters(Context::class, Float::class, VagueType, VagueType)
+                            returnType(data.returnTypeName)
+                        }.hook {
+                            after {
+                                val hashMap = result<HashMap<String, Any>>() ?: return@after
+                                //两行水印各自持有列表，只替换其中包含 OnePlus 默认识别串的条目
+                                hashMap["key_watermark_part_a_line"]?.let { watermark ->
+                                    arrayListField?.copy()?.of(watermark)?.get<ArrayList<String>>()?.apply {
                                         replaceAll { if (it.contains("Shot on OnePlus")) waterMark else it }
                                     }
-                            }
-                            hashMap["key_watermark_part_b_line"]?.apply {
-                                firstField { type = ArrayList::class }.of(this)
-                                    .get<ArrayList<String>>()?.apply {
+                                }
+                                hashMap["key_watermark_part_b_line"]?.let { watermark ->
+                                    arrayListField?.copy()?.of(watermark)?.get<ArrayList<String>>()?.apply {
                                         replaceAll { if (it.contains("Shot on OnePlus")) waterMark else it }
                                     }
+                                }
                             }
                         }
                     }
@@ -78,10 +96,11 @@ class CustomModelWaterMark(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
                 }
             }.apply {
                 checkDataList("CustomModelWaterMark MarketName", false)
-                forEach {
-                    it.className.toClass().resolve().apply {
+                //同一实现可能出现在多个类里，逐个拦截所有读取机型名称的无参方法
+                forEach { data ->
+                    data.className.toClass().resolve().apply {
                         firstMethod {
-                            name = it.methodName
+                            name = data.methodName
                             emptyParameters()
                             returnType = String::class
                         }.intercept { waterMark }
@@ -104,11 +123,14 @@ class CustomModelWaterMark(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
                 }
             }.apply {
                 checkDataList("CustomModelWaterMark RemoveChineseOfString")
-                single().className.toClass().resolve().apply {
-                    method {
-                        name = single().methodName
-                        returnType = String::class
-                    }.interceptAll { waterMark }
+                //宿主会用正则剔除中文，这里直接返回自定义水印文案，保留用户输入的全部字符
+                singleOrNull()?.let { data ->
+                    data.className.toClass().resolve().apply {
+                        method {
+                            name = data.methodName
+                            returnType = String::class
+                        }.interceptAll { waterMark }
+                    }
                 }
             }
         }

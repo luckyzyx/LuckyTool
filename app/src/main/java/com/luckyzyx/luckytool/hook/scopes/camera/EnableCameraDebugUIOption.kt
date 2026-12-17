@@ -9,11 +9,22 @@ import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
+import com.highcapable.yukihookapi.hook.log.YLog
 import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
 import org.luckypray.dexkit.DexKitBridge
 import java.util.concurrent.ExecutorService
 
+/**
+ * 开启相机调试界面相关选项。
+ *
+ * 让 ConfigSet 的布尔配置项返回 true、跳过网络认证校验返回 false，
+ * 并在 CameraDebugActivity 创建前写入「已完成认证检查」标记，使调试界面可直接进入。
+ *
+ * @property dexKitBridge 仅在 [onHook] 执行期间有效的 DexKit 桥，用于定位配置与认证相关方法
+ */
 class EnableCameraDebugUIOption(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
+
+    /** 分别拦截配置开关、网络认证校验，并写入调试界面的认证标记 */
     override fun onHook() {
         //Source ConfigSetUtils
         dexKitBridge.findClass {
@@ -35,12 +46,14 @@ class EnableCameraDebugUIOption(val dexKitBridge: DexKitBridge) : YukiBaseHooker
                 }
             }.apply {
                 checkDataList("EnableCameraDebugUIOption ConfigSet")
-                single().className.toClass().resolve().apply {
-                    firstMethod {
-                        name = single().methodName
-                        emptyParameters()
-                        returnType = Boolean::class
-                    }.intercept { true }
+                singleOrNull()?.let { data ->
+                    data.className.toClass().resolve().apply {
+                        firstMethod {
+                            name = data.methodName
+                            emptyParameters()
+                            returnType = Boolean::class
+                        }.intercept { true }
+                    }
                 }
             }
         }
@@ -71,12 +84,15 @@ class EnableCameraDebugUIOption(val dexKitBridge: DexKitBridge) : YukiBaseHooker
                 }
             }.apply {
                 checkDataList("EnableCameraDebugUIOption NetworkAuthentication")
-                single().className.toClass().resolve().apply {
-                    firstMethod {
-                        name = single().methodName
-                        parameters(Long::class)
-                        returnType = Boolean::class
-                    }.intercept { false }
+                //认证结果恒为 false，跳过调试界面的联网认证流程
+                singleOrNull()?.let { data ->
+                    data.className.toClass().resolve().apply {
+                        firstMethod {
+                            name = data.methodName
+                            parameters(Long::class)
+                            returnType = Boolean::class
+                        }.intercept { false }
+                    }
                 }
             }
         }
@@ -85,9 +101,17 @@ class EnableCameraDebugUIOption(val dexKitBridge: DexKitBridge) : YukiBaseHooker
         "com.oplus.camera.setting.CameraDebugActivity".toClass().resolve().apply {
             firstMethod { name = "onCreate" }.hook {
                 before {
-                    val activity = instance<Activity>()
-                    val sp = activity.getSharedPreferences("${activity.packageName}_preferences", Context.MODE_PRIVATE)
-                    sp.edit(commit = true) { putBoolean("key_has_checked_auth_connection", true) }
+                    //只处理 Activity 实例，类型不符时直接跳过，避免 instance 强转抛错
+                    val activity = instanceOrNull<Activity>() ?: return@before
+                    //写入已认证标记；共享偏好写入失败只记日志，不能中断宿主界面启动
+                    runCatching {
+                        val sp = activity.getSharedPreferences(
+                            "${activity.packageName}_preferences", Context.MODE_PRIVATE
+                        )
+                        sp.edit(commit = true) { putBoolean("key_has_checked_auth_connection", true) }
+                    }.onFailure {
+                        YLog.error("EnableCameraDebugUIOption -> 写入认证标记失败", it)
+                    }
                 }
             }
         }

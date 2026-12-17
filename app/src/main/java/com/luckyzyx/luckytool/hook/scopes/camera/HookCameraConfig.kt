@@ -7,10 +7,20 @@ import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.toClassOrNull
 import com.highcapable.yukihookapi.hook.core.YukiHookCreator
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
+import com.highcapable.yukihookapi.hook.log.YLog
 import com.luckyzyx.luckytool.utils.ModulePrefs
 
+/**
+ * 相机扩展配置开关的总入口。
+ *
+ * 按模块设置汇总需要覆盖的相机 Vendor Tag 配置，再交给 [HookCameraVendorTag]，
+ * 在宿主查询配置时返回开启/关闭值，从而解锁对应相机功能。
+ */
 object HookCameraConfig : YukiBaseHooker() {
+
+    /** 读取模块设置并拼装需要覆盖的配置表，然后装载 vendor tag 拦截器 */
     override fun onHook() {
+        //key 为宿主配置项名，value 为要覆盖成的布尔/整数/字符串值
         val list = ArrayMap<String, Any>().apply {
             //10亿色影像
             if (preferences(ModulePrefs).getBoolean("enable_10_bit_image_support", false)) {
@@ -152,67 +162,89 @@ object HookCameraConfig : YukiBaseHooker() {
                 put("com.oplus.feature.temperature.protection.support", false)
             }
         }
+        //配置表只在 onHook 构建一次，交给子 Hooker 在宿主查询配置时使用
         loadHooker(HookCameraVendorTag(list))
     }
 
+    /**
+     * 拦截宿主读取 Vendor Tag 配置的入口，按配置表覆盖返回值。
+     *
+     * @property tags 由外部传入的覆盖表：key 为配置项名，value 为覆盖值（Boolean/Int/String）
+     */
     private class HookCameraVendorTag(val tags: Map<String, Any>) : YukiBaseHooker() {
 
+        /** 提供给各宿主入口复用的 vendor tag 拦截逻辑 */
         companion object {
+
+            /**
+             * 在 getVendorTagConfig 返回后按参数中的 key 覆盖结果。
+             *
+             * 配置表命中时把 Boolean 转为宿主约定的 "1"/"0"、整数转为字符串，其余原样返回；
+             * 未命中、参数为空或处理异常时保持原返回值，不让异常逃逸到宿主。
+             *
+             * @param tags 配置覆盖表
+             */
             private fun YukiHookCreator.ClassicMemberHooker.hookVendorTag(tags: Map<String, Any>) {
                 after {
-                    val key = firstArg().get<String>() ?: ""
-                    if (key.isBlank()) return@after
-                    val value = tags[key] ?: return@after
+                    runCatching {
+                        val key = firstArg().get<String>() ?: ""
+                        if (key.isBlank()) return@runCatching
+                        val value = tags[key] ?: return@runCatching
 //                    YLog.debug("$key -> $value")
-                    result = when (value) {
-                        is Boolean -> if (value) "1" else "0"
-                        is Int -> value.toString()
-                        else -> value
-                    }
+                        result = when (value) {
+                            is Boolean -> if (value) "1" else "0"
+                            is Int -> value.toString()
+                            else -> value
+                        }
 
-                    when (key) {
-                        //孤独星球
-                        "com.oplus.camera.support.custom.lonely.planet.watermark" -> {}
-                        //美妆定制水印
-                        //res/layout/camera_watermark_makeup_visual_layout.xml
-                        //imageView_watermark_makeup_visual
-                        //key PRE_KEY_WATERMARK_MAKEUP / pref_watermark_makeup_function_key
-                        //is_slogan
-                        "com.oplus.feature.custom.makeup.watermark.support" -> {}
+                        when (key) {
+                            //孤独星球
+                            "com.oplus.camera.support.custom.lonely.planet.watermark" -> {}
+                            //美妆定制水印
+                            //res/layout/camera_watermark_makeup_visual_layout.xml
+                            //imageView_watermark_makeup_visual
+                            //key PRE_KEY_WATERMARK_MAKEUP / pref_watermark_makeup_function_key
+                            //is_slogan
+                            "com.oplus.feature.custom.makeup.watermark.support" -> {}
 
-                        //大师模式
-                        "com.oplus.feature.master.mode.support" -> {}
-                        "com.oplus.feature.master.ui.mode.support" -> {}
-                        "com.oplus.feature.master.mode.professional.name" -> {}
+                            //大师模式
+                            "com.oplus.feature.master.mode.support" -> {}
+                            "com.oplus.feature.master.ui.mode.support" -> {}
+                            "com.oplus.feature.master.mode.professional.name" -> {}
 
-                        //街拍模式
-                        "com.oplus.feature.street.mode.support" -> {}
+                            //街拍模式
+                            "com.oplus.feature.street.mode.support" -> {}
 
-                        //陆川滤镜 / 光影有声
+                            //陆川滤镜 / 光影有声
 //                            "com.oplus.tol.style.filter.support" -> result(true)
 
-                        //录像轮盘变焦
+                            //录像轮盘变焦
 //                        "com.oplus.video.inertial.zoom.support" -> result = "1"
 
+                        }
+                    }.onFailure {
+                        YLog.error("HookCameraConfig -> getVendorTagConfig 处理失败", it)
                     }
                 }
             }
         }
 
+        /** 分别拦截 CameraAdapterUtils 与 ApsUtils 的配置读取入口 */
         override fun onHook() {
             //Source CameraAdapterUtils
             "com.oplus.ocs.camera.appinterface.adapter.CameraAdapterUtils".toClassOrNull()
                 ?.resolve()?.apply {
-                    firstMethod { name = "getVendorTagConfig";parameterCount = 1 }.hook {
+                    //方法缺失只记录日志，不能中断后面 ApsUtils 的挂载
+                    firstMethodOrNull { name = "getVendorTagConfig";parameterCount = 1 }?.hook {
                         hookVendorTag(tags)
-                    }
+                    } ?: YLog.debug("HookCameraConfig -> CameraAdapterUtils.getVendorTagConfig 未找到")
                 }
             //Source ApsUtils
             "com.oplus.ocs.camera.consumer.apsAdapter.adapter.ApsUtils".toClassOrNull()?.resolve()
                 ?.apply {
-                    firstMethod { name = "getVendorTagConfig";parameterCount = 1 }.hook {
+                    firstMethodOrNull { name = "getVendorTagConfig";parameterCount = 1 }?.hook {
                         hookVendorTag(tags)
-                    }
+                    } ?: YLog.debug("HookCameraConfig -> ApsUtils.getVendorTagConfig 未找到")
                 }
         }
     }
