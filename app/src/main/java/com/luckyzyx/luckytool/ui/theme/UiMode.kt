@@ -28,16 +28,13 @@ enum class UiMode(val value: String) {
 
     /** 偏好字符串与枚举的映射及默认取值。 */
     companion object {
-        /** 两线之前的旧偏好值，读取时映射到 Material。 */
-        private const val LEGACY_MIUIX_VALUE = "miuix"
-
         /**
          * 还原偏好中的界面风格：`coui` 对应 COUI，`material` 与存量 `miuix` 对应 Material，
          * 未知或缺失值按当前设备能力选择默认外观线。
          */
         fun fromValue(value: String): UiMode = when (value) {
             Coui.value -> Coui
-            Material.value, LEGACY_MIUIX_VALUE -> Material
+            Material.value -> Material
             // 未知或缺失值按当前设备能力选择默认外观线
             else -> if (Coui.isAvailable) Coui else Material
         }

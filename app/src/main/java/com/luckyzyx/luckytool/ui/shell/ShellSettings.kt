@@ -60,7 +60,7 @@ data class ShellSettings(
     /** 是否启用预测性返回手势 */
     val predictiveBack: Boolean = true,
     /** 全局界面缩放：0.8~1.1，1.0 为原始大小。 */
-    val pageScale: Float = 1.0f,
+    val pageScale: Float = 0.9f,
     /** 顶栏 / 底栏背景模糊（需 isRenderEffectSupported()，API 31+） */
     val enableBlur: Boolean = false,
     /** 只显示图标的悬浮底栏，适用于两种外观。 */
@@ -94,7 +94,7 @@ object ShellSettingsController {
     fun get(context: Context): ShellSettings = ShellSettings(
         navigationBadge = context.getBoolean(SettingsPrefs, KEY_NAVIGATION_BADGE, true),
         predictiveBack = context.getBoolean(SettingsPrefs, KEY_PREDICTIVE_BACK, true),
-        pageScale = context.getFloat(SettingsPrefs, KEY_PAGE_SCALE, 1.0f)
+        pageScale = context.getFloat(SettingsPrefs, KEY_PAGE_SCALE, 0.9f)
             .coerceIn(PageScaleMin, PageScaleMax),
         enableBlur = context.getBoolean(SettingsPrefs, KEY_ENABLE_BLUR, false),
         enableFloatingBottomBar = context.getBoolean(SettingsPrefs, KEY_FLOATING_BOTTOM_BAR, false),
