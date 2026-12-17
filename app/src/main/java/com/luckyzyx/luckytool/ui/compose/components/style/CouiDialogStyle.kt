@@ -33,6 +33,7 @@ import com.itos.coui.text.Text as CouiText
 import com.itos.coui.theme.CouiTheme
 import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.ui.compose.components.DialogStyle
+import com.luckyzyx.luckytool.ui.compose.components.MenuAnchor
 import com.luckyzyx.luckytool.ui.compose.components.coui.CouiAlertDialog
 import com.luckyzyx.luckytool.ui.compose.components.coui.CouiProgressDialog
 import com.luckyzyx.luckytool.ui.compose.components.coui.CouiTextField
@@ -60,12 +61,19 @@ internal object CouiDialogStyle : DialogStyle {
         secondaryEnabled: Boolean,
         dismissible: Boolean,
         bodyScrollable: Boolean,
+        confirmAnchor: MenuAnchor?,
         content: (@Composable ColumnScope.() -> Unit)?,
     ) {
+        val confirmClick = onConfirm ?: onDismissRequest
         val confirmAction = confirmLabel?.let { label ->
             CouiDialogAction(
                 text = label,
-                onClick = onConfirm ?: onDismissRequest,
+                // 有菜单要按点击位置展开时经锚点转交点击：先把这次触点复制成菜单锚点再执行原动作
+                onClick = if (confirmAnchor != null) {
+                    { confirmAnchor.open(confirmClick) }
+                } else {
+                    confirmClick
+                },
                 enabled = confirmEnabled,
                 style = CouiDialogActionStyle.Primary,
                 // Primary 样式必须显式给按钮配色，构造时缺 colors 会直接抛异常
@@ -97,6 +105,7 @@ internal object CouiDialogStyle : DialogStyle {
             message = message,
             confirmAction = requiredConfirmAction,
             dismissAction = if (confirmAction == null) null else dismissAction,
+            menuAnchor = confirmAnchor,
             // 库只给标题与正文加 24dp 内边距，content 槽是裸 ColumnScope：自定义内容自己补留白，
             // 否则两条外观线共用外壳时 COUI 侧内容会贴着卡片边缘（material 的 text 槽自带 24dp）
             content = if (content == null) {

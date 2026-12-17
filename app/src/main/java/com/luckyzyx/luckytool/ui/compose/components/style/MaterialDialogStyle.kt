@@ -23,7 +23,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.luckyzyx.luckytool.ui.compose.components.DialogStyle
+import com.luckyzyx.luckytool.ui.compose.components.MenuAnchor
 import com.luckyzyx.luckytool.ui.compose.components.dialogBodyMaxHeight
+import com.luckyzyx.luckytool.ui.compose.components.trackMenuPress
 
 /** material 弹窗：正文是普通文字时自带滚动与高度上限，操作按钮固定在卡片底部 */
 internal object MaterialDialogStyle : DialogStyle {
@@ -47,6 +49,7 @@ internal object MaterialDialogStyle : DialogStyle {
         secondaryEnabled: Boolean,
         dismissible: Boolean,
         bodyScrollable: Boolean,
+        confirmAnchor: MenuAnchor?,
         content: (@Composable ColumnScope.() -> Unit)?,
     ) {
         val body: (@Composable () -> Unit)? = if (message == null && content == null) {
@@ -82,7 +85,18 @@ internal object MaterialDialogStyle : DialogStyle {
             // 没有确认位时给空槽：AlertDialog 的按钮槽不可省，留空即不画
             confirmButton = confirmLabel?.let { label ->
                 {
-                    TextButton(onClick = { onConfirm?.invoke() }, enabled = confirmEnabled) {
+                    TextButton(
+                        onClick = {
+                            // 有菜单要按点击位置展开时经锚点转交点击；没有锚点时保持原样
+                            if (confirmAnchor != null) {
+                                confirmAnchor.open { onConfirm?.invoke() }
+                            } else {
+                                onConfirm?.invoke()
+                            }
+                        },
+                        modifier = if (confirmAnchor != null) Modifier.trackMenuPress(confirmAnchor) else Modifier,
+                        enabled = confirmEnabled,
+                    ) {
                         Text(label)
                     }
                 }

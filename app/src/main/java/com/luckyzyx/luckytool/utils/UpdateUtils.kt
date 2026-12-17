@@ -3,9 +3,7 @@ package com.luckyzyx.luckytool.utils
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -31,6 +29,7 @@ import com.luckyzyx.luckytool.BuildConfig
 import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.ui.compose.components.AppPopupMenu
 import com.luckyzyx.luckytool.ui.compose.components.currentDialogStyle
+import com.luckyzyx.luckytool.ui.compose.components.rememberMenuAnchor
 import io.noties.markwon.AbstractMarkwonPlugin
 import io.noties.markwon.Markwon
 import io.noties.markwon.core.MarkwonTheme
@@ -329,6 +328,8 @@ fun UpdateChangelogDialog(
     // 下载地址归弹窗自己管：选源菜单在这里弹，HomePage 只关心「要不要去装」
     var downloadUrl by remember { mutableStateOf<String?>(null) }
     var sourceMenuExpanded by remember { mutableStateOf(false) }
+    // 下载源菜单不画触发器：由「直接更新」按钮把这次点击的触点交给菜单定位
+    val sourceMenuAnchor = rememberMenuAnchor()
     // 先按当前生效清单铺好菜单，远端清单拉到之后整表替换（拉不到就保持这一份）
     var sources by remember(info.downloadUrl) {
         mutableStateOf(UpdateUtils(context).downloadSources(info.downloadUrl))
@@ -416,6 +417,7 @@ fun UpdateChangelogDialog(
         // 下载中按钮只当进度用：禁掉点击，退出下载走次级位的「取消」；空闲时点它选下载源
         onConfirm = onPrimaryClick,
         confirmEnabled = !downloading,
+        confirmAnchor = sourceMenuAnchor,
         title = stringResource(R.string.check_update_hint),
         secondaryLabel = if (downloading) cancelLabel else downloadPageLabel,
         onSecondary = if (downloading) cancelDownload else onOpenDownloadPage,
@@ -434,19 +436,18 @@ fun UpdateChangelogDialog(
                 }
             },
         )
-        // 菜单不画触发器：这个 Box 就是锚点，弹层从正文下沿浮出来
-        Box(Modifier.fillMaxWidth().height(1.dp)) {
-            AppPopupMenu(
-                expanded = sourceMenuExpanded,
-                onDismissRequest = { sourceMenuExpanded = false },
-                items = sources.map { it.first },
-                headerText = stringResource(R.string.select_download_source),
-                onSelect = { index ->
-                    // 选中即开始下载：菜单收起、按钮换成进度，弹窗不换面
-                    sources.getOrNull(index)?.let { (_, url) -> downloadUrl = url }
-                },
-            )
-        }
+        // 菜单不画触发器：按「直接更新」按钮的点击位置展开
+        AppPopupMenu(
+            expanded = sourceMenuExpanded,
+            onDismissRequest = { sourceMenuExpanded = false },
+            items = sources.map { it.first },
+            headerText = stringResource(R.string.select_download_source),
+            anchor = sourceMenuAnchor,
+            onSelect = { index ->
+                // 选中即开始下载：菜单收起、按钮换成进度，弹窗不换面
+                sources.getOrNull(index)?.let { (_, url) -> downloadUrl = url }
+            },
+        )
     }
 }
 
