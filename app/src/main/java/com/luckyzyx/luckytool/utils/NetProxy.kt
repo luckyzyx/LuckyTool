@@ -19,12 +19,18 @@ import java.net.Proxy
  */
 object NetProxy {
 
+    /** 日志 tag */
     private const val TAG = "NetProxy"
 
+    /** 代理模式键：system / off / manual */
     const val KEY_MODE = "net_proxy_mode"
+    /** 手动代理类型键：http / socks */
     const val KEY_TYPE = "net_proxy_type"
+    /** 手动代理主机键 */
     const val KEY_HOST = "net_proxy_host"
+    /** 手动代理端口键 */
     const val KEY_PORT = "net_proxy_port"
+    /** 代理认证用户名键 */
     const val KEY_USER = "net_proxy_user"
 
     /** 代理密码：随 prefs 明文保存，不做额外加密 */
@@ -39,6 +45,7 @@ object NetProxy {
     /** 手动：用类型 / 主机 / 端口拼一条代理 */
     const val MODE_MANUAL = "manual"
 
+    /** 默认代理模式：跟随系统 */
     const val DEFAULT_MODE = MODE_SYSTEM
 
     /** http 与 https 目标共用同一个 HTTP 代理，https 走 CONNECT 隧道 */
@@ -47,8 +54,10 @@ object NetProxy {
     /** socks 代理由 socket 层直连，只支持 socks5 */
     const val TYPE_SOCKS = "socks"
 
+    /** 默认手动代理类型：HTTP 代理 */
     const val DEFAULT_TYPE = TYPE_HTTP
 
+    /** 代理认证请求头名，用于判断 407 重试是否已带过凭据 */
     private const val HEADER_PROXY_AUTHORIZATION = "Proxy-Authorization"
 
     /**

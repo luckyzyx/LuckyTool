@@ -4,8 +4,20 @@ import android.content.Context
 import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.data.CameraFilter
 
+/**
+ * 相机滤镜选项提供者。
+ *
+ * 把相机支持的滤镜 ID 与本地化名称组装成 [CameraFilter] 列表，供滤镜功能页展示与选择；
+ * 列表顺序即页面展示顺序，ID 需要与宿主相机识别的滤镜键保持一致。
+ */
 object CameraUtils {
 
+    /**
+     * 获取拍照模式可用的滤镜列表（含大师、江文、大旅行家等 8 项）。
+     *
+     * @param context 用于读取本地化滤镜名称
+     * @return 新的滤镜列表，调用方可直接修改
+     */
     fun getCameraFilters(context: Context): ArrayList<CameraFilter> {
         context.apply {
             return ArrayList<CameraFilter>().apply {
@@ -50,6 +62,11 @@ object CameraUtils {
         }
     }
 
+    /**
+     * 获取人像模式可用的滤镜列表（留色、人像光斑）。
+     *
+     * @param context 用于读取本地化滤镜名称
+     */
     fun getPortraitCameraFilters(context: Context): ArrayList<CameraFilter> {
         context.apply {
             return ArrayList<CameraFilter>().apply {
@@ -64,6 +81,11 @@ object CameraUtils {
         }
     }
 
+    /**
+     * 获取视频模式可用的滤镜列表（色彩提取、留色、人像光斑）。
+     *
+     * @param context 用于读取本地化滤镜名称
+     */
     fun getVideoCameraFilters(context: Context): ArrayList<CameraFilter> {
         context.apply {
             return ArrayList<CameraFilter>().apply {

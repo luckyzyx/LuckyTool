@@ -41,6 +41,8 @@ import com.luckyzyx.luckytool.ui.theme.LocalUiMode
 import com.luckyzyx.luckytool.ui.theme.UiMode
 import com.topjohnwu.superuser.Shell
 import com.topjohnwu.superuser.ShellUtils
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -72,11 +74,25 @@ internal fun scopesForReload(scopes: Array<String>): Set<String> =
 internal fun isHookerReloadAvailable(): Boolean =
     runCatching { YukiHook.Module.reload.isAvailable }.getOrDefault(false)
 
+/**
+ * 重启、Dex 优化与 Hooker 热重载的顶栏菜单及动作对话框。
+ * 菜单只回传动作 key，确认与执行由对话框层负责；框架作用域（system/android）不参与 force-stop，
+ * 只通过热重载刷新。所有动作都在应用进程内执行。
+ */
 object RestartMenuUtils {
 
+    /** 日志标签 */
     private val TAG = "RestartMenuUtils"
 
-    private val coroutineScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+    /**
+     * 菜单动作与优化任务共用的主线程协程作用域。
+     * 挂 SupervisorJob 让单个任务失败不影响其它任务，并统一记录未捕获异常，避免异常逃逸到宿主线程。
+     */
+    private val coroutineScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Main + CoroutineExceptionHandler { _, throwable ->
+            LogUtils.e(TAG, "coroutine", "$throwable", true)
+        }
+    )
 
     /** 重启系统 */
     private const val ACTION_REBOOT = "reboot"
@@ -279,9 +295,12 @@ object RestartMenuUtils {
             title = stringResource(R.string.reboot),
             message = stringResource(R.string.reboot_message),
             onConfirm = {
-                PowerService.get(context) { controller ->
-                    controller?.reboot(false, null, false)
-                }
+                runCatching {
+                    PowerService.get(context) { controller ->
+                        // 服务回调里的跨进程调用可能抛异常，不能让它逃逸到绑定回调线程
+                        controller?.reboot(false, null, false)
+                    }
+                }.onFailure { LogUtils.e(TAG, "reboot", "$it", true) }
                 onDismiss()
             },
             onDismiss = onDismiss,
@@ -299,7 +318,8 @@ object RestartMenuUtils {
             title = stringResource(R.string.fast_reboot),
             message = stringResource(R.string.fast_reboot_message),
             onConfirm = {
-                ShellUtils.fastCmd(CommandUtils.killzygote)
+                runCatching { ShellUtils.fastCmd(CommandUtils.killzygote) }
+                    .onFailure { LogUtils.e(TAG, "fastReboot", "$it", true) }
                 onDismiss()
             },
             onDismiss = onDismiss,
@@ -337,16 +357,22 @@ object RestartMenuUtils {
         val restartableScopes = scopesToRestart(scopes)
         if (restartableScopes.isEmpty()) return
         val killSystemUI = restartableScopes.contains("com.android.systemui")
-        AppUtils(context).getAllAppVerInfo(restartableScopes)
-        ActivityManagerService.get(context) { controller ->
-            restartableScopes.forEach { packName ->
-                if (packName == "com.android.systemui") return@forEach
-                val uid = Process.myUid() / 100000
-                controller?.forceStopPackage(packName, uid)
-                LogUtils.d("restartScope", "forceStopPackage", packName, true)
+        runCatching {
+            AppUtils(context).getAllAppVerInfo(restartableScopes)
+            ActivityManagerService.get(context) { controller ->
+                restartableScopes.forEach { packName ->
+                    // systemui 单独用 shell 结束，避免走 force-stop 影响系统服务回调
+                    if (packName == "com.android.systemui") return@forEach
+                    runCatching {
+                        // 传入当前应用所属的 userId（uid / 100000）
+                        val uid = Process.myUid() / 100000
+                        controller?.forceStopPackage(packName, uid)
+                        LogUtils.d("restartScope", "forceStopPackage", packName, true)
+                    }.onFailure { LogUtils.e("restartScope", packName, "$it", true) }
+                }
             }
-        }
-        if (killSystemUI) ShellUtils.fastCmd(CommandUtils.killSysui)
+            if (killSystemUI) ShellUtils.fastCmd(CommandUtils.killSysui)
+        }.onFailure { LogUtils.e(TAG, "restartScope", "$it", true) }
     }
 
     /**
@@ -367,15 +393,18 @@ object RestartMenuUtils {
             }.forEach { target ->
                 // skippedIfUpToDate = false：不做「代码已是最新」的跳过，无论目标进程的 jar 是否变化都重新加载
                 reload.request(target, skippedIfUpToDate = false) { result ->
-                    LogUtils.d(
-                        "restartHooker",
-                        result.target.processName,
-                        "${result.status} | ${result.message}",
-                        true
-                    )
-                    if (result.status != ModuleReloadStatus.SUCCEEDED) {
-                        context.toast("${result.target.processName}: ${result.message}")
-                    }
+                    // 回调在请求返回之后异步触发，异常不能逃逸到回调线程
+                    runCatching {
+                        LogUtils.d(
+                            "restartHooker",
+                            result.target.processName,
+                            "${result.status} | ${result.message}",
+                            true
+                        )
+                        if (result.status != ModuleReloadStatus.SUCCEEDED) {
+                            context.toast("${result.target.processName}: ${result.message}")
+                        }
+                    }.onFailure { LogUtils.e(TAG, "reloadCallback", "$it", true) }
                 }
             }
         }.onFailure {
@@ -436,6 +465,7 @@ object RestartMenuUtils {
         var failedApps by remember { mutableStateOf(arrayMapOf<String, CharSequence>()) }
         // 优化完成提示在 LaunchedEffect 回调里弹出（那里没有 Composer），字符串先在这里取一次
         val dexCompletedText = stringResource(R.string.re_optimize_dex_completed)
+        // 重置失败清单并进入执行阶段，确认开始与失败重试共用这条入口
         fun launch(target: ArrayMap<String, CharSequence>) {
             current = target
             failedApps = arrayMapOf()
@@ -492,7 +522,15 @@ object RestartMenuUtils {
     }
 
 
-    private enum class OptimizeStage { Confirm, Running, Failed }
+    /** Dex 优化对话框的展示阶段：确认、执行中、失败清单（可重试） */
+    private enum class OptimizeStage {
+        /** 等待用户确认是否开始优化 */
+        Confirm,
+        /** 正在逐个应用清理 profile 并重新编译 */
+        Running,
+        /** 有应用优化失败，展示失败清单并允许重试 */
+        Failed
+    }
 
     /**
      * 执行 Dex 优化，进度与结果经回调返回
@@ -505,9 +543,12 @@ object RestartMenuUtils {
     ) {
         PackagesService.get(context) { controller ->
             coroutineScope.launch {
-                AppUtils(context).getAllAppVerInfo(scopes.keys.toTypedArray(), true)
-                val failedApps = optimizeApps(controller, scopes, onProgress)
-                onDone(failedApps)
+                // 后台优化任务的全路径兜底：失败只记日志，不让异常逃逸到主线程调度器
+                runCatching {
+                    AppUtils(context).getAllAppVerInfo(scopes.keys.toTypedArray(), true)
+                    val failedApps = optimizeApps(controller, scopes, onProgress)
+                    onDone(failedApps)
+                }.onFailure { LogUtils.e(TAG, "runOptimize", "$it", true) }
             }
         }
     }
@@ -532,6 +573,12 @@ object RestartMenuUtils {
                     controller?.clearApplicationProfileData(pack)
                     controller?.performDexOptMode(pack) == true
                 } catch (e: RemoteException) {
+                    LogUtils.e("performAllScopeDex", pack, e.toString(), true)
+                    false
+                } catch (e: CancellationException) {
+                    // 协程取消需要继续向上传递，不能按优化失败吞掉
+                    throw e
+                } catch (e: Exception) {
                     LogUtils.e("performAllScopeDex", pack, e.toString(), true)
                     false
                 }

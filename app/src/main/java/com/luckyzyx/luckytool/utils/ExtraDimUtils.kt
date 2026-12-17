@@ -22,20 +22,28 @@ import org.lsposed.hiddenapibypass.HiddenApiBypass
  */
 object ExtraDimUtils {
 
+    /** Secure 键：极暗模式是否激活（0/1）。 */
     const val KEY_ACTIVATED = "reduce_bright_colors_activated"
+    /** Secure 键：调暗等级（0 最弱、100 最强）。 */
     const val KEY_LEVEL = "reduce_bright_colors_level"
+    /** Secure 键：重启后是否保留激活状态（0/1）。 */
     const val KEY_PERSIST = "reduce_bright_colors_persist_across_reboots"
 
     /** 调暗等级键的取值范围（百分比，服务侧再映射到 deviceMin..deviceMax）；亮度显示同样落在该范围。 */
     const val MIN_LEVEL = 0
+    /** 调暗等级上限（100 最强）；页面亮度范围同为 0..100。 */
     const val MAX_LEVEL = 100
 
+    /** `settings` 命令的命名空间：这三个键都存放在 secure 表。 */
     private const val SECURE = "secure"
 
     /** 框架 dump 出的颜色显示状态；这一节直接打印 isAvailable() 的结论 */
     private const val DUMPSYS_CMD = "dumpsys color_display"
+    /** dumpsys 输出中极暗模式小节的标题关键字。 */
     private const val RB_SECTION_TITLE = "Reduce bright colors"
+    /** 小节内表示可用的行前缀（与 isAvailable() 的打印一致）。 */
     private const val RB_ACTIVATED = "Activated:"
+    /** 小节内表示不可用的行（服务未装配 tint 控制器）。 */
     private const val RB_NOT_AVAILABLE = "Not available"
 
     /** 读「是否已激活」；键缺失、命令失败或输出无法解析时返回 null。 */
@@ -135,6 +143,12 @@ object ExtraDimUtils {
         null
     }
 
+    /**
+     * 通过 root 读取单个 Secure 键的原始字符串值。
+     *
+     * @param key Secure 键名
+     * @return 键值；键不存在（settings 输出字面量 null）、命令失败或输出为空时返回 null
+     */
     private fun readRaw(key: String): String? = try {
         // 键不存在时 settings 输出字面量 "null"
         ShellUtils.fastCmd("settings get $SECURE $key").trim().takeIf { it.isNotEmpty() && it != "null" }
@@ -142,6 +156,13 @@ object ExtraDimUtils {
         null
     }
 
+    /**
+     * 通过 root 写入单个 Secure 键，并回读确认写入生效。
+     *
+     * @param key Secure 键名
+     * @param value 要写入的字符串值（"0"/"1" 或等级数字）
+     * @return 回读值与 [value] 一致时为 true；命令失败或被策略拦截导致未落盘时为 false
+     */
     private fun writeRaw(key: String, value: String): Boolean = try {
         ShellUtils.fastCmd("settings put $SECURE $key $value")
         // commands 成功不代表键真的落下（可能被策略拦），回读一次确认

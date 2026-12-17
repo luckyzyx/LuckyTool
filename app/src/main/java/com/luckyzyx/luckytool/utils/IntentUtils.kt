@@ -21,8 +21,13 @@ import com.luckyzyx.luckytool.enums.IntentType.UNKNOWN
 import com.topjohnwu.superuser.ShellUtils
 
 
+/**
+ * 系统页面与工程模式跳转工具，以及 Intent 解析/查询相关操作。
+ * @property context 调用方传入的 Context，用于查询包信息、启动 Activity 与执行 shell 命令。
+ */
 class IntentUtils(val context: Context) {
 
+    /** 按 [IntentType] 构造 Intent 过滤器，供列表筛选使用；空类型列表返回恒 false。 */
     companion object {
 
         /**
@@ -71,6 +76,7 @@ class IntentUtils(val context: Context) {
         val packInfo = PackageUtils(context.packageManager).getInstalledPackages(0)
             .find { it.packageName.contains("engineermode") } ?: return
         val packName = packInfo.packageName
+        //优先进入主入口页，旧版系统没有该 Activity 时退回售后测试页
         val isMain = context.checkResolveActivity(
             Intent().setClassName(packName, "${packName}.EngineerModeMain")
         )
@@ -86,6 +92,7 @@ class IntentUtils(val context: Context) {
             PackageManager.GET_ACTIVITIES
         ).find { it.packageName.contains("engineermode") } ?: return
         val packName = packInfo.packageName
+        //充电测试页挂在工程模式的 FragmentContainer 下，通过 extra 指定目标 Fragment
         val activity = packInfo.activities?.find {
             it.name.contains("EngineerFragmentContainer")
         }?.name
@@ -106,6 +113,7 @@ class IntentUtils(val context: Context) {
                 addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
             })
         } catch (e: ActivityNotFoundException) {
+            //直接启动被拒时改用 shell 的 am start 兜底
             val command = "am start -a com.android.settings.APPLICATION_DEVELOPMENT_SETTINGS"
             ShellUtils.fastCmd(command)
         }
@@ -123,6 +131,7 @@ class IntentUtils(val context: Context) {
                 addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
             })
         } catch (e: ActivityNotFoundException) {
+            //DemoMode 未导出时改走 shell 启动
             val command = "am start -n com.android.systemui/.DemoMode"
             ShellUtils.fastCmd(command)
         }
@@ -255,6 +264,7 @@ class IntentUtils(val context: Context) {
         try {
             Intent("oplus.intent.action.BACKGROUND_STREAM_SERVICE").apply {
                 setPackage("com.oplus.exsystemservice")
+                //ColorOS 的听剧后台服务组件名固定，仅 C14.1 及以下存在
                 component = ComponentName(
                     "com.oplus.exsystemservice",
                     "com.oplus.backgroundstream.RouteForegroundService"
@@ -262,6 +272,7 @@ class IntentUtils(val context: Context) {
                 context.startForegroundService(this)
             }
         } catch (e: Exception) {
+            //服务不可用时只记日志，避免跳转设置页时崩溃
             LogUtils.e(
                 "startBackgroundRunService",
                 "startForegroundService Exception -> ${context.packageName}!",

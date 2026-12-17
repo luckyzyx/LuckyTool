@@ -15,6 +15,10 @@ import me.zhanghai.android.appiconloader.iconloaderlib.ShadowGenerator
 
 /** 功能列表使用系统应用原图；只归一化尺寸、裁透明圆角并生成阴影，不添加底色或底板。 */
 internal object FunctionIcons {
+    /**
+     * 将功能图标的 drawable 按 [size] 渲染成带阴影的位图。
+     * 不提取主题色、不叠加底板，只统一尺寸并把可见内容的四角裁圆。
+     */
     fun render(context: Context, drawable: Drawable, size: Int): Bitmap =
         BaseIconFactory(context, context.resources.configuration.densityDpi, size).use { factory ->
             factory.disableColorExtraction()
@@ -26,6 +30,10 @@ internal object FunctionIcons {
             }
         }
 
+    /**
+     * 仅当不透明像素覆盖可见外接框的 75% 以上时，把四个角裁成圆角，直接修改 [icon] 像素。
+     * 透明轮廓图标（机器人、盾牌等）跳过处理，避免切掉边缘细节。
+     */
     private fun roundVisibleCorners(icon: Bitmap) {
         val pixels = IntArray(icon.width * icon.height)
         icon.getPixels(pixels, 0, icon.width, 0, 0, icon.width, icon.height)

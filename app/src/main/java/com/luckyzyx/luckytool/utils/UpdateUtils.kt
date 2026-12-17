@@ -43,9 +43,17 @@ import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
 
+/**
+ * 应用更新工具：检测 GitHub 最新发布、解析并缓存版本信息、校验下载的安装包并拉起安装。
+ * 网络或解析失败时回放本地缓存，只在没有缓存时通过回调交给调用方决定是否提示。
+ * @property context 用于读取缓存、包信息与拉起安装的上下文
+ * @property isDev 开发模式标记（当前实现未读取，仅随构造保留）
+ */
 class UpdateUtils(val context: Context, private val isDev: Boolean = false) {
 
+    /** 更新检测使用的接口地址、缓存键与有效期。 */
     companion object {
+        /** 日志标签 */
         private const val TAG = "UpdateUtils"
 
         /** 最新发布接口：只要 latest，草稿与预发布不会出现在这里 */
@@ -54,7 +62,9 @@ class UpdateUtils(val context: Context, private val isDev: Boolean = false) {
 
         /** 发布信息缓存：一次成功的解析可以复用一段时间，省掉无谓的请求与等待 */
         private const val CACHE_PREFS = "update_cache"
+        /** 缓存里保存最新发布原始 JSON 的键 */
         private const val KEY_RELEASE = "release"
+        /** 缓存里记录最新发布写入时间（毫秒时间戳）的键 */
         private const val KEY_RELEASE_TIME = "release_time"
 
         /** 缓存有效期：未授权接口每小时只允许 60 次，六小时内反复进主页没有重新拉取的意义 */
@@ -62,18 +72,29 @@ class UpdateUtils(val context: Context, private val isDev: Boolean = false) {
     }
 
     @Suppress("unused")
+    /** 酷安市场的 LuckyTool 下载页地址，作为备用分发入口保留 */
     val coolmarketUrl =
         "https://dl.coolapk.com/down?pn=com.coolapk.market&id=NDU5OQ&h=46bb9d98&from=from-web"
 
+    /** 最新发布解析后的界面展示数据。 */
     data class UpdateInfo(
+        /** 发布版本名，缺失时回落为安装包文件名 */
         val name: String,
+        /** 版本号（取 tag 数字前缀，读不到再从安装包名里的数字兜底） */
         val code: Int,
+        /** 发布说明正文（Markdown） */
         val changeLog: String,
+        /** 安装包文件名 */
         val fileName: String,
+        /** 安装包直链下载地址 */
         val downloadUrl: String,
+        /** 发布详情页地址 */
         val downloadPage: String,
+        /** 安装包下载次数（接口原样字符串） */
         val downloadCount: String,
+        /** 安装包体积（字节，浮点保存） */
         val fileSize: Float,
+        /** 发布时间，已去掉 ISO8601 的 T 与 Z */
         val updateTime: String,
         /** 发布资产的 SHA-256：GitHub 在 assets[].digest 里给，用来校验下载结果 */
         val sha256: String? = null
@@ -95,6 +116,7 @@ class UpdateUtils(val context: Context, private val isDev: Boolean = false) {
         result: (UpdateInfo) -> Unit
     ) {
         val cached = readCachedRelease()
+        // 未强制刷新且缓存仍在有效期内时直接回放，不发起网络请求
         if (!force && cached != null && System.currentTimeMillis() - cached.second < CACHE_TTL) {
             result(cached.first)
             return
@@ -161,6 +183,7 @@ class UpdateUtils(val context: Context, private val isDev: Boolean = false) {
         )
     }
 
+    /** 取发布信息缓存使用的私有 SharedPreferences */
     private fun cachePrefs() = context.getSharedPreferences(CACHE_PREFS, Context.MODE_PRIVATE)
 
     /**
@@ -173,6 +196,7 @@ class UpdateUtils(val context: Context, private val isDev: Boolean = false) {
         return info to prefs.getLong(KEY_RELEASE_TIME, 0L)
     }
 
+    /** 把最新发布的原始 JSON 与写入时间存进本地缓存（apply 异步落盘） */
     private fun saveRelease(json: String) {
         cachePrefs().edit()
             .putString(KEY_RELEASE, json)
@@ -201,6 +225,7 @@ class UpdateUtils(val context: Context, private val isDev: Boolean = false) {
         return true
     }
 
+    /** 计算文件的 SHA-256 小写十六进制摘要；IO 异常由调用方处理 */
     private fun sha256(file: File): String {
         val digest = MessageDigest.getInstance("SHA-256")
         file.inputStream().use { input ->
@@ -221,6 +246,7 @@ class UpdateUtils(val context: Context, private val isDev: Boolean = false) {
      */
     fun prepareApkFile(fileName: String): File =
         File(FileUtils.checkDownloadDir(context, "LuckyTool"), fileName).apply {
+            // 目标路径被同名目录占用时先删除，否则下载无法写入文件
             if (isDirectory) delete()
         }
 
@@ -232,8 +258,13 @@ class UpdateUtils(val context: Context, private val isDev: Boolean = false) {
     fun downloadSources(downloadUrl: String): List<Pair<String, String>> =
         UpdateSources.resolve(context, downloadUrl)
 
+    /**
+     * 拉起系统安装界面：已获得「安装未知来源应用」权限时经 FileProvider 打开 APK；
+     * 未获得时提示并跳转本应用的未知来源安装设置页。
+     */
     fun installApk(apkFile: File) {
         if (context.packageManager.canRequestPackageInstalls()) {
+            // 经 FileProvider 暴露文件并授予读权限，避免 Android 7+ 的 FileUriExposedException
             val intent = Intent(Intent.ACTION_VIEW)
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -242,6 +273,7 @@ class UpdateUtils(val context: Context, private val isDev: Boolean = false) {
             intent.setDataAndType(uri, "application/vnd.android.package-archive")
             context.startActivity(intent)
         } else {
+            // 没有安装权限时先引导用户到系统设置页开启
             context.showToast(context.getString(R.string.install_apk_toast))
             val intent = Intent(
                 Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
@@ -282,6 +314,7 @@ fun UpdateChangelogDialog(
     val markwon = remember(context, textColor, linkColor, codeBgColor) {
         Markwon.builder(context)
             .usePlugin(object : AbstractMarkwonPlugin() {
+                // 原生 TextView 拿不到 Compose 配色，把主题色显式写进 Markwon 主题
                 override fun configureTheme(builder: MarkwonTheme.Builder) {
                     builder.linkColor(linkColor)
                         .codeTextColor(textColor)
@@ -325,6 +358,7 @@ fun UpdateChangelogDialog(
             val downFile = Get<File>(url) {
                 setDownloadDir(apkFile)
                 addDownloadListener(object : ProgressListener(100) {
+                    // 下载进度回写到按钮文案，驱动 Compose 重组
                     override fun onProgress(p: Progress) {
                         percent = p.progress()
                     }
@@ -417,7 +451,7 @@ fun UpdateChangelogDialog(
 }
 
 /**
- * 已下载安装 Compose 对话框
+ * 已下载安装 Compose 对话框：展示安装包文件名与体积，提供安装、重新下载两个动作；关闭弹窗不会删除安装包。
  */
 @Composable
 fun UpdateDownloadedDialog(

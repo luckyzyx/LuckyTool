@@ -7,12 +7,21 @@ import org.luckypray.dexkit.result.ClassDataList
 import org.luckypray.dexkit.result.FieldDataList
 import org.luckypray.dexkit.result.MethodDataList
 
+/**
+ * DexKit 桥创建与搜索结果日志检查工具。
+ *
+ * [DexKitBridge] 只能在 `use {}`（或 [create] 的回调）内使用：回调返回后桥即关闭，
+ * 之后再调用 `findClass` / `findMethod` / `findField` 会抛 `DexKitBridge is not valid`。
+ * 因此所有查询必须集中在创建回调里一次完成，运行期只保存并使用查询得到的句柄/名称。
+ */
 object DexkitUtils {
 
     /**
-     * 创建Dexkit实例
-     * @param appPath String
-     * @return DexKitBridge?
+     * 加载 dexkit 原生库并直接创建一个 DexKit 桥。
+     *
+     * 调用方负责在查询完成后调用 [DexKitBridge.close]，推荐改用带回调的重载以自动释放。
+     * @param appPath 目标 APK 或 dex 文件路径
+     * @return 已打开的 DexKit 桥，使用完必须关闭
      */
     fun create(appPath: String): DexKitBridge {
         System.loadLibrary("dexkit")
@@ -20,9 +29,12 @@ object DexkitUtils {
     }
 
     /**
-     * 创建Dexkit安全实例
-     * @param appPath String
-     * @param result Function1<DexKitBridge, Unit>
+     * 加载 dexkit 原生库并在回调内独占使用 DexKit 桥，回调返回后自动关闭。
+     *
+     * 所有 `findClass` / `findMethod` / `findField` 查询都要写在 [result] 回调里；
+     * 回调外不得再使用桥或依赖其返回的惰性查询。
+     * @param appPath 目标 APK 或 dex 文件路径
+     * @param result 在桥有效期内执行的查询回调
      */
     @SuppressLint("DuplicateCreateDexKit")
     fun create(appPath: String, result: (DexKitBridge) -> Unit) {
@@ -31,12 +43,14 @@ object DexkitUtils {
     }
 
     /**
-     * 检查搜索到的类列表并打印LOG
-     * @receiver ClassDataList
-     * @param instance String
-     * @param onlyOne Boolean
-     * @param isDebug Boolean
-     * @return ClassDataList
+     * 检查 `findClass` 搜索结果并写日志，原样返回列表以便链式继续使用。
+     *
+     * 空结果始终记 error；`size != 1` 时在 `onlyOne` 或调试模式下告警/输出数量，
+     * 调试模式额外打印每个命中类的索引与名称。
+     * @param instance 查询标识，写入日志便于定位具体 hooker
+     * @param onlyOne 是否预期只有一个结果；预期多个时传 false，避免误报 error
+     * @param isDebug 为 true 时输出 debug 详情（包含每个结果），否则只在多结果且 onlyOne 时报 error
+     * @return 传入的列表本身
      */
     fun ClassDataList.checkDataList(
         instance: String, onlyOne: Boolean = true, isDebug: Boolean = false
@@ -55,19 +69,21 @@ object DexkitUtils {
             }
 
             size == 1 -> if (isDebug) YLog.debug(
-                "$instance -> findClass ${single().name}"
+                "$instance -> findClass ${singleOrNull()?.name}"
             )
         }
         return this
     }
 
     /**
-     * 检查搜索到的方法列表并打印LOG
-     * @receiver MethodDataList
-     * @param instance String
-     * @param onlyOne Boolean
-     * @param isDebug Boolean
-     * @return MethodDataList
+     * 检查 `findMethod` 搜索结果并写日志，原样返回列表以便链式继续使用。
+     *
+     * 空结果始终记 error；`size != 1` 时在 `onlyOne` 或调试模式下告警/输出数量，
+     * 调试模式额外打印每个命中方法所属类、方法名与签名类型。
+     * @param instance 查询标识，写入日志便于定位具体 hooker
+     * @param onlyOne 是否预期只有一个结果；预期多个时传 false，避免误报 error
+     * @param isDebug 为 true 时输出 debug 详情，否则只在多结果且 onlyOne 时报 error
+     * @return 传入的列表本身
      */
     fun MethodDataList.checkDataList(
         instance: String, onlyOne: Boolean = true, isDebug: Boolean = false
@@ -88,11 +104,12 @@ object DexkitUtils {
             }
 
             size == 1 -> if (isDebug) {
+                val data = singleOrNull()
                 YLog.debug(
-                    "$instance -> findMethod Method -> ${single().className} | ${single().methodName}"
+                    "$instance -> findMethod Method -> ${data?.className} | ${data?.methodName}"
                 )
                 YLog.debug(
-                    "$instance -> findMethod Type -> ${single().paramTypeNames} | ${single().returnTypeName}"
+                    "$instance -> findMethod Type -> ${data?.paramTypeNames} | ${data?.returnTypeName}"
                 )
             }
         }
@@ -100,12 +117,14 @@ object DexkitUtils {
     }
 
     /**
-     * 检查搜索到的Field列表并打印LOG
-     * @receiver FieldDataList
-     * @param instance String
-     * @param onlyOne Boolean
-     * @param isDebug Boolean
-     * @return FieldDataList
+     * 检查 `findField` 搜索结果并写日志，原样返回列表以便链式继续使用。
+     *
+     * 空结果始终记 error；`size != 1` 时在 `onlyOne` 或调试模式下告警/输出数量，
+     * 调试模式额外打印每个命中字段所属类、字段名与类型。
+     * @param instance 查询标识，写入日志便于定位具体 hooker
+     * @param onlyOne 是否预期只有一个结果；预期多个时传 false，避免误报 error
+     * @param isDebug 为 true 时输出 debug 详情，否则只在多结果且 onlyOne 时报 error
+     * @return 传入的列表本身
      */
     fun FieldDataList.checkDataList(
         instance: String, onlyOne: Boolean = true, isDebug: Boolean = false
@@ -126,9 +145,10 @@ object DexkitUtils {
             }
 
             size == 1 -> if (isDebug) {
-                YLog.debug("$instance -> findField Class -> ${single().className}")
+                val data = singleOrNull()
+                YLog.debug("$instance -> findField Class -> ${data?.className}")
                 YLog.debug(
-                    "$instance -> findField Field -> ${single().fieldName} | ${single().typeName}"
+                    "$instance -> findField Field -> ${data?.fieldName} | ${data?.typeName}"
                 )
             }
         }

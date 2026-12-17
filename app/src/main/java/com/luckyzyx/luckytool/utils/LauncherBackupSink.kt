@@ -31,6 +31,7 @@ import java.io.File
  */
 object LauncherBackupSink {
 
+    /** 日志 tag */
     private const val TAG = "LauncherBackupSink"
 
     /**
@@ -56,9 +57,13 @@ object LauncherBackupSink {
      * [collection] 非空表示走 MediaStore（保留策略按行删），[file] 非空表示走文件目录（按文件删）。
      */
     data class Placement(
+        /** 成功落盘时使用的写法名，便于日志定位 */
         val where: String = "",
+        /** MediaStore 投稿返回的行 URI；文件写法为 null */
         val uri: Uri? = null,
+        /** 投稿到的 MediaStore 集合 URI，保留策略按它删除行；文件写法为 null */
         val collection: Uri? = null,
+        /** 文件写法实际写出的文件；MediaStore 写法为 null */
         val file: File? = null,
     )
 
@@ -180,6 +185,7 @@ object LauncherBackupSink {
         } ?: (null to 0L)
     }.getOrDefault(null to 0L)
 
+    /** 当前进程是否已经输出过落盘环境日志，保证每个进程只探测一次 */
     private var environmentLogged = false
 
     /**
@@ -214,6 +220,7 @@ object LauncherBackupSink {
         }.onFailure { YLog.debug("$TAG 落盘环境探测失败", it) }
     }
 
+    /** 当前进程名；Android P 以下没有公开 API，返回 "?" */
     private fun processName(): String = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
         runCatching { Application.getProcessName() }.getOrDefault("?")
     } else "?"

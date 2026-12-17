@@ -41,6 +41,7 @@ object LauncherBackupGate {
     /** 时钟回拨的容差：now 比记录小 1 分钟以上才当回拨，避免正常的时钟抖动判成回拨 */
     private const val CLOCK_ROLLBACK_TOLERANCE_MS = 60 * 1000L
 
+    /** 一小时对应的毫秒数，用于把周期小时数换算成时间窗口 */
     private const val HOUR_MS = 3600 * 1000L
 
     /**
@@ -98,6 +99,7 @@ object LauncherBackupGate {
     fun providerRetryDelayMs(retriesLeft: Int): Long? =
         if (retriesLeft > 0) PROVIDER_RETRY_DELAY_MS else null
 
+    /** 判断记录的时间戳是否明显晚于当前时间（时钟回拨超过容差） */
     private fun clockRolledBack(now: Long, lastSuccess: Long, lastAttempt: Long): Boolean =
         (lastSuccess > 0L && now + CLOCK_ROLLBACK_TOLERANCE_MS < lastSuccess) ||
             (lastAttempt > 0L && now + CLOCK_ROLLBACK_TOLERANCE_MS < lastAttempt)
@@ -121,10 +123,12 @@ object LauncherBackupGate {
         }
     }
 
+    /** 从宿主 prefs 读时间戳；读不到或类型异常都按 0 处理 */
     private fun read(context: Context, key: String): Long = runCatching {
         prefs(context)?.getLong(key, 0L) ?: 0L
     }.getOrDefault(0L)
 
+    /** 编辑宿主 prefs 并同步提交；任何读写异常都就地吞掉，避免连累桌面进程 */
     private fun write(context: Context, block: (SharedPreferences.Editor) -> Unit) {
         runCatching {
             val prefs = prefs(context) ?: return@runCatching

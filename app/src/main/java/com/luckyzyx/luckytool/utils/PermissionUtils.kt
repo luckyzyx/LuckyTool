@@ -15,9 +15,13 @@ import java.lang.ref.WeakReference
  * 因此门禁判定与页面「通知」行都只看 `NOTIFICATION_SERVICE`。
  */
 enum class AppPermission(@StringRes val labelRes: Int) {
+    /** 所有文件访问权限：备份、恢复等需要访问共享存储的场景使用 */
     MANAGE_EXTERNAL_STORAGE(R.string.all_files_access_permission),
+    /** 安装未知来源应用权限：用于安装更新包 */
     REQUEST_INSTALL_PACKAGES(R.string.install_app_permission),
+    /** 查询已安装应用列表权限：用于应用列表与作用域选择 */
     GET_INSTALLED_APPS(R.string.installed_apps_permission),
+    /** 通知服务权限：持有它才认为应用具备发送通知的能力 */
     NOTIFICATION_SERVICE(R.string.send_notification_permission);
 
     /** 权限库对象（不缓存实例，避免把库内部状态挂在枚举常量上） */
@@ -29,8 +33,15 @@ enum class AppPermission(@StringRes val labelRes: Int) {
     }
 }
 
+/**
+ * 模块权限的申请与状态查询入口，绑定到发起操作的 Activity。
+ * 在途申请用进程内单值标记 + WeakReference 绑定发起实例，同一时刻只允许一个请求；
+ * 纯查询方法不申请、不跳转，可放心在 onResume 中调用。
+ * @property activity 发起申请与查询所依托的 Activity，申请结果回调按该实例注册
+ */
 class PermissionUtils(val activity: Activity) {
 
+    /** 进程级在途申请状态与纯查询入口。 */
     companion object {
         /** 申请互斥标记：[request] 的在途状态（进程内单值，配合 [requester] 绑定发起实例） */
         private var requesting = false
@@ -81,6 +92,7 @@ class PermissionUtils(val activity: Activity) {
         XXPermissions.with(activity)
             .permission(kind.toPermission())
             .request { _, deniedList ->
+                // 回调到达即释放标记，拒绝列表为空表示该项已授予
                 finishRequest()
                 onResult(deniedList.isEmpty())
             }
@@ -102,7 +114,9 @@ class PermissionUtils(val activity: Activity) {
      * 静默失效，用户只能「退出应用」或杀进程（宿主消亡时的撤销见 [onHostDestroyed]）。
      */
     private fun beginRequest(): Boolean {
+        // 已销毁或正在结束的 Activity 收不到权限回调，不能把在途标记置起
         if (activity.isDestroyed || activity.isFinishing) return false
+        // 同一实例已有在途请求时忽略连点；旧实例残留的标记允许被新实例覆盖
         if (requesting && requester?.get() === activity) return false
         requesting = true
         requester = WeakReference(activity)
@@ -114,6 +128,7 @@ class PermissionUtils(val activity: Activity) {
      * 回调按实例注册，陈旧实例的回调不该清掉更新实例的在途状态。
      */
     private fun finishRequest() {
+        // 只复位本实例发起的请求，陈旧实例的回调不能清掉新实例的在途状态
         if (requester?.get() === activity) {
             requesting = false
             requester = null

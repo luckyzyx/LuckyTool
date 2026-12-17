@@ -20,16 +20,23 @@ import com.luckyzyx.luckytool.BuildConfig
 import com.luckyzyx.luckytool.data.AppVerInfo
 import kotlinx.serialization.json.Json
 
+/**
+ * 应用信息查询与系统页面跳转工具。
+ *
+ * 以 PackageUtils 为底层读取指定包的名称、版本、图标与组件状态；需要缓存版本信息时会序列化到模块
+ * 的 SharedPreferences（ModulePrefs），供 hook 侧读取。也负责拉起应用详情、应用商店、分身与耗电控制页面。
+ */
 @Suppress("MemberVisibilityCanBePrivate")
 class AppUtils(val context: Context) {
 
+    /** 当前上下文对应的包管理器封装，所有安装信息/组件状态查询都走它。 */
     val packageUtils = PackageUtils(context.packageManager)
 
-    /***
-     * 获取APP Commit
-     * @receiver Context
-     * @param packName String
-     * @return String
+    /**
+     * 读取应用 AndroidManifest 中的 versionCommit 元数据。
+     *
+     * @param packName 目标应用包名
+     * @return 提交号字符串；应用不存在或未声明该元数据时返回空串（不抛异常）
      */
     fun getAppCommit(packName: String): String {
         val appInfo = packageUtils.getApplicationInfo(packName, PackageManager.GET_META_DATA)
@@ -39,10 +46,10 @@ class AppUtils(val context: Context) {
     }
 
     /**
-     * 获取APP Meta键值
-     * @param appInfo ApplicationInfo
-     * @param key String
-     * @return String
+     * 从已取出的 ApplicationInfo 中读取指定 meta-data 键。
+     *
+     * 调用方需要先用 GET_META_DATA 标志解析 ApplicationInfo，否则 metaData 可能为空。
+     * @return 元数据的字符串值；缺失时返回空串
      */
     fun getAppMeta(appInfo: ApplicationInfo, key: String): String {
         @Suppress("DEPRECATION")
@@ -50,10 +57,11 @@ class AppUtils(val context: Context) {
     }
 
     /**
-     * 获取APP Meta键值
-     * @param packName String
-     * @param key String
-     * @return String
+     * 按包名读取指定 meta-data 键。
+     *
+     * @param packName 目标应用包名
+     * @param key meta-data 键名
+     * @param default 应用不存在或键缺失时的返回值
      */
     fun getAppMeta(packName: String, key: String, default: String = ""): String {
         val appInfo = packageUtils.getApplicationInfo(packName, PackageManager.GET_META_DATA)
@@ -62,9 +70,13 @@ class AppUtils(val context: Context) {
     }
 
     /**
-     * 获取APP版本/版本号/Commit
-     * 写入SP xml文件内
-     * @return [ArraySet]
+     * 获取应用名称、包名、版本名、版本号与提交号，并可按需写入模块 SP。
+     *
+     * 提交号优先取 versionCommit，部分应用（如相机）该值为空时回退到 versionDate。
+     * 保存时以包名为键写入 [ModulePrefs] 的字符串集合，内容为 [AppVerInfo] 的 JSON。
+     * @param packName 目标应用包名
+     * @param save 为 true 时把结果同步到模块 SP（值未变化时跳过写入）
+     * @return 解析结果；应用不存在或信息读取抛异常时返回 null
      */
     fun getAppVerInfo(packName: String, save: Boolean = true): AppVerInfo? {
         return safeOfNull {
@@ -94,9 +106,13 @@ class AppUtils(val context: Context) {
     }
 
     /**
-     * 获取所有APP版本/版本号/Commit
-     * 写入SP xml文件内
-     * @return [ArrayList]
+     * 批量获取应用版本信息，并可按需逐个写入模块 SP。
+     *
+     * 无法解析的包直接跳过，不影响其余包的结果；与 [getAppVerInfo] 不同，这里保存时不比较旧值，
+     * 调用方应避免在组合过程中反复以 save = true 调用。
+     * @param packs 需要读取的包名列表
+     * @param save 为 true 时把每个结果写入 [ModulePrefs]
+     * @return 成功解析的 [AppVerInfo] 列表
      */
     fun getAllAppVerInfo(packs: Array<String>, save: Boolean = true): ArrayList<AppVerInfo> {
         return ArrayList<AppVerInfo>().apply {
@@ -127,52 +143,31 @@ class AppUtils(val context: Context) {
         }
     }
 
-    /**
-     * 获取APP图标
-     * @receiver Context
-     * @param packName String
-     * @return Drawable?
-     */
+    /** 读取指定应用图标；应用不存在或读取失败时返回 null。 */
     fun getAppIcon(packName: String): Drawable? {
         return packageUtils.getApplicationIcon(packName)
     }
 
-    /**
-     * 获取APP版本名
-     * @receiver Context
-     * @param packName String
-     * @return String?
-     */
+    /** 读取指定应用的 versionName；包信息不可用时返回 null。 */
     fun getAppVersionName(packName: String): String? {
         return packageUtils.getPackageInfo(packName, 0)?.versionName
     }
 
-    /**
-     * 获取APP版本号
-     * @receiver Context
-     * @param packName String
-     * @return Long?
-     */
+    /** 读取指定应用的 longVersionCode；包信息不可用时返回 null。 */
     fun getAppVersionCode(packName: String): Long? {
         return packageUtils.getPackageInfo(packName, 0)?.longVersionCode
     }
 
     /**
-     * 获取APP名称
-     * @receiver Context
-     * @param packName String 包名
-     * @return CharSequence?  若为Null 返回包名
+     * 读取应用显示名，取不到时退回包名，保证返回可展示的非空文本。
+     *
+     * @param packName 目标应用包名
      */
     fun getAppLabel(packName: String): CharSequence {
         return getAppLabelOrNull(packName).ifBlank { packName }
     }
 
-    /**
-     * 获取APP名称
-     * @receiver Context
-     * @param packName String
-     * @return CharSequence?
-     */
+    /** 读取应用显示名，取不到时返回空串；需要兜底展示时用 [getAppLabel]。 */
     fun getAppLabelOrNull(packName: String): CharSequence {
         return packageUtils.getApplicationInfo(packName, 0)?.let {
             packageUtils.getApplicationLabel(it)
@@ -180,9 +175,10 @@ class AppUtils(val context: Context) {
     }
 
     /**
-     * 禁用组件
-     * @receiver Context
-     * @param value Boolean
+     * 启用或禁用指定组件（不影响已运行进程）。
+     *
+     * 使用 DONT_KILL_APP 标志，宿主进程不会被系统立即杀掉；状态变更需重新查询组件状态才能确认。
+     * @param value true 表示禁用，false 表示启用
      */
     fun setComponentDisabled(component: ComponentName, value: Boolean) {
         packageUtils.setComponentEnabledSetting(
@@ -193,10 +189,9 @@ class AppUtils(val context: Context) {
     }
 
     /**
-     * 获取组件状态
-     * @receiver Context
-     * @param component ComponentName
-     * @return Int?
+     * 读取组件当前启用状态。
+     *
+     * 仅映射 PackageManager 的五个已知状态常量，遇到未知值返回 null。
      */
     fun getComponentEnabled(component: ComponentName): Int? {
         return when (packageUtils.getComponentEnabledSetting(component)) {
@@ -210,9 +205,9 @@ class AppUtils(val context: Context) {
     }
 
     /**
-     * 跳转到应用详情界面
-     * @param packName String
-     * @param userId Int?
+     * 打开系统「应用详情」设置页。
+     *
+     * userId 不为空时带上 userId extra，供多用户场景定位到对应实例；启动会新开任务栈。
      */
     fun openAppDetailIntent(packName: String, userId: Int?) {
         val intent = Intent(
@@ -224,11 +219,7 @@ class AppUtils(val context: Context) {
         context.startActivity(intent)
     }
 
-    /**
-     * 跳转商店页面
-     * @receiver Context
-     * @param packName String
-     */
+    /** 用 market:// 协议打开应用商店中对应包的详情页。 */
     fun openMarketIntent(packName: String) {
         val intent = Intent(Intent.ACTION_VIEW, "market://details?id=$packName".toUri())
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -237,9 +228,9 @@ class AppUtils(val context: Context) {
     }
 
     /**
-     * 跳转分身页面
-     * @receiver Context
-     * @param packName String
+     * 打开 Oplus 应用分身设置页，并带上显示名与包名作为页面参数。
+     *
+     * 依赖 com.oplus.multiapp 的 ActivitySettingsActivity；非 ColorOS 环境可能不存在该页面。
      */
     fun openMultiAppIntent(label: CharSequence, packName: String) {
         val intent = Intent().apply {
@@ -255,9 +246,9 @@ class AppUtils(val context: Context) {
     }
 
     /**
-     * 跳转耗电控制页面
-     * @receiver Context
-     * @param packName String
+     * 打开 Oplus 耗电管理页面并定位到 LuckyTool 自身的耗电条目。
+     *
+     * 页面属于 com.oplus.battery 的 PowerControlActivity，依赖宿主系统的页面存在。
      */
     fun openPowerControlIntent(label: CharSequence, packName: String) {
         val intent = Intent().apply {

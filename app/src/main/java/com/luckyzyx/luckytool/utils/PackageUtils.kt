@@ -14,9 +14,19 @@ import android.graphics.drawable.Drawable
 import com.luckyzyx.luckytool.data.AppInfo
 import java.io.File
 
+/**
+ * PackageManager 的薄封装：抹平 Android 13 前后的参数类型差异，并吞掉包不存在类异常。
+ * 主要用于应用列表、应用详情与备份恢复等 UI 侧查询。
+ * @property packageManager 被包装的系统包管理服务，所有查询都经它转发
+ */
 class PackageUtils(private val packageManager: PackageManager) {
 
+    /** 提供 PackageInfo 到 AppInfo 的转换扩展，转换失败时返回 null 而不抛出。 */
     companion object {
+        /**
+         * 把 PackageInfo 转成界面使用的 AppInfo 快照。
+         * 读取 label、图标、体积等任一步失败时记录日志并返回 null，避免单个坏包拖垮整份列表。
+         */
         fun PackageInfo.toAppInfo(pm: PackageManager): AppInfo? {
             return try {
                 val appInfo = applicationInfo ?: return null
@@ -28,8 +38,10 @@ class PackageUtils(private val packageManager: PackageManager) {
                 val installTime = firstInstallTime
                 val lastInstallTime = lastUpdateTime
                 val target = appInfo.targetSdkVersion
+                // FLAG_SYSTEM 置位即为系统应用
                 val isSystem = appInfo.flags and ApplicationInfo.FLAG_SYSTEM == 1
                 val isOverlay = appInfo.isResourceOverlay
+                // 包未处于 DISABLED 状态即视为可用
                 val isEnable = PackageUtils(pm).getApplicationEnabledSetting(packageName)
                 AppInfo(
                     name.toString(), packageName, icon, size, versionName, versionCode,
@@ -43,6 +55,7 @@ class PackageUtils(private val packageManager: PackageManager) {
     }
 
     /**
+     * 解析 APK 归档文件的包信息，适用于安装包详情；解析失败返回 null。
      * @see [PackageManager.getPackageArchiveInfo]
      */
     fun getPackageArchiveInfo(archiveFilePath: String, flag: Int): PackageInfo? {
@@ -57,6 +70,7 @@ class PackageUtils(private val packageManager: PackageManager) {
     }
 
     /**
+     * 查询已安装应用的包信息；包不存在时返回 null。
      * @see [PackageManager.getPackageInfo]
      */
     fun getPackageInfo(packName: String, flag: Int): PackageInfo? {
@@ -71,6 +85,7 @@ class PackageUtils(private val packageManager: PackageManager) {
     }
 
     /**
+     * 按 uid 取共享该 uid 的包名；查不到时返回 null。
      * @see [PackageManager.getNameForUid]
      */
     fun getNameForUid(uid: Int): String? {
@@ -78,6 +93,7 @@ class PackageUtils(private val packageManager: PackageManager) {
     }
 
     /**
+     * 查询应用的安装来源信息；包不存在时返回 null。
      * @see [PackageManager.getInstallSourceInfo]
      */
     fun getInstallSourceInfo(packName: String): InstallSourceInfo? {
@@ -89,6 +105,7 @@ class PackageUtils(private val packageManager: PackageManager) {
     }
 
     /**
+     * 查询应用 uid；包不存在时返回 null。
      * @see [PackageManager.getPackageUid]
      */
     fun getPackageUid(packName: String, flag: Int): Int? {
@@ -103,6 +120,7 @@ class PackageUtils(private val packageManager: PackageManager) {
     }
 
     /**
+     * 查询应用 ApplicationInfo；包不存在时返回 null。
      * @see [PackageManager.getApplicationInfo]
      */
     fun getApplicationInfo(packName: String, flag: Int): ApplicationInfo? {
@@ -117,6 +135,7 @@ class PackageUtils(private val packageManager: PackageManager) {
     }
 
     /**
+     * 读取应用显示名；读取失败时返回空字符串。
      * @see [PackageManager.getApplicationLabel]
      */
     fun getApplicationLabel(applicationInfo: ApplicationInfo): CharSequence {
@@ -129,6 +148,7 @@ class PackageUtils(private val packageManager: PackageManager) {
     }
 
     /**
+     * 读取应用图标；读取失败时返回 null。
      * @see [PackageManager.getApplicationIcon]
      */
     fun getApplicationIcon(applicationInfo: ApplicationInfo): Drawable? {
@@ -141,6 +161,7 @@ class PackageUtils(private val packageManager: PackageManager) {
     }
 
     /**
+     * 按包名读取应用图标；包不存在或读取失败时返回 null。
      * @see [PackageManager.getApplicationIcon]
      */
     fun getApplicationIcon(packName: String): Drawable? {
@@ -153,6 +174,7 @@ class PackageUtils(private val packageManager: PackageManager) {
     }
 
     /**
+     * 获取全部已安装应用的包信息；不吞异常，系统层失败时向上抛。
      * @see [PackageManager.getInstalledPackages]
      */
     fun getInstalledPackages(flag: Int): MutableList<PackageInfo> {
@@ -161,6 +183,7 @@ class PackageUtils(private val packageManager: PackageManager) {
     }
 
     /**
+     * 获取全部已安装应用的 ApplicationInfo；不吞异常。
      * @see [PackageManager.getInstalledApplications]
      */
     fun getInstalledApplications(flag: Int): MutableList<ApplicationInfo> {
@@ -169,6 +192,7 @@ class PackageUtils(private val packageManager: PackageManager) {
     }
 
     /**
+     * 解析 Intent 匹配的 Activity；没有匹配项时返回 null。
      * @see [PackageManager.resolveActivity]
      */
     fun resolveActivity(intent: Intent, flag: Int): ResolveInfo? {
@@ -177,6 +201,7 @@ class PackageUtils(private val packageManager: PackageManager) {
     }
 
     /**
+     * 判断应用是否可用：只要系统状态不是 DISABLED 就返回 true。
      * @see [PackageManager.getApplicationEnabledSetting]
      */
     fun getApplicationEnabledSetting(packName: String): Boolean {
@@ -184,6 +209,7 @@ class PackageUtils(private val packageManager: PackageManager) {
     }
 
     /**
+     * 读取组件的启用状态，返回 COMPONENT_ENABLED_STATE_* 之一。
      * @see [PackageManager.getComponentEnabledSetting]
      */
     fun getComponentEnabledSetting(componentName: ComponentName): Int {
@@ -191,6 +217,7 @@ class PackageUtils(private val packageManager: PackageManager) {
     }
 
     /**
+     * 设置组件启用状态；[flags] 传 0 或 DONT_KILL_APP 等系统标志。
      * @see [PackageManager.setComponentEnabledSetting]
      */
     fun setComponentEnabledSetting(componentName: ComponentName, newState: Int, flags: Int) {
@@ -198,6 +225,7 @@ class PackageUtils(private val packageManager: PackageManager) {
     }
 
     /**
+     * 获取启动应用的 Intent；应用没有启动入口时返回 null。
      * @see [PackageManager.getLaunchIntentForPackage]
      */
     fun getLaunchIntentForPackage(packName: String): Intent? {
@@ -205,6 +233,7 @@ class PackageUtils(private val packageManager: PackageManager) {
     }
 
     /**
+     * 查询能处理该 Intent 的 Activity 列表。
      * @see [PackageManager.queryIntentActivities]
      */
     fun queryIntentActivities(intent: Intent, int: Int): MutableList<ResolveInfo> {
@@ -212,6 +241,11 @@ class PackageUtils(private val packageManager: PackageManager) {
         else packageManager.queryIntentActivities(intent, ResolveInfoFlags.of(int.toLong()))
     }
 
+    /**
+     * 从应用的 nativeLibraryDir 目录名推断支持的 ABI。
+     * 命中 arm64/arm/x86_64/x86/mips64/mips 时产出对应 ABI，目录名都未命中返回空数组；
+     * 包信息不存在或查询异常时返回 null。
+     */
     fun getSupportedAbis(packageName: String): Array<String>? {
         return try {
             val packageInfo = getPackageInfo(packageName, 0)
@@ -235,10 +269,12 @@ class PackageUtils(private val packageManager: PackageManager) {
         }
     }
 
+    /** 查询单个已安装应用并转换为 AppInfo；包不存在或转换失败时返回 null。 */
     fun getInstalledAppInfo(packName: String, flag: Int): AppInfo? {
         return getPackageInfo(packName, flag)?.toAppInfo(packageManager)
     }
 
+    /** 批量查询已安装应用并转换为 AppInfo，跳过转换失败的条目。 */
     fun getInstalledAppInfos(flag: Int): ArrayList<AppInfo> {
         val appInfoList = ArrayList<AppInfo>()
         getInstalledPackages(flag).forEachIndexed { _, info ->

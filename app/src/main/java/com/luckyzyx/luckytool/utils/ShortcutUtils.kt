@@ -12,11 +12,17 @@ import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.data.ShortcutBean
 import com.luckyzyx.luckytool.ui.activity.ShortcutActivity
 
+/**
+ * 应用快捷方式工具：生成内置快捷方式列表、维护动态快捷方式的启停，以及发起固定到桌面请求。
+ * @property context 用于获取系统服务、解析资源与启动模块页面的上下文
+ */
 @Suppress("unused")
 class ShortcutUtils(val context: Context) {
 
+    /** 系统快捷方式服务，供动态快捷方式的读取与更新使用 */
     var shortcutManager = context.getSystemService(classOf<ShortcutManager>())
 
+    /** 是否安装了 Oplus 游戏空间并声明其游戏盒子封面 Activity，决定是否提供游戏快捷方式 */
     private val existOplusGame =
         context.checkPackName("com.oplus.games") && context.checkResolveActivity(
             Intent().setClassName(
@@ -26,7 +32,7 @@ class ShortcutUtils(val context: Context) {
         )
 
     /**
-     * 获取内置快捷方式支持列表
+     * 获取内置快捷方式定义列表：为每项拼好启动 Intent，并过滤 key 或名称缺失的条目。
      * @receiver Context
      * @return ArrayList<ShortcutBean>
      */
@@ -74,6 +80,7 @@ class ShortcutUtils(val context: Context) {
                 )
             )
             forEachIndexed { _, bean ->
+                // 游戏空间快捷方式直接拉起宿主页面，其它项进入模块内的 ShortcutActivity 分发
                 val intent = when (bean.key) {
                     "module_shortcut_status_oplusgames" -> Intent(Intent.ACTION_VIEW).apply {
                         putExtra("Shortcut", bean.key)
@@ -95,7 +102,7 @@ class ShortcutUtils(val context: Context) {
     }
 
     /**
-     * 获取已开启的快捷方式
+     * 读取当前已固定的动态快捷方式列表。
      * @return List<ShortcutInfo>
      */
     fun getEnabledShortcutList(): List<ShortcutInfo> {
@@ -103,7 +110,8 @@ class ShortcutUtils(val context: Context) {
     }
 
     /**
-     * 设置快捷方式启用状态
+     * 设置快捷方式启用状态：开启时保留已启用的条目并追加本次选中项，整体写回；
+     * 关闭时仅按 ID 移除该项，避免开启一项时误关其它项。
      * @param bean ShortcutBean
      * @param status Boolean
      */
@@ -125,7 +133,7 @@ class ShortcutUtils(val context: Context) {
     }
 
     /**
-     * 获取模块图标状态
+     * 读取 Hide 组件的启用状态：默认或启用（0/1）视为模块图标可见，其余状态返回 false。
      * @receiver Context
      * @return Boolean
      */
@@ -140,7 +148,7 @@ class ShortcutUtils(val context: Context) {
     }
 
     /**
-     * 创建快捷方式信息
+     * 按 id、名称、图标与启动 Intent 构造 ShortcutInfo；icon 或 intent 为空时不设置对应字段。
      * @receiver Context
      * @param id String
      * @param label String
@@ -157,6 +165,7 @@ class ShortcutUtils(val context: Context) {
     }
 
     /**
+     * 请求把快捷方式固定到桌面，并传入系统广播回调用的 PendingIntent。
      * @see [ShortcutManager.requestPinShortcut]
      * @param shortcutInfo ShortcutInfo
      */
@@ -170,7 +179,7 @@ class ShortcutUtils(val context: Context) {
     }
 
     /**
-     * 设置动态快捷方式
+     * 用给定列表整体替换动态快捷方式；系统拒绝时提示并记录日志，不向上抛异常。
      * @receiver Context
      * @param list Array<out ShortcutInfo>
      */
@@ -182,7 +191,7 @@ class ShortcutUtils(val context: Context) {
     }
 
     /**
-     * 根据ID移除快捷方式
+     * 按快捷方式 ID 列表移除动态快捷方式。
      * @receiver Context
      * @param list Array<out String>
      */

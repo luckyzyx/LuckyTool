@@ -32,23 +32,34 @@ import java.io.InputStream
 import java.io.InputStreamReader
 import java.io.OutputStream
 
+/**
+ * 文件操作工具集合。
+ *
+ * 覆盖应用私有缓存/下载目录的获取、content URI 路径解析、流复制、文本与 XML 读取、
+ * 文件分享、root 强制删除，以及 Uri 授权等场景。涉及外部存储或 Shell 的接口需留意调用线程与权限。
+ */
 @Suppress("MemberVisibilityCanBePrivate")
 object FileUtils {
 
     /**
-     * 返回cache目录child
-     * @receiver Context
-     * @param child String
-     * @return File
+     * 拼接应用私有 cache 目录下的子项。
+     *
+     * 只拼接路径、不创建文件或目录。
+     * @param child 相对于 cacheDir 的子路径名
+     * @return 指向 `cacheDir/child` 的 File 对象
      */
     fun Context.cacheChild(child: String): File {
         return File(cacheDir.path, child)
     }
 
     /**
-     * 获取文件路径
-     * @param uri Uri 文件URI
-     * @return String 文件Path
+     * 把 DocumentsProvider 返回的 content URI 解析为文件系统路径。
+     *
+     * 支持外部存储、下载、媒体三类文档提供者；仅处理 `content` scheme 且被标记为文档 URI 的情况。
+     * Downloads 中 `msf:` 文档会先复制到应用缓存再返回缓存路径；外部存储中非 primary 卷返回字面量 "null"。
+     * @param context 用于访问 ContentResolver 与判断文档 URI
+     * @param uri 待解析的 content URI
+     * @return 文件路径字符串；无法解析时返回 null 或 "null"（取决于分支）
      */
     fun getDocumentPath(context: Context, uri: Uri): String? {
         if (ContentResolver.SCHEME_CONTENT != uri.scheme) return null
@@ -61,7 +72,7 @@ object FileUtils {
         }
         when (authority) {
             "ExternalStorageDocument" -> {
-                // ExternalStorageProvider
+                // ExternalStorageProvider：docId 形如 primary:相对路径
                 val docId = DocumentsContract.getDocumentId(uri)
                 val docArray = docId.split(":")
                 val type = docArray[0]
@@ -71,7 +82,7 @@ object FileUtils {
             }
 
             "DownloadsDocument" -> {
-                // DownloadsProvider
+                // DownloadsProvider：raw: 直接是路径，msf: 需经缓存中转，其余用 public_downloads 查询
                 val docId = DocumentsContract.getDocumentId(uri)
                 if (TextUtils.isEmpty(docId)) return "null"
                 return if (docId.startsWith("raw:")) {
@@ -87,7 +98,7 @@ object FileUtils {
             }
 
             "MediaDocument" -> {
-                // MediaProvider
+                // MediaProvider：docId 形如 image:123，按类型映射到 MediaStore 对应表
                 val docId = DocumentsContract.getDocumentId(uri)
                 val docArray = docId.split(":")
                 val contentUri: Uri? = when (docArray[0]) {
@@ -105,12 +116,13 @@ object FileUtils {
     }
 
     /**
-     * 获取文件数据列
-     * @param context Context
-     * @param uri Uri
-     * @param selection String?
-     * @param selectionArgs Array<String>?
-     * @return String?
+     * 查询指定 content URI 的 `_data` 列（文件落盘路径）。
+     *
+     * @param context 用于访问 ContentResolver
+     * @param uri 要查询的 content URI；为 null 时直接返回 null
+     * @param selection 查询条件，可为 null
+     * @param selectionArgs 查询参数，可为 null
+     * @return 第一行的 `_data` 值；无结果或异常时返回 null
      */
     fun getDataColumn(
         context: Context, uri: Uri?, selection: String?, selectionArgs: Array<String>?
@@ -133,10 +145,14 @@ object FileUtils {
     }
 
     /**
-     * 处理MSF类型
-     * @param context Context
-     * @param uri Uri
-     * @return String?
+     * 把 `msf:` 类型的下载文档复制到应用私有缓存，返回缓存文件。
+     *
+     * 缓存目录为外部存储 `Download/LuckyTool/cache`，写入 `.nomedia` 避免被图库扫描；
+     * 文件名取 uptimeMillis 加由 MIME 类型推断的后缀（默认 png）。
+     * 该过程有 IO 与权限要求，应在后台线程调用。
+     * @param context 用于访问 ContentResolver 与解析 MIME 类型
+     * @param uri 需要复制的 content URI
+     * @return 复制后的缓存文件；复制失败时为 null
      */
     fun getMSMCacheFile(context: Context, uri: Uri): File? {
         val toolDir = checkDownloadDir(context, "LuckyTool")
@@ -157,10 +173,12 @@ object FileUtils {
     }
 
     /**
-     * 创建指定后缀的缓存文件
-     * @param context Context
-     * @param suffix String
-     * @return File
+     * 在应用缓存目录（`Download/LuckyTool/cache`）创建一个带时间戳的缓存文件对象，并放入 `.nomedia`。
+     *
+     * 只返回 File 对象，不写入内容；同一毫秒内多次调用可能得到同名文件。
+     * @param context 用于定位外部存储与检查权限
+     * @param suffix 文件名后缀（不含点），如 "log"、"xml"
+     * @return 目标缓存文件（尚未创建）
      */
     fun createCacheFile(context: Context, suffix: String): File {
         val toolDir = checkDownloadDir(context, "LuckyTool")
@@ -176,11 +194,14 @@ object FileUtils {
     }
 
     /**
-     * 从Uri赋值文件
-     * @param context Context
-     * @param uri Uri
-     * @param outputFile File
-     * @return String
+     * 把 content URI 的内容复制到 [outputFile]。
+     *
+     * 先尝试按真实路径直接 copyTo（快路径），失败再通过 ContentResolver 打开输入流复制；
+     * 两步都可能失败，此时返回 null，不向调用方抛异常。
+     * @param context 用于访问 ContentResolver
+     * @param uri 源 URI
+     * @param outputFile 目标文件，存在时会被覆盖
+     * @return 复制成功的输出文件；两条路径都失败时为 null
      */
     fun copyUriToFile(context: Context, uri: Uri, outputFile: File): File? {
         try {
@@ -203,10 +224,12 @@ object FileUtils {
     }
 
     /**
-     * 从InputStream复制文件
-     * @param inputStream InputStream
-     * @param outputFile File
-     * @return String
+     * 把输入流完整复制到 [outputFile]，并关闭输入、输出流。
+     *
+     * 使用 4KB 缓冲区循环读写直到 EOF，完成后 flush。
+     * @param inputStream 源输入流（会被关闭）
+     * @param outputFile 目标文件（存在则覆盖）
+     * @return 复制完成的目标文件
      */
     fun copyStreamToFile(inputStream: InputStream, outputFile: File): File {
         inputStream.use { input ->
@@ -225,9 +248,11 @@ object FileUtils {
     }
 
     /**
-     * 从InputStream复制Stream
-     * @param inputStream InputStream
-     * @param outputStream OutputStream
+     * 把输入流原样复制到输出流，并关闭两个流。
+     *
+     * 使用 4KB 缓冲区循环读写直到 EOF，完成后 flush。
+     * @param inputStream 源输入流（会被关闭）
+     * @param outputStream 目标输出流（会被关闭）
      */
     fun copyStream(inputStream: InputStream, outputStream: OutputStream) {
         inputStream.use { input ->
@@ -244,9 +269,11 @@ object FileUtils {
     }
 
     /**
-     * 读取文件输出字符串
-     * @param file File
-     * @return String?
+     * 读取整个文件的文本内容。
+     *
+     * 以 4KB 分块按系统默认字符集解码拼接；读取失败时打印堆栈并返回 null。
+     * @param file 待读取的文件
+     * @return 文件文本；读取失败时为 null
      */
     fun readFromFile(file: File): String? {
         var fis: FileInputStream? = null
@@ -269,10 +296,12 @@ object FileUtils {
     }
 
     /**
-     * 从URI文件读取字符串
-     * @param context Context
-     * @param uri Uri
-     * @return String
+     * 读取 content URI 指向的文本内容，逐行拼接（不保留换行符）。
+     *
+     * 流无法打开时返回空字符串；IOException 会向上抛出，调用方需自行保护。
+     * @param context 用于访问 ContentResolver
+     * @param uri 文本内容的 URI
+     * @return 拼接后的文本；打开失败时为 ""
      */
     fun readFromUri(context: Context, uri: Uri): String {
         val stringBuilder = StringBuilder()
@@ -289,10 +318,12 @@ object FileUtils {
     }
 
     /**
-     * 分享文件
-     * @param context Context
-     * @param title String
-     * @param file File
+     * 以 APK 类型分享一个文件（经应用内 FileProvider 授予读权限）。
+     *
+     * 文件不存在时静默跳过；会启动系统分享选择器。
+     * @param context 启动 Activity 与创建 chooser 的上下文
+     * @param title 分享选择器标题
+     * @param file 要分享的文件，authority 使用 [BuildConfig.APPLICATION_ID]".FileProvider"
      */
     fun shareFile(context: Context, title: CharSequence, file: File) {
         if (file.exists()) {
@@ -309,9 +340,11 @@ object FileUtils {
     }
 
     /**
-     * 分享文本内容
-     * @param context Context
-     * @param content CharSequence?
+     * 以纯文本类型分享一段文本内容。
+     *
+     * @param context 启动分享选择器的上下文
+     * @param title 选择器标题
+     * @param content 要分享的文本，可为 null
      */
     fun shareString(context: Context, title: CharSequence, content: CharSequence?) {
         val sendIntent = Intent()
@@ -322,8 +355,10 @@ object FileUtils {
     }
 
     /**
-     * 检查文件读写权限
-     * @param context Context
+     * 检查是否已有「所有文件访问」权限，没有则跳转到系统的授权页面。
+     *
+     * 仅发起跳转，不等待返回结果；会启动 Activity，注意调用上下文。
+     * @param context 用于查询权限与启动系统设置页
      */
     fun checkRWPermission(context: Context) {
         if (!Environment.isExternalStorageManager()) {
@@ -333,8 +368,12 @@ object FileUtils {
     }
 
     /**
-     * 检查获取LogCat目录
-     * @receiver Context
+     * 获取（必要时创建）应用私有目录下的 logcat 日志文件。
+     *
+     * 目录为 `cacheDir/logcat`；若同名路径是目录会先删除，文件不存在则创建空文件。
+     * @param context 用于定位私有缓存目录
+     * @param fileName 日志文件名
+     * @return 创建好的日志文件
      */
     fun checkLogCatDir(context: Context, fileName: String): File {
         val dir = File(context.cacheDir.path, "logcat").apply {
@@ -348,8 +387,12 @@ object FileUtils {
     }
 
     /**
-     * 检查获取Download子目录
-     * @receiver Context
+     * 获取（必要时创建）外部公共下载目录下的子目录。
+     *
+     * 先检查所有文件访问权限；目录为 `Download/<fileName>`，若路径被文件占用则删除后重建。
+     * @param context 用于检查权限
+     * @param fileName Download 下的子目录名
+     * @return 创建好的子目录
      */
     fun checkDownloadDir(context: Context, fileName: String): File {
         checkRWPermission(context)
@@ -365,8 +408,11 @@ object FileUtils {
     }
 
     /**
-     * 使用SU强制删除文件
-     * @param path String
+     * 使用 root shell 强制删除指定路径。
+     *
+     * 依次去除不可变/仅追加属性、放开读写权限、递归删除；需要 su 权限，路径直接拼进命令，
+     * 调用方必须保证 [path] 可信（不要传用户输入）。
+     * @param path 要删除的文件或目录的绝对路径
      */
     fun forceDeleteFile(path: String) {
         ShellUtils.fastCmd(
@@ -375,9 +421,12 @@ object FileUtils {
     }
 
     /**
-     * 解析Xml文件到Map
-     * @param file File
-     * @return Map<String, String>
+     * 解析 `name/value` 形式的 XML 资源文件（string、int、long、boolean 标签）为键值 Map。
+     *
+     * 只支持这四类标签：`string` 取文本内容，`int/long/boolean` 取 value 属性。
+     * 解析异常会被打印并返回已收集的部分结果，流在成功路径关闭。
+     * @param file 要解析的 XML 文件
+     * @return 按出现顺序保存的键值映射；解析失败时可能不完整
      */
     fun parseXmlToMap(file: File): Map<String, String> {
         val mapData = ArrayMap<String, String>()
@@ -428,10 +477,13 @@ object FileUtils {
     }
 
     /**
-     * 解析Memc Xml配置文件
-     * @param inputStream InputStream
-     * @param packages ArrayList<MemcConfigPackage>
-     * @param activitys ArrayList<MemcConfigActivity>
+     * 解析 Memc 配置 XML，把包级与 Activity 级条目追加到两个结果列表。
+     *
+     * `mConfigPackage` 读取 rate/type 属性与标签文本；`mConfigActivity` 读取 type 属性与
+     * `包名/Activity` 形式的文本，缺少 `/` 的条目会被跳过。解析异常只打印，不向上抛出。
+     * @param inputStream XML 输入流（解析完成后关闭）
+     * @param packages 输出：包级配置条目列表
+     * @param activitys 输出：Activity 级配置条目列表
      */
     fun parseMemcXml(
         inputStream: InputStream,
@@ -485,9 +537,11 @@ object FileUtils {
     }
 
     /**
-     * 获取文件大小
-     * @param file File
-     * @return Long
+     * 获取文件字节数。
+     *
+     * 通过 FileInputStream.channel.size() 读取；文件不存在、不是普通文件或读取异常时返回 0。
+     * @param file 待统计的文件
+     * @return 文件大小（字节）；失败时为 0
      */
     fun getFileSize(file: File): Long {
         return try {
@@ -501,10 +555,12 @@ object FileUtils {
     }
 
     /**
-     * Uri转BitMap
-     * @param context Context
-     * @param uri Uri
-     * @return Bitmap?
+     * 把图片 Uri 解码为 Bitmap。
+     *
+     * 使用 ImageDecoder 完整解码；Uri 无效或解码失败时经 [safeOfNull] 返回 null。
+     * @param context 用于访问 ContentResolver
+     * @param uri 图片 URI
+     * @return 解码得到的 Bitmap；失败时为 null
      */
     fun uriToBitmap(context: Context, uri: Uri) = safeOfNull {
         val contentResolver: ContentResolver = context.contentResolver
@@ -513,9 +569,10 @@ object FileUtils {
     }
 
     /**
-     * 获取持久性URI权限
-     * @param appInfoContext Context
-     * @param uri Uri
+     * 获取对 Uri 的持久读写权限（调用方需已持有系统授予的该 Uri 权限）。
+     *
+     * @param appInfoContext 用于调用 ContentResolver 的上下文
+     * @param uri 要持久授权的 Uri（通常来自 SAF 选择结果）
      */
     fun takeUriPermission(appInfoContext: Context, uri: Uri) {
 //        val packName = appInfoContext.packageName
@@ -526,9 +583,13 @@ object FileUtils {
     }
 
     /**
-     * 获取Uri文件路径
-     * @param context Context
-     * @param uri Uri
+     * 尝试把 Uri 转换为文件系统路径。
+     *
+     * `content` scheme 查询 MediaStore 的 DATA 列，`file` scheme 直接取 path；
+     * 其他 scheme 或查询失败时返回 null。
+     * @param context 用于访问 ContentResolver
+     * @param uri 待解析的 URI
+     * @return 文件路径；无法解析时为 null
      */
     fun getUriPath(context: Context, uri: Uri): String? {
         var path: String? = null
@@ -547,7 +608,10 @@ object FileUtils {
     }
 
     /**
-     * 循环遍历删除文件
+     * 递归删除文件或目录。
+     *
+     * 目录会先逐个删除其子项再删除自身；路径不存在时直接返回。
+     * @param file 要删除的文件或目录
      */
     fun deleteFile(file: File) {
         if (file.exists().not()) return

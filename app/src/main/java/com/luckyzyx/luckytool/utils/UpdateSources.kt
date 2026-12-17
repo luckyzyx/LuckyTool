@@ -6,6 +6,7 @@ import com.drake.net.NetConfig
 import com.drake.net.utils.scopeNet
 import java.net.URI
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -28,6 +29,7 @@ import org.json.JSONObject
  */
 object UpdateSources {
 
+    /** 日志标签 */
     private const val TAG = "UpdateSources"
 
     /** 模板里的下载地址占位符 */
@@ -41,7 +43,9 @@ object UpdateSources {
 
     /** 清单缓存不放进设置项：它是可再生的派生数据，不需要跟着备份与远端同步 */
     private const val CACHE_PREFS = "update_sources"
+    /** 缓存里保存的远端清单原始 JSON 的键 */
     private const val KEY_JSON = "json"
+    /** 缓存里记录最后一次同步成功时间（毫秒时间戳）的键 */
     private const val KEY_SYNC_TIME = "sync_time"
 
     /** 缓存有效期：源清单很少变动，一天一次足够，过期也只是多拉一次 */
@@ -56,7 +60,12 @@ object UpdateSources {
     /**
      * 一条下载源：[name] 是菜单上显示的名字，[template] 带 {url} 占位符。
      */
-    data class Source(val name: String, val template: String)
+    data class Source(
+        /** 菜单上显示的名字 */
+        val name: String,
+        /** 带 {url} 占位符的下载地址模板；直链源就是占位符本身 */
+        val template: String
+    )
 
     /**
      * 内置默认表：Github 直链加五个前缀式加速镜像。
@@ -141,7 +150,12 @@ object UpdateSources {
         downloadUrl: String? = null,
         onSource: (String, Long?) -> Unit,
     ) {
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+        // 测速与回调的异常只记录日志，不能从后台协程逃逸到宿主线程
+        CoroutineScope(
+            SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, throwable ->
+                LogUtils.e(TAG, "speedTest", "$throwable", true)
+            }
+        ).launch {
             val client = runCatching {
                 NetConfig.okHttpClient.newBuilder()
                     .callTimeout(SPEED_TIMEOUT_MS, TimeUnit.MILLISECONDS)
@@ -174,6 +188,7 @@ object UpdateSources {
         return "${uri.scheme ?: "https"}://$authority/"
     }
 
+    /** 向站点根发一次 HEAD 请求并返回耗时（毫秒）；根地址为空或请求失败时返回 null */
     private fun probe(client: OkHttpClient, root: String?): Long? {
         if (root == null) return null
         return runCatching {
@@ -183,6 +198,7 @@ object UpdateSources {
         }.getOrNull()
     }
 
+    /** 读取本地缓存的远端清单；没有缓存或缓存内容无效时返回 null */
     private fun cached(context: Context): List<Source>? {
         val json = prefs(context).getString(KEY_JSON, null) ?: return null
         return parse(json)
@@ -204,6 +220,7 @@ object UpdateSources {
         null
     }
 
+    /** 取清单缓存用的私有 SharedPreferences，固定走应用私有目录，不参与备份同步 */
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(CACHE_PREFS, Context.MODE_PRIVATE)
 }
