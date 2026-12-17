@@ -35,6 +35,7 @@ fun MaterialToggleButton(
     )
 }
 
+/** 切换按钮配色：选中与未选中的容器色和内容色。 */
 @Composable
 fun materialToggleButtonColors(
     checkedContainerColor: Color = MaterialTheme.colorScheme.primary,

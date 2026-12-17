@@ -16,6 +16,7 @@ import com.luckyzyx.luckytool.utils.isZh
  */
 object OplusGalleryPage {
 
+    /** 相册页配置：宿主包 com.coloros.gallery3d，作用域含 com.oplus.aiunit，仅 osCode >= 27 且已安装宿主时页面可见。 */
     val spec = PageSpec(
         pageKey = "oplus_gallery",
         prefsName = ModulePrefs,
@@ -33,12 +34,14 @@ object OplusGalleryPage {
                 title = c.getString(R.string.replace_oneplus_model_watermark),
                 summary = c.getString(R.string.replace_oneplus_model_watermark_summary),
             )
+            // 水印字数限制项只在 ColorOS 30 以下提供，高版本宿主已无该限制
             if (getOSVersionCode < 30) {
                 switch(
                     key = "remove_gallery_watermark_word_limit",
                     title = c.getString(R.string.remove_watermark_word_limit),
                 )
             }
+            // AI 大师水印依赖 ColorOS 34 起的宿主能力
             if (getOSVersionCode >= 34) {
                 switch(
                     key = "enable_ai_master_watermark",
@@ -53,6 +56,7 @@ object OplusGalleryPage {
                 key = "enable_privacy_watermark",
                 title = c.getString(R.string.enable_privacy_watermark),
             )
+            // 节日水印仅中文环境且 ColorOS 27~33 的宿主提供
             if (getOSVersionCode in 27..33 && isZh(c)) {
                 switch(
                     key = "enable_spring_festival_watermark",
@@ -66,6 +70,7 @@ object OplusGalleryPage {
                 )
             }
             // 滤镜
+            // 相机滤镜自定义只在 ColorOS 34 以下需要（高版本宿主已内置完整滤镜）
             if (getOSVersionCode < 34) {
                 group(title = c.getString(R.string.CameraFilter)) {
                     switch(
@@ -100,6 +105,7 @@ object OplusGalleryPage {
                 key = "enable_lns_cut_photo",
                 title = c.getString(R.string.enable_lns_cut_photo),
             )
+            // AI 路人消除的限制项只在 Android 15 以下宿主存在
             if (SDK < A15) {
                 switch(
                     key = "remove_aigc_elimination_limit",

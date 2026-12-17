@@ -43,6 +43,7 @@ internal fun CouiFilterChip(
 ) {
     val colors = CouiTheme.colorScheme
     val contentColor = when {
+        // 禁用态统一降到 38% 透明度，优先于选中配色
         !enabled -> colors.onSurfaceVariant.copy(alpha = 0.38f)
         selected -> colors.accent
         else -> colors.onSurfaceVariant

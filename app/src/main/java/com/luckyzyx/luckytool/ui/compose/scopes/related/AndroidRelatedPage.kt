@@ -15,6 +15,10 @@ import com.luckyzyx.luckytool.utils.arraySummaryLine
  */
 object AndroidRelatedPage {
 
+    /**
+     * 页面声明：注册键 android_related，通知目标为 system、标题与图标取自 android 包名，作用域为 system；
+     * 开启重启作用域菜单，DSL 按 Android SDK 与开关状态筛选条目。
+     */
     val spec = PageSpec(
         pageKey = "android_related",
         prefsName = ModulePrefs,
@@ -29,6 +33,7 @@ object AndroidRelatedPage {
             title = c.getString(R.string.remove_gms_usage_restrictions),
             summary = arraySummaryLine(c.getString(R.string.need_restart_system)),
         )
+        // 只有开启 GMS 用量限制移除后才展示自定义 provisioning 主机名
         if (state.getBoolean("remove_gms_usage_restrictions", false)) {
             editText(
                 key = "custom_remote_provisioning_hostname",
@@ -40,6 +45,7 @@ object AndroidRelatedPage {
                 default = "remoteprovisioning.grapheneos.org",
             )
         }
+        // root 状态检测替换与不受信任触摸只在 Android 12 及以上提供
         if (SDK >= A12) {
             switch(
                 key = "replace_system_root_state_detection",
@@ -62,6 +68,7 @@ object AndroidRelatedPage {
             title = c.getString(R.string.disable_long_press_home_key_start_speech_asssist),
             summary = c.getString(R.string.need_restart_system),
         )
+        // 启动应用期间按返回键回到应用只在 Android 16 及以上提供
         if (SDK >= A16) {
             switch(
                 key = "back_during_app_launch_goes_to_app",
@@ -95,6 +102,7 @@ object AndroidRelatedPage {
                     c.getString(R.string.need_restart_system),
                 ),
             )
+            // LTPO 刷新率模式选中取值 "1" 时才展示该附加开关
             if (state.getString("set_ltpo_refresh_rate_mode", "0") == "1") {
                 switch(
                     key = "enable_full_brightness_refresh_rate_minimum_one",

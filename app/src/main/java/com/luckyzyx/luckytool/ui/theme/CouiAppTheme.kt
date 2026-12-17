@@ -57,6 +57,7 @@ fun CouiAppTheme(
     } else {
         couiPresetColorScheme(darkTheme, isAmoled)
     }
+    // 用同一套 COUI 色板反推 M3 色板，供仍由 material3 渲染的弹层与底部弹窗读取
     val materialScheme = couiMaterialColorScheme(couiColors, darkTheme)
 
     CompositionLocalProvider(

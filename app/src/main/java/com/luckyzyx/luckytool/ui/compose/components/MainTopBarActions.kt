@@ -58,6 +58,7 @@ internal fun FunctionTopBarActions(
     }
 }
 
+/** 首页顶栏动作：全局重启菜单与关于入口，图标按当前外观线选用 Lucide 资源或 Material 图标。 */
 @Composable
 internal fun HomeTopBarActions(onRestart: (String) -> Unit, onAbout: () -> Unit) {
     RestartMenuTopBarAction(scopes = null, onSelect = onRestart)
@@ -76,6 +77,7 @@ internal fun HomeTopBarActions(onRestart: (String) -> Unit, onAbout: () -> Unit)
     }
 }
 
+/** 「其他」页顶栏动作：应用优化入口，只画一个图标按钮。 */
 @Composable
 internal fun OtherTopBarActions(onOptimize: () -> Unit) {
     if (LocalUiMode.current == UiMode.Coui) {

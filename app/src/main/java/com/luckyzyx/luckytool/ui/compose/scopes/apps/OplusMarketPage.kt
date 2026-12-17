@@ -9,6 +9,7 @@ import com.luckyzyx.luckytool.utils.ModulePrefs
  */
 object OplusMarketPage {
 
+    /** 软件商店页配置：宿主包 com.heytap.market 及单包作用域，声明开屏、更新下载、我的页面推荐与更新列表展开开关。 */
     val spec = PageSpec(
         pageKey = "oplus_market",
         prefsName = ModulePrefs,

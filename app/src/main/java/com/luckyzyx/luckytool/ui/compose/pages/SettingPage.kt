@@ -119,8 +119,9 @@ import org.json.JSONObject
 import kotlin.system.exitProcess
 
 /**
- * 设置页。
- * 主题 / 其他 / 备份恢复 / 关于四组设置，含备份恢复 JSON 逻辑与生物识别门控。
+ * 设置页：主题入口、更新、其他、备份/恢复/清除与关于五组设置。
+ * 持有更新检测、代理配置、下载源测速与各确认弹窗的页内状态；备份恢复的 JSON 编解码逻辑在文件内的私有函数中，
+ * 涉及生物识别验证的开关通过 beforeApply 门控写入。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -285,7 +286,7 @@ fun SettingPage(activity: MainActivity, onOpenTheme: () -> Unit = {}) {
                     modifier = scopeModifier,
                 ) {
                 // ---------------- 主题 ----------------
-                // 主题模式 / 主题色 / 调色风格 / 色彩规格 / 动态取色 全部迁至独立主题页
+                // 主题模式 / 主题色 / 调色风格 / 色彩规格 / 动态取色统一在独立主题页配置，由 onOpenTheme 打开
                 group {
                     // 界面风格切换（Material / COUI）：放在设置页而不是主题页，界面风格在上，主题入口在下。
                     // COUI 的顶栏 / 底栏 / 悬浮按钮依赖 API 34 的材质采样，低版本不给切换，
@@ -637,12 +638,12 @@ fun SettingPage(activity: MainActivity, onOpenTheme: () -> Unit = {}) {
         }
         donateItems.add(ChoiceItem(key = "donation_list", title = donationListTitle))
         ActionListDialog(
-            // 原来没有标题，ActionListDialog 的 title 必填，用这个入口自己的文案补上
+            // ActionListDialog 的 title 必填，这里复用入口文案「捐赠」
             title = stringResource(R.string.donate),
             items = donateItems,
             onDismiss = { showDonateList = false },
             onSelect = { item ->
-                // 先关再执行动作，保持原实现里 showDonateList = false 在路由之前的顺序
+                // 先关闭弹窗再执行路由，避免跳转后弹窗状态残留
                 showDonateList = false
                 when (item.key) {
                     "qq" -> showQrType = 0
@@ -683,12 +684,12 @@ fun SettingPage(activity: MainActivity, onOpenTheme: () -> Unit = {}) {
             ChoiceItem(key = "lsposed_repo", title = stringResource(R.string.lsposed_repo)),
         )
         ActionListDialog(
-            // 原来没有标题，ActionListDialog 的 title 必填，用这个入口自己的文案补上
+            // ActionListDialog 的 title 必填，这里复用入口文案「反馈与下载」
             title = stringResource(R.string.feedback_download),
             items = feedbackItems,
             onDismiss = { showFeedbackDialog = false },
             onSelect = { item ->
-                // 先关再打开链接，保持原实现里 showFeedbackDialog = false 在路由之前的顺序
+                // 先关闭弹窗再打开链接，避免跳转后弹窗仍显示
                 showFeedbackDialog = false
                 when (item.key) {
                     "coolmarket" -> context.openUrl("coolmarket://u/1930284")
@@ -818,6 +819,7 @@ private fun backupDirDocumentUri(): Uri = DocumentsContract.buildDocumentUri(
  * 用户不必每次从 Download 根目录一层层点进 LuckyTool（部分文件管理器会忽略该预设，回退到默认目录）。
  */
 private object OpenBackupDocument : ActivityResultContract<String, Uri?>() {
+    /** 创建打开文档的系统选择器 Intent，input 为 MIME 类型（恢复时传 application/json）。 */
     override fun createIntent(context: Context, input: String): Intent =
         Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
@@ -825,6 +827,7 @@ private object OpenBackupDocument : ActivityResultContract<String, Uri?>() {
             putExtra(DocumentsContract.EXTRA_INITIAL_URI, backupDirDocumentUri())
         }
 
+    /** 解析选择结果：用户取消或未返回数据时得到 null。 */
     override fun parseResult(resultCode: Int, intent: Intent?): Uri? =
         if (resultCode == Activity.RESULT_OK) intent?.data else null
 }
@@ -835,6 +838,7 @@ private object OpenBackupDocument : ActivityResultContract<String, Uri?>() {
  * 预设只是省掉「从 Download 根目录一层层点进去」。
  */
 private object SaveBackupDocument : ActivityResultContract<String, Uri?>() {
+    /** 创建新建文档的系统选择器 Intent，input 作为带时间戳的建议文件名。 */
     override fun createIntent(context: Context, input: String): Intent =
         Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
@@ -843,6 +847,7 @@ private object SaveBackupDocument : ActivityResultContract<String, Uri?>() {
             putExtra(DocumentsContract.EXTRA_INITIAL_URI, backupDirDocumentUri())
         }
 
+    /** 解析保存结果：用户取消或未返回数据时得到 null。 */
     override fun parseResult(resultCode: Int, intent: Intent?): Uri? =
         if (resultCode == Activity.RESULT_OK) intent?.data else null
 }
@@ -1023,9 +1028,13 @@ private val BackupPrefs = listOf(ModulePrefs, IntentPrefs, SettingsPrefs, OtherP
 
 /** 备份/恢复结束后的结果汇总：标题与计数正文已拼好，失败条目供「查看失败信息」明细展示 */
 private data class DataResult(
+    /** 结果对话框标题（备份完成 / 恢复完成） */
     val title: String,
+    /** 结果正文，已拼好成功与失败计数 */
     val message: String,
+    /** 失败条目（prefs/键），供对话框明细展开 */
     val failedKeys: List<String>,
+    /** 关闭对话框后是否需要重启 Activity（恢复后让新值生效） */
     val restartOnDismiss: Boolean,
 )
 

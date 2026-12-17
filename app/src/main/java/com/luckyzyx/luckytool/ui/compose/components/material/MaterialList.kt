@@ -80,11 +80,14 @@ import com.luckyzyx.luckytool.ui.theme.DesignTokens
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
+/** 当前列表所处分组时提供的分段行形状；为 null 时各列表条目退回默认的单卡形状。带内边直的组用它把首行/尾行圆角传给条目。 */
 val LocalListItemShapes = compositionLocalOf<ListItemShapes?> { null }
 
 /** 分段行圆角：每行各自是一张卡片，四角统一 */
 private val SegmentedRadius = DesignTokens.CardRadius
+/** 分段显隐、圆角与行间距过渡弹簧的刚度。 */
 private const val SegmentedSpringStiffness = 800f
+/** 分段过渡弹簧的阻尼比（小于 1，允许轻微回弹，圆角使用处需钳制非负）。 */
 private const val SegmentedSpringDamping = 0.9f
 
 /**
@@ -101,12 +104,15 @@ private const val SegmentedSpringDamping = 0.9f
  * 完全不做插值。
  */
 internal class StaticShape(private val delegate: Shape) : Shape {
+    /** 直接把绘制委托给内部形状，不插入任何过渡插值。 */
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
         delegate.createOutline(size, layoutDirection, density)
 
+    /** 仅当是同一内部形状的包装时才相等，保证组合期间形状变化能被正确识别。 */
     override fun equals(other: Any?): Boolean =
         this === other || (other is StaticShape && delegate == other.delegate)
 
+    /** 与 delegate 保持一致的哈希值。 */
     override fun hashCode(): Int = delegate.hashCode()
 }
 
@@ -123,6 +129,7 @@ internal fun ListItemShapes.withoutShapeAnimation(shapeOverride: Shape = shape):
     )
 }
 
+/** 标记分段分组 DSL 的作用域，限制嵌套调用时只能看到当前分组的成员。 */
 @DslMarker
 annotation class MaterialGroupDsl
 
@@ -161,19 +168,32 @@ private fun defaultSegmentedShape(index: Int, count: Int): ListItemShapes {
     return base.withoutShapeAnimation(shape)
 }
 
+/**
+ * 分段分组 DSL 的接收者：按调用顺序收集每个条目的 key、可见性与内容，
+ * 由 [MaterialGroup] 读取后统一做显隐与圆角过渡。
+ */
 @MaterialGroupDsl
 class MaterialGroupScope {
+    /** 分组内一个条目：key 用于稳定组合身份，visible 驱动显隐动画，content 是条目内容。 */
     internal data class Entry(
+        /** 组合键，缺省时用条目在列表中的下标。 */
         val key: Any?,
+        /** 是否显示，隐去时内容高度与透明度过渡到 0。 */
         val visible: Boolean,
+        /** 条目内容，通常是一个分段列表项。 */
         val content: @Composable () -> Unit,
     )
 
+    /** 按声明顺序累积的条目列表。 */
     internal val entries = mutableListOf<Entry>()
 
+    /** 追加一个分段条目；未提供 key 时用当前条目数作为稳定键。 */
     fun item(
+        /** 组合键，缺省取当前条目数；增删顺序变化时显式提供可避免状态错位。 */
         key: Any? = null,
+        /** 是否显示该条目，切换时带高度与圆角过渡。 */
         visible: Boolean = true,
+        /** 条目内容。 */
         content: @Composable () -> Unit,
     ) {
         entries.add(Entry(key ?: entries.size, visible, content))
@@ -254,6 +274,7 @@ fun MaterialGroup(
                                     val progress = progresses[index].value.coerceAtLeast(0f)
                                     clip = true
                                     this.shape = object : Shape {
+                                        /** 按显隐进度裁出可见高度，从底部逐帧收放。 */
                                         override fun createOutline(
                                             size: Size,
                                             layoutDirection: LayoutDirection,
@@ -305,9 +326,12 @@ fun MaterialItem(
     }
 }
 
+/** 分段列表的容器：提供当前分组的形状与 surfaceBright 底色，内部纵向排列各条目。 */
 @Composable
 fun MaterialItemContainer(
+    /** 外部修饰链。 */
     modifier: Modifier = Modifier,
+    /** 容器内容，通常放置一个或多个分段列表项。 */
     content: @Composable () -> Unit,
 ) {
     val shapes = LocalListItemShapes.current ?: ListItemDefaults.segmentedShapes(0, 1).withoutShapeAnimation()
@@ -322,18 +346,25 @@ fun MaterialItemContainer(
     }
 }
 
+/** 分段列表项：使用当前分组的静态形状包裹 material3 分段条目，缺少分组形状时退回单卡默认形状。 */
 @Composable
 fun MaterialListItem(
+    /** 外部修饰链。 */
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     enabled: Boolean = true,
     colors: ListItemColors = materialGroupColors(),
     interactionSource: MutableInteractionSource? = null,
+    /** 主标题内容。 */
     headlineContent: @Composable () -> Unit,
+    /** 标题上方的小字（overline）。 */
     overlineContent: @Composable (() -> Unit)? = null,
+    /** 主标题下方的辅助说明。 */
     supportingContent: @Composable (() -> Unit)? = null,
+    /** 头部图标或前缀内容。 */
     leadingContent: @Composable (() -> Unit)? = null,
+    /** 尾部内容，如开关、箭头或当前值。 */
     trailingContent: @Composable (() -> Unit)? = null,
 ) {
     M3SegmentedListItem(

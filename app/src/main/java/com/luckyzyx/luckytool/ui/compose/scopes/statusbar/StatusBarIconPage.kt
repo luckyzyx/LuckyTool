@@ -15,6 +15,7 @@ import com.luckyzyx.luckytool.utils.getOSVersionCode
  */
 object StatusBarIconPage {
 
+    /** 页面配置：页面键、偏好文件、SystemUI 作用域及重启入口。 */
     val spec = PageSpec(
         pageKey = "statusbar_icon",
         prefsName = ModulePrefs,
@@ -39,6 +40,7 @@ object StatusBarIconPage {
                 title = c.getString(R.string.remove_wifi_data_inout),
             )
             if (osCode >= 34) {
+// ColorOS 15.0.0 起支持强制显示 Wi-Fi 标准标识
                 switch(
                     key = "force_display_wifi_standard",
                     title = c.getString(R.string.force_display_wifi_standard),
@@ -62,6 +64,7 @@ object StatusBarIconPage {
                 notify = true,
             )
             if (osCode < 34) {
+                // 仅旧版系统使用 2x2 信号标签的隐藏项
                 switch(
                     key = "hide_inactive_signal_labels_gen2x2",
                     title = c.getString(R.string.hide_inactive_signal_labels_gen2x2),
@@ -81,6 +84,7 @@ object StatusBarIconPage {
                 notify = true,
             )
             if (state.getBoolean("hide_icon_when_bluetooth_not_connected", false)) {
+                // 仅开启未连接隐藏蓝牙图标后，才提供忽略可穿戴设备的例外开关
                 switch(
                     key = "hide_bluetooth_icon_ignore_wearables",
                     title = c.getString(R.string.hide_bluetooth_icon_ignore_wearables),
@@ -120,6 +124,7 @@ object StatusBarIconPage {
             }
             // 图标状态
             if (SDK <= A13) {
+                // Android 13 及以下才提供小图标垂直居中开关
                 group(title = c.getString(R.string.StatusBarSmallIconStatus)) {
                     switch(
                         key = "status_bar_icon_vertical_center",

@@ -36,6 +36,7 @@ import com.luckyzyx.luckytool.utils.showToast
  */
 object FingerPrintRelatedPage {
 
+    /** 页面配置：页面键、偏好文件、SystemUI 作用域及重启入口。 */
     val spec = PageSpec(
         pageKey = "finger_print_related",
         prefsName = ModulePrefs,
@@ -58,6 +59,7 @@ object FingerPrintRelatedPage {
                 title = c.getString(R.string.replace_fingerprint_icon_switch),
                 summary = c.getString(R.string.replace_fingerprint_icon_switch_summary),
             )
+            // 仅开启替换图标后展示并接受自定义图标路径
             if (state.getBoolean("replace_fingerprint_icon_switch")) {
                 val pathTitle = c.getString(R.string.replace_fingerprint_icon_path)
                 val path = state.getString("replace_fingerprint_icon_path", "") ?: ""
@@ -67,10 +69,12 @@ object FingerPrintRelatedPage {
                     title = pathTitle,
                     summary = pathSummary,
                 ) {
+                    // 裁剪结果通过缓存文件 uri 回传，成功后把真实路径写回偏好供 SystemUI 读取
                     val launcher = rememberLauncherForActivityResult(CropImageContract()) {
                         if (it.second.isSuccessful) {
                             val uri = it.second.uriContent
                             val resultPath = uri?.path ?: ""
+                            // 用户取消或裁剪器未返回有效 uri 时保持原路径，避免写入空值覆盖当前图标
                             if (uri == null || uri == Uri.EMPTY) {
                                 return@rememberLauncherForActivityResult
                             }
@@ -79,9 +83,11 @@ object FingerPrintRelatedPage {
                                 c.putString(ModulePrefs, it.first, resultPath)
                             }
                         } else {
+                            // 裁剪失败只记录日志，不修改已有图标配置
                             LogUtils.e("CropImage", it.first, it.second.error.toString(), true)
                         }
                     }
+                    // 路径变化时才重新解码预览，空白路径不读盘
                     val bitmap = remember(path) {
                         if (path.isBlank()) null else BitmapFactory.decodeFile(path)
                     }
@@ -99,6 +105,7 @@ object FingerPrintRelatedPage {
                                 }
                             },
                             onClick = {
+                                // 用 FileProvider 暴露缓存文件，让裁剪器把结果写回应用可读路径
                                 val cacheImageFile = FileUtils.createCacheFile(c, "png")
                                 val cacheImageUri = FileProvider.getUriForFile(
                                     c, "${BuildConfig.APPLICATION_ID}.FileProvider", cacheImageFile

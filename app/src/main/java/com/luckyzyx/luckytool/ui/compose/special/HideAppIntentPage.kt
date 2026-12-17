@@ -64,6 +64,7 @@ import com.luckyzyx.luckytool.ui.compose.PageAction
 import com.luckyzyx.luckytool.ui.compose.PageSpec
 import com.luckyzyx.luckytool.utils.IntentPrefs
 import com.luckyzyx.luckytool.utils.IntentUtils
+import com.luckyzyx.luckytool.utils.LogUtils
 import com.luckyzyx.luckytool.utils.PackageUtils
 import com.luckyzyx.luckytool.utils.PrefState
 import com.luckyzyx.luckytool.utils.clearPrefs
@@ -93,11 +94,16 @@ object HideAppIntentPage {
 
     /** 顶栏溢出菜单动作 key，页面在 `actionHandler` 里据此分派整页批量操作。 */
     const val ACTION_SELECT_SHARE = "select_all_share_intent"
+    /** 顶栏溢出菜单动作 key：全选文本处理 Intent */
     const val ACTION_SELECT_TEXT = "select_all_text_intent"
+    /** 顶栏溢出菜单动作 key：全选打开内容/文件 Intent */
     const val ACTION_SELECT_OPEN = "select_all_open_intent"
+    /** 顶栏溢出菜单动作 key：全选浏览器链接 Intent */
     const val ACTION_SELECT_BROWSER = "select_all_browser_intent"
+    /** 顶栏溢出菜单动作 key：清空全部隐藏配置 */
     const val ACTION_CLEAR_ALL = "clear_all_data"
 
+    /** 页面规格：整页由 [HideAppIntentContent] 自渲染，批量操作进顶栏溢出菜单 */
     val spec = PageSpec(
         pageKey = "hide_app_intent",
         prefsName = IntentPrefs,
@@ -121,17 +127,25 @@ object HideAppIntentPage {
 
 /** 多选对话框数据：packName + 类型组内全部条目 + 已启用预选 + 目标类型组 */
 internal data class IntentDialogData(
+    /** 目标应用包名 */
     val packName: String,
+    /** 该类型组下全部可选 Intent 条目 */
     val appInfos: List<AppIntentInfo>,
+    /** 当前已启用的条目，作为对话框初始选中项 */
     val enabled: List<AppIntentInfo>,
+    /** 本次编辑覆盖的 Intent 类型组 */
     val types: Array<IntentType>,
 )
 
+/** 隐藏 Intent 功能总开关的 prefs 键（IntentPrefs） */
 internal const val HIDE_APP_INTENT_ENABLE_KEY = "custom_config_app_intent_list"
+/** 已启用隐藏的应用包名集合的 prefs 键（IntentPrefs） */
 internal const val HIDE_APP_INTENT_ENABLED_LIST_KEY = "enable_app_hide_list"
 
+/** 页面组合时注册的刷新加载器，供下拉刷新调用；离开组合后置空 */
 internal var hideAppIntentRefresh: (suspend () -> Unit)? = null
 
+/** 把 Intent 类型映射为界面展示用的中文标签资源 */
 @Composable
 internal fun intentTypeLabel(type: IntentType): String = stringResource(
     when (type) {
@@ -213,6 +227,7 @@ internal fun LazyItemScope.HideAppIntentContent() {
         )
     }
 
+    /** 把某应用在某组类型下的隐藏条目写回 IntentPrefs：先移除同组旧条目再并入新列表，并同步基线状态 */
     fun saveAppIntentList(
         packName: String, list: ArrayList<AppIntentInfo>, vararg types: IntentType
     ) {
@@ -248,6 +263,7 @@ internal fun LazyItemScope.HideAppIntentContent() {
         )
     }
 
+    /** 按该应用是否仍有隐藏条目维护已启用包名集合，并通知 android 侧刷新应用配置 */
     fun saveEnabledAppList(packName: String, list: ArrayList<AppIntentInfo>) {
         val enabledApps = context.getStringSet(IntentPrefs, HIDE_APP_INTENT_ENABLED_LIST_KEY, ArraySet())
         val intents = context.getStringSet(IntentPrefs, packName, ArraySet())
@@ -264,6 +280,7 @@ internal fun LazyItemScope.HideAppIntentContent() {
         )
     }
 
+    /** 对当前可见列表中匹配给定类型的应用执行全选/全不选：已全部启用则清空，否则按可见条目写入 */
     fun selectAllInfos(vararg type: IntentType) {
         val filte = IntentUtils.getIntentFilter(*type)
         val allIntents = visibleIntents.filter(filte)
@@ -281,6 +298,7 @@ internal fun LazyItemScope.HideAppIntentContent() {
         }
     }
 
+    /** 打开某应用、某类型组的多选对话框，预选数据来自当前已启用条目 */
     fun openSelectDialog(
         packName: String,
         allIntent: List<AppIntentInfo>,
@@ -290,71 +308,78 @@ internal fun LazyItemScope.HideAppIntentContent() {
         selectDialog = IntentDialogData(packName, allIntent, enabled, types)
     }
 
+    /** 在 IO 线程枚举各类型 Intent 的解析结果、读取已启用配置，重建页面全部基线状态；失败只记日志并结束加载态 */
     suspend fun reload() {
         loading = true
         listState.query = ""
-        withContext(Dispatchers.IO) {
-            val allIntentFilter = arrayMapOf(
-                IntentType.SINGLE_SHARE to Intent(Intent.ACTION_SEND),
-                IntentType.MULTI_SHARE to Intent(Intent.ACTION_SEND_MULTIPLE),
-                IntentType.PROCESS_TEXT to Intent(Intent.ACTION_PROCESS_TEXT),
-                IntentType.CONTENT to Intent().setDataAndType("content://".toUri(), "*/*"),
-                IntentType.FILE to Intent().setDataAndType("file://".toUri(), "*/*"),
-                IntentType.HTTP_LINK to Intent().setDataAndType("http://".toUri(), "*/*"),
-                IntentType.HTTPS_LINK to Intent().setDataAndType("https://".toUri(), "*/*"),
-            ).onEach {
-                if (it.value.action == null) it.value.setAction(Intent.ACTION_VIEW)
-                if (it.value.data == null) it.value.setType("*/*")
-                it.value.putExtra("result_origin_data", true)
-            }
-
-            if (intentFilter.isEmpty()) intentFilter = ArraySet(allIntentFilter.map { it.key })
-
-            val existIntentApps = ArraySet<String>()
-            val intentInfos = ArrayList<AppIntentInfo>()
-            val resolveMap = ArrayMap<AppIntentInfo, ResolveInfo>()
-            allIntentFilter.forEach { (type, intent) ->
-                packageUtils.queryIntentActivities(intent, PackageManager.MATCH_ALL)
-                    .onEach {
-                        existIntentApps.add(it.activityInfo.packageName)
-                        val info = AppIntentInfo(
-                            it.loadLabel(pm).toString(), it.activityInfo.packageName,
-                            intent.action!!, it.activityInfo.name, type
-                        )
-                        intentInfos.add(info)
-                        resolveMap[info] = it
-                    }
-            }
-
-            val enabledApps =
-                context.getStringSet(IntentPrefs, HIDE_APP_INTENT_ENABLED_LIST_KEY, ArraySet())
-
-            val appInfos = ArrayList<AppInfo>()
-            val enabledInfos = ArrayList<AppIntentInfo>()
-            existIntentApps.forEach { packName ->
-                val info = packageUtils.getInstalledAppInfo(packName, 0)
-                    ?: return@forEach
-                appInfos.add(info)
-
-                context.getStringSet(IntentPrefs, packName, ArraySet()).forEach { js ->
-                    val i = safeOfNull { Json.decodeFromString<AppIntentInfo>(js) }
-                        ?: return@forEach
-                    val find = intentInfos.find {
-                        it.action == i.action && it.type == i.type &&
-                            it.packName == packName && it.activity == i.activity
-                    }
-                    if (find != null) enabledInfos.add(find)
+        try {
+            withContext(Dispatchers.IO) {
+                val allIntentFilter = arrayMapOf(
+                    IntentType.SINGLE_SHARE to Intent(Intent.ACTION_SEND),
+                    IntentType.MULTI_SHARE to Intent(Intent.ACTION_SEND_MULTIPLE),
+                    IntentType.PROCESS_TEXT to Intent(Intent.ACTION_PROCESS_TEXT),
+                    IntentType.CONTENT to Intent().setDataAndType("content://".toUri(), "*/*"),
+                    IntentType.FILE to Intent().setDataAndType("file://".toUri(), "*/*"),
+                    IntentType.HTTP_LINK to Intent().setDataAndType("http://".toUri(), "*/*"),
+                    IntentType.HTTPS_LINK to Intent().setDataAndType("https://".toUri(), "*/*"),
+                ).onEach {
+                    if (it.value.action == null) it.value.setAction(Intent.ACTION_VIEW)
+                    if (it.value.data == null) it.value.setType("*/*")
+                    it.value.putExtra("result_origin_data", true)
                 }
+
+                if (intentFilter.isEmpty()) intentFilter = ArraySet(allIntentFilter.map { it.key })
+
+                val existIntentApps = ArraySet<String>()
+                val intentInfos = ArrayList<AppIntentInfo>()
+                val resolveMap = ArrayMap<AppIntentInfo, ResolveInfo>()
+                allIntentFilter.forEach { (type, intent) ->
+                    packageUtils.queryIntentActivities(intent, PackageManager.MATCH_ALL)
+                        .onEach {
+                            existIntentApps.add(it.activityInfo.packageName)
+                            // 上方 onEach 已保证 action 非空，这里用 orEmpty 兜底避免运行期 NPE
+                            val info = AppIntentInfo(
+                                it.loadLabel(pm).toString(), it.activityInfo.packageName,
+                                intent.action.orEmpty(), it.activityInfo.name, type
+                            )
+                            intentInfos.add(info)
+                            resolveMap[info] = it
+                        }
+                }
+
+                val enabledApps =
+                    context.getStringSet(IntentPrefs, HIDE_APP_INTENT_ENABLED_LIST_KEY, ArraySet())
+
+                val appInfos = ArrayList<AppInfo>()
+                val enabledInfos = ArrayList<AppIntentInfo>()
+                existIntentApps.forEach { packName ->
+                    val info = packageUtils.getInstalledAppInfo(packName, 0)
+                        ?: return@forEach
+                    appInfos.add(info)
+
+                    context.getStringSet(IntentPrefs, packName, ArraySet()).forEach { js ->
+                        val i = safeOfNull { Json.decodeFromString<AppIntentInfo>(js) }
+                            ?: return@forEach
+                        val find = intentInfos.find {
+                            it.action == i.action && it.type == i.type &&
+                                it.packName == packName && it.activity == i.activity
+                        }
+                        if (find != null) enabledInfos.add(find)
+                    }
+                }
+                // 基线只放全量：所有类型、含系统应用。系统应用开关与类型筛选都由下方派生值处理，
+                // 这样切筛选项不必再走一次查询
+                allResolveInfoMap = resolveMap
+                baseIntentInfos = intentInfos
+                baseEnabledInfos = enabledInfos
+                baseAppInfos = appInfos
+                baseEnabledPacks = ArraySet(enabledApps)
             }
-            // 基线只放全量：所有类型、含系统应用。系统应用开关与类型筛选都由下方派生值处理，
-            // 这样切筛选项不必再走一次查询
-            allResolveInfoMap = resolveMap
-            baseIntentInfos = intentInfos
-            baseEnabledInfos = enabledInfos
-            baseAppInfos = appInfos
-            baseEnabledPacks = ArraySet(enabledApps)
+        } catch (e: Exception) {
+            LogUtils.e("HideAppIntentPage", "reload", "reload intent list failed: $e", true)
+        } finally {
+            loading = false
         }
-        loading = false
     }
 
     /**
@@ -497,7 +522,11 @@ internal fun LazyItemScope.HideAppIntentContent() {
         val onConfirm: () -> Unit = {
             showClearDialog = false
             context.clearPrefs(IntentPrefs)
-            scope.launch { reload() }
+            scope.launch {
+                runCatching { reload() }.onFailure {
+                    LogUtils.e("HideAppIntentPage", "clearAll", "reload after clear failed: $it", true)
+                }
+            }
         }
         currentDialogStyle().Alert(
             onDismissRequest = { showClearDialog = false },
@@ -603,13 +632,21 @@ private fun RowScope.IntentTypeChips(
 }
 
 // 四组类型的定义与过滤器只在类加载时建一次：它们是纯判定，没必要每行每次重组都重建
+/** 分享类 Intent 类型组：单条分享与多条分享 */
 private val ShareTypes = arrayOf(IntentType.SINGLE_SHARE, IntentType.MULTI_SHARE)
+/** 文本类 Intent 类型组：长按文本处理 */
 private val TextTypes = arrayOf(IntentType.PROCESS_TEXT)
+/** 打开类 Intent 类型组：内容 URI 与文件 URI */
 private val OpenTypes = arrayOf(IntentType.CONTENT, IntentType.FILE)
+/** 浏览器类 Intent 类型组：HTTP 与 HTTPS 链接 */
 private val BrowserTypes = arrayOf(IntentType.HTTP_LINK, IntentType.HTTPS_LINK)
+/** 分享类条目过滤器，供行内计数与批量操作复用 */
 private val ShareTypesFilter = IntentUtils.getIntentFilter(*ShareTypes)
+/** 文本类条目过滤器 */
 private val TextTypesFilter = IntentUtils.getIntentFilter(*TextTypes)
+/** 打开类条目过滤器 */
 private val OpenTypesFilter = IntentUtils.getIntentFilter(*OpenTypes)
+/** 浏览器类条目过滤器 */
 private val BrowserTypesFilter = IntentUtils.getIntentFilter(*BrowserTypes)
 
 /** 行内计数按钮：text = 已启用/全部，无条目时不可点 */

@@ -28,21 +28,32 @@ import com.canhub.cropper.parcelable
 import com.luckyzyx.luckytool.utils.ThemeUtils
 import com.luckyzyx.luckytool.R as LuckyToolR
 
+/**
+ * 图片裁剪页：承接外部裁剪请求（源图 URI、裁剪选项与回传 key），
+ * 展示可旋转/翻转的裁剪视图，并把裁剪结果或错误通过 Activity Result 回传给调用方。
+ */
 class CropImageActivity : AppCompatActivity(), MenuProvider,
     OnSetImageUriCompleteListener, OnCropImageCompleteListener {
 
+    /** 裁剪视图；未找到时为 null，所有操作按空安全跳过。 */
     private var cropImageView: CropImageView? = null
 
+    /** 待裁剪源图 URI；为空时先拉起系统图库选图。 */
     private var cropImageUri: Uri? = null
+
+    /** 调用方传入的裁剪选项（旋转、翻转、输出格式等），缺省使用默认值。 */
     private lateinit var cropImageOptions: CropImageOptions
 
+    /** 回传结果时原样附带的调用方标识。 */
     private lateinit var key: String
 
+    /** 图库选图结果回调：选中则设置源图并异步加载，取消则结束页面。 */
     private val pickImageGallery =
         registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
             onPickImageResult(uri)
         }
 
+    /** 初始化主题与窗口边距，恢复裁剪参数，并按源图是否存在拉起选图或异步加载。 */
     public override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -86,19 +97,23 @@ class CropImageActivity : AppCompatActivity(), MenuProvider,
         }
     }
 
+    /** 进入前台时注册源图加载与裁剪完成监听。 */
     public override fun onStart() {
         super.onStart()
         cropImageView?.setOnSetImageUriCompleteListener(this)
         cropImageView?.setOnCropImageCompleteListener(this)
     }
 
+    /** 离开前台时注销监听，避免视图继续持有当前页面引用。 */
     public override fun onStop() {
         super.onStop()
         cropImageView?.setOnSetImageUriCompleteListener(null)
         cropImageView?.setOnCropImageCompleteListener(null)
     }
 
+    /** 按裁剪选项生成顶栏菜单：移除被禁用的旋转/翻转项，夜间模式把图标染白。 */
     override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
+        // 跳过编辑时直接裁剪，不提供任何菜单项
         if (cropImageOptions.skipEditing) return
         menuInflater.inflate(R.menu.crop_image_menu, menu)
 
@@ -118,6 +133,7 @@ class CropImageActivity : AppCompatActivity(), MenuProvider,
         }
     }
 
+    /** 分发菜单动作：裁剪、左右旋转、水平/垂直翻转，其余交回父类处理。 */
     override fun onMenuItemSelected(item: MenuItem) = when (item.itemId) {
         R.id.crop_image_menu_crop -> {
             cropImage()
@@ -147,6 +163,7 @@ class CropImageActivity : AppCompatActivity(), MenuProvider,
         else -> super.onOptionsItemSelected(item)
     }
 
+    /** 源图加载完成：应用初始裁剪框与旋转角，跳过编辑时直接裁剪；失败则回传错误。 */
     override fun onSetImageUriComplete(view: CropImageView, uri: Uri, error: Exception?) {
         if (error == null) {
             if (cropImageOptions.initialCropWindowRectangle != null) {
@@ -163,10 +180,12 @@ class CropImageActivity : AppCompatActivity(), MenuProvider,
         }
     }
 
+    /** 裁剪完成：把结果 URI、错误与采样率回传并结束页面。 */
     override fun onCropImageComplete(view: CropImageView, result: CropResult) {
         setResult(result.uriContent, result.error, result.sampleSize)
     }
 
+    /** 处理图库选图结果：取消则回传取消，选中则设置源图并异步加载。 */
     private fun onPickImageResult(resultUri: Uri?) {
         when (resultUri) {
             null -> setResultCancel()
@@ -177,9 +196,7 @@ class CropImageActivity : AppCompatActivity(), MenuProvider,
         }
     }
 
-    /**
-     * Execute crop image and save the result tou output uri.
-     */
+    /** 执行裁剪并保存到输出 URI；noOutputImage 时直接回传成功结果。 */
     private fun cropImage() {
         if (cropImageOptions.noOutputImage) {
             setResult(null, null, 1)
@@ -195,16 +212,12 @@ class CropImageActivity : AppCompatActivity(), MenuProvider,
         }
     }
 
-    /**
-     * Rotate the image in the crop image view.
-     */
+    /** 按给定角度旋转裁剪视图中的图片（负数表示向左）。 */
     private fun rotateImage(degrees: Int) {
         cropImageView?.rotateImage(degrees)
     }
 
-    /**
-     * Result with cropped image data or error if failed.
-     */
+    /** 回传裁剪结果并结束页面：有错误时使用错误结果码，否则 RESULT_OK。 */
     private fun setResult(uri: Uri?, error: Exception?, sampleSize: Int) {
         setResult(
             error?.let { CropImage.CROP_IMAGE_ACTIVITY_RESULT_ERROR_CODE } ?: RESULT_OK,
@@ -213,17 +226,13 @@ class CropImageActivity : AppCompatActivity(), MenuProvider,
         finish()
     }
 
-    /**
-     * Cancel of cropping activity.
-     */
+    /** 回传取消结果并结束页面。 */
     private fun setResultCancel() {
         setResult(RESULT_CANCELED)
         finish()
     }
 
-    /**
-     * Get intent instance to be used for the result of this activity.
-     */
+    /** 组装携带返回 key 与裁剪结果（源图、裁剪点、旋转角等）的结果 Intent。 */
     private fun getResultIntent(uri: Uri?, error: Exception?, sampleSize: Int): Intent {
         val result = CropImage.ActivityResult(
             originalUri = cropImageView?.imageUri,

@@ -33,19 +33,19 @@ import kotlin.math.roundToInt
  */
 internal interface PrefStyle {
 
-    /** 行标题 */
+    /** 画设置行标题：按当前外观线的标题字号与启用态配色渲染 [text]，超出 [maxLines] 时按 [overflow] 省略。 */
     @Composable
     fun Title(text: String, enabled: Boolean, maxLines: Int, overflow: TextOverflow)
 
-    /** 行说明 */
+    /** 画设置行说明：按当前外观线的说明字号与启用态配色渲染 [text]，超出 [maxLines] 时按 [overflow] 省略。 */
     @Composable
     fun Summary(text: String, enabled: Boolean, maxLines: Int, overflow: TextOverflow)
 
-    /** 行尾当前值 */
+    /** 画行尾当前值：[text] 右对齐并限宽，禁用态用弱化配色，超长文本截断而不挤占标题。 */
     @Composable
     fun Value(text: String, enabled: Boolean)
 
-    /** 行尾前进箭头 */
+    /** 画行尾前进箭头，提示点击该行会进入下一级页面。 */
     @Composable
     fun Chevron()
 
@@ -91,7 +91,7 @@ internal interface PrefStyle {
     @Composable
     fun iconBadgeColors(colorful: Boolean, color: Color?): IconBadgeColors
 
-    /** 滑条行：标题与当前值一行、滑条一行；取整与回调时机由调用方给 */
+    /** 画滑条行：标题与当前值占一行、滑条独占下一行；[steps] 是区间内刻度数，[onCommit] 只在拖动结束时回调。 */
     @Composable
     fun SliderRow(
         title: String,
@@ -107,15 +107,15 @@ internal interface PrefStyle {
         onCommit: (Int) -> Unit,
     )
 
-    /** 主操作按钮 */
+    /** 画主操作按钮：按当前外观线使用胶囊或填充样式，一屏只放一个主操作。 */
     @Composable
     fun Button(text: String, onClick: () -> Unit, modifier: Modifier, enabled: Boolean)
 
-    /** 次要操作按钮 */
+    /** 画次要操作按钮：无底色文字按钮，用于行内动作或弹窗确认。 */
     @Composable
     fun TextButton(text: String, onClick: () -> Unit, modifier: Modifier, enabled: Boolean)
 
-    /** 图标按钮，[icon] / [painter] 的取舍同 [Icon] */
+    /** 画图标按钮：[icon] / [painter] 的取舍同 [Icon]；[danger] 为 true 时用警示配色标示删除这类不可逆动作。 */
     @Composable
     fun IconButton(
         onClick: () -> Unit,
@@ -150,7 +150,7 @@ internal interface PrefStyle {
     @Composable
     fun GroupFooter(text: String)
 
-    /** 行内容的水平内缩包装（分组之外的行要自带内缩） */
+    /** 给分组之外的行内容补水平内缩；分组内的行由卡片自己给内缩，不要重复包。 */
     @Composable
     fun RowInset(modifier: Modifier, content: @Composable BoxScope.() -> Unit)
 
@@ -241,11 +241,11 @@ internal interface PrefStyle {
     @Composable
     fun Progress(modifier: Modifier, color: Color? = null)
 
-    /** 列表与面板里的横向分隔线 */
+    /** 画列表或面板内的横向分隔线，长度随 [modifier] 给定。 */
     @Composable
     fun Divider(modifier: Modifier)
 
-    /** 面板里的独立开关：只画控件，整行切换请用 [PrefSwitchRow] */
+    /** 画面板里的独立开关控件，不带整行点击；整行切换请用 [PrefSwitchRow]。 */
     @Composable
     fun Switch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier, enabled: Boolean)
 
@@ -283,11 +283,22 @@ internal fun currentPrefStyle(): PrefStyle = when (LocalUiMode.current) {
 internal fun snapToStep(raw: Float, min: Int, max: Int, step: Int): Int =
     (((raw - min) / step).roundToInt() * step + min).coerceIn(min, max)
 
-/** 说明文字的语气：[Summary] 是普通说明，[Error] 用于错误态 */
-enum class NoteTone { Summary, Error }
+/** 说明文字的语气。 */
+enum class NoteTone {
+    /** 普通说明：按当前外观线的次级文字色显示。 */
+    Summary,
+
+    /** 错误态说明：用于校验失败、权限不足等需要警示的文案。 */
+    Error,
+}
 
 /** 图标底座没给颜色时的兜底底色（与调用点原先的写死值一致） */
 internal val FallbackBadgeColor = Color(0xFF607D8B)
 
-/** 图标底座的底色与前景色 */
+/**
+ * 图标底座的底色与前景色。
+ *
+ * @property container 图标底座的填充色。
+ * @property content 底座上的图标（或首字母）前景色。
+ */
 internal data class IconBadgeColors(val container: Color, val content: Color)

@@ -75,6 +75,7 @@ internal fun CouiAlertDialog(
 ) {
     val dark = CouiTheme.isDark
     val configuration = LocalConfiguration.current
+    // 横屏走放宽尺寸上限的自建外壳；竖屏直接用库弹窗，拿到原厂尺寸与动效
     if (configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
         LandscapeDialog(
             onDismissRequest = onDismissRequest,
@@ -121,6 +122,7 @@ private fun LandscapeDialog(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = CouiDialogDefaults.themeColors(dark)
+    // 高度上限按屏幕高度减去上下留白计算，但不低于库的手机横屏上限，避免小屏反而更矮
     val maxCardHeight = (LocalConfiguration.current.screenHeightDp.dp - LandscapeVerticalMargin)
         .coerceAtLeast(CouiDialogDefaults.landscapeMaxHeight)
     ComposeDialog(
@@ -196,6 +198,7 @@ private fun LandscapeDialogActions(
     colors: CouiDialogColors,
     dark: Boolean,
 ) {
+    // 正好两个按钮时横排等宽；只有一个或三个按钮时改为竖排，给文字留出整行宽度
     val horizontal = listOfNotNull(dismissAction, neutralAction, confirmAction)
     if (horizontal.size == 2) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
@@ -255,6 +258,7 @@ private fun LandscapeDialogButton(
     dark: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    // 主操作由调用方带主题配色；次级操作没给 colors 时用中性表面色并沿用弹窗的按钮文字色
     val actionColors = action.colors ?: secondaryActionColors(dark).copy(
         content = colors.action,
         disabledContent = colors.disabledAction,

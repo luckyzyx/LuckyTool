@@ -43,6 +43,7 @@ import com.luckyzyx.luckytool.utils.RestartMenuUtils
 import com.luckyzyx.luckytool.utils.SettingsPrefs
 import com.luckyzyx.luckytool.utils.UpdateUtils
 import com.luckyzyx.luckytool.utils.copyStr
+import com.luckyzyx.luckytool.utils.getBuildType
 import com.luckyzyx.luckytool.utils.getDeviceInfoEntries
 import com.luckyzyx.luckytool.utils.getOSVersionCode
 import com.luckyzyx.luckytool.utils.getVersionCode
@@ -57,6 +58,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * 主页数据与操作入口，展示层按当前主题使用对应的原生组件。
+ *
+ * @param isCurrentPage 当前是否处于前台选中页；非选中页不发起数据读取，也不渲染弹层。
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -75,6 +78,7 @@ fun HomePage(activity: MainActivity, isCurrentPage: Boolean = true) {
     var rootVersion by remember { mutableStateOf<String?>(null) }
     var frameworkVersion by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    // 两组读取各自保留在途任务，重新进入主页时先取消旧任务，避免旧结果覆盖新状态
     var runtimeInfoJob by remember { mutableStateOf<Job?>(null) }
     var deviceInfoJob by remember { mutableStateOf<Job?>(null) }
     var updateInfo by remember { mutableStateOf<String?>(null) }
@@ -92,12 +96,17 @@ fun HomePage(activity: MainActivity, isCurrentPage: Boolean = true) {
     var updateStage by remember { mutableStateOf<UpdateStage?>(null) }
 
     // 长按作者名切换隐藏功能：两条线共用同一份写入与文案，避免两处分叉各自维护
+    /** 切换隐藏功能开关并同步关于弹窗里的署名字样；写入 PrefState 后由 Flow 驱动界面更新。 */
     fun toggleHiddenFunction() {
         val newValue = !settings.getBoolean("hidden_function", false)
         settings.set("hidden_function", newValue)
         aboutText = if (newValue) "忆清鸣、luckyzyx T" else "忆清鸣、luckyzyx"
     }
 
+    /**
+     * 检查系统更新后是否需要提示重新优化 Dex：仅 Android 14 及以上生效，
+     * 当前 OTA 与上次已记录/已忽略的版本不同且弹窗未打开时弹出一次。
+     */
     fun checkDexOptimize(controller: com.luckyzyx.luckytool.IGlobalFuncController?) {
         if (getOSVersionCode < 34) return
         val getOs = settings.getString("current_os_version", "")
@@ -110,6 +119,7 @@ fun HomePage(activity: MainActivity, isCurrentPage: Boolean = true) {
         }
     }
 
+    /** 自动检查更新：受 auto_check_update 开关控制；发布信息不完整时视为无更新，仅版本号更高时展示更新入口并置导航角标。 */
     fun checkForUpdates() {
         if (!settings.getBoolean("auto_check_update", true)) return
         UpdateUtils(activity, isDev).checkUpdate { info ->
@@ -126,7 +136,12 @@ fun HomePage(activity: MainActivity, isCurrentPage: Boolean = true) {
         }
     }
 
-    // 仅当前页首次激活或恢复前台时读取；预组合其他标签不会发起服务请求。
+    /**
+     * 读取主页数据：仅当前页首次激活或恢复前台时读取，预组合其他标签不会发起服务请求。
+     *
+     * 重新进入时先取消上一轮任务，再并行读取 Root/Xposed 版本与设备信息；设备信息命中缓存时跳过 AIDL，
+     * 读取结果回写页面状态并检查是否需要提示重新优化 Dex。
+     */
     fun loadHomeData() {
         runtimeInfoJob?.cancel()
         runtimeInfoJob = scope.launch {
@@ -168,6 +183,7 @@ fun HomePage(activity: MainActivity, isCurrentPage: Boolean = true) {
         state = HomeDashboardState(
             moduleActive = moduleActive,
             moduleVersion = "$getVersionName ($getVersionCode)",
+            buildType = getBuildType,
             rootVersion = rootVersion,
             frameworkVersion = frameworkVersion,
             deviceInfo = systemInfo,
@@ -303,16 +319,26 @@ private fun AboutDialogText(text: String, onLongClick: () -> Unit) {
  * 避免每次进入主页都重新走一遍 AIDL 调用。
  */
 private object DeviceInfoCache {
+    /**
+     * 一次设备信息读取的快照。
+     *
+     * @property ota 读取时的 OTA 版本，用作缓存是否仍有效的键
+     * @property entries 该次读取得到的设备信息条目
+     */
     private data class Snapshot(val ota: String?, val entries: List<DeviceInfoEntry>)
 
+    /** 最近一次写入的快照；volatile 保证其他线程能读到最新引用。 */
     @Volatile
     private var snapshot: Snapshot? = null
 
+    /** 缓存中的设备信息条目；尚无缓存时为 null，页面拿它做首帧种子。 */
     val info: List<DeviceInfoEntry>? get() = snapshot?.entries
 
+    /** 仅当缓存记录的 OTA 与当前一致时返回条目，否则返回 null 让调用方重新读取。 */
     fun get(otaVersion: String?): List<DeviceInfoEntry>? =
         snapshot?.takeIf { it.ota == otaVersion }?.entries
 
+    /** 用当前 OTA 版本与条目覆盖缓存。 */
     fun put(otaVersion: String?, value: List<DeviceInfoEntry>) {
         snapshot = Snapshot(otaVersion, value)
     }

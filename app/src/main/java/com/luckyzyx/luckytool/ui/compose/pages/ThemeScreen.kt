@@ -191,7 +191,7 @@ fun ThemeScreen(onBack: () -> Unit) {
     ) { padding ->
         val layoutDirection = LocalLayoutDirection.current
         // 外壳没含的底部系统栏高度经 [LocalShellBottomInset] 交给 PageScreen，末尾留白与其余页面
-        // 同一口径（PageScreen 收 8dp + 该值）：本页原来的 16dp + 未含系统栏高度因此保持不变
+        // 同一口径（PageScreen 收 8dp + 该值）：底部留白总量为 16dp 加外壳未含的系统栏高度
         val systemBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
             WindowInsets.captionBar.asPaddingValues().calculateBottomPadding()
         val leftoverBottom = 8.dp + (systemBarBottom - padding.calculateBottomPadding())
@@ -224,12 +224,17 @@ fun ThemeScreen(onBack: () -> Unit) {
     }
 }
 
-/** 外壳（模糊 / 悬浮底栏 / 分页手势）相关偏好键 */
+/** 模糊效果开关的偏好键（仅 Material 线生效） */
 private const val KeyEnableBlur = "enable_blur"
+/** 悬浮底栏开关的偏好键（仅 Material 线生效） */
 private const val KeyEnableFloatingBottomBar = "enable_floating_bottom_bar"
+/** 调色风格下拉的偏好键，值为 PaletteStyle 的枚举名 */
 private const val KeyPaletteStyle = "palette_style"
+/** 色彩规格下拉的偏好键，值为 ColorSpec.SpecVersion 的枚举名 */
 private const val KeyColorSpec = "color_spec"
+/** 种子色（主题色）的偏好键，0 表示未选固定色 */
 private const val KeyKeyColor = "key_color"
+/** 明暗模式的偏好键（0 跟随系统 / 1 深色 / 2 浅色，3 / 7 为存量 AMOLED 编码） */
 private const val KeyDarkTheme = "dark_theme"
 
 /**
@@ -250,6 +255,7 @@ private class ThemeScreenState(context: Context) {
         ).toIntOrNull() ?: 0
     )
 
+    /** 当前明暗模式（页内状态，选择后立即写偏好并重算主题） */
     var colorMode by mutableStateOf(storedColorMode)
 
     /** 深色是否用纯黑；与明暗分开存，跟随系统时同样生效 */
@@ -261,8 +267,10 @@ private class ThemeScreenState(context: Context) {
         )
     )
 
+    /** 当前固定种子色（ARGB Int，0 表示跟随动态取色） */
     var keyColor by mutableIntStateOf(context.getInt(SettingsPrefs, "key_color", 0))
 
+    /** 是否使用动态取色（Monet），仅 API 31+ 的 Material 线有意义 */
     var dynamicColor by mutableStateOf(
         context.getBoolean(
             SettingsPrefs,
@@ -289,6 +297,7 @@ private class ThemeScreenState(context: Context) {
         )
     )
 
+    /** 调色风格，按名称匹配持久化的值，无法识别时回落 TonalSpot */
     var paletteStyle by mutableStateOf(
         PaletteStyle.entries.firstOrNull {
             it.name == context.getString(
@@ -299,6 +308,7 @@ private class ThemeScreenState(context: Context) {
         } ?: PaletteStyle.TonalSpot
     )
 
+    /** 色彩规格，按名称匹配持久化的值，无法识别时回落 SPEC_2025 */
     var colorSpec by mutableStateOf(
         ColorSpec.SpecVersion.entries.firstOrNull {
             it.name == context.getString(
@@ -309,12 +319,15 @@ private class ThemeScreenState(context: Context) {
         } ?: ColorSpec.SpecVersion.SPEC_2025
     )
 
+    /** Material 线是否启用背景模糊（需设备支持 RenderEffect） */
     var enableBlur by mutableStateOf(context.getBoolean(SettingsPrefs, KeyEnableBlur, false))
 
+    /** Material 线是否启用悬浮底栏 */
     var enableFloatingBottomBar by mutableStateOf(
         context.getBoolean(SettingsPrefs, KeyEnableFloatingBottomBar, false)
     )
 
+    /** 悬浮底栏形态，初值取外壳当前生效值，选择后写偏好并通知外壳重算 */
     var floatingBottomBarStyle by mutableStateOf(
         ShellSettingsController.get(context).floatingBottomBarStyle
     )
@@ -324,6 +337,7 @@ private class ThemeScreenState(context: Context) {
         context.getBoolean(SettingsPrefs, ShellSettingsController.KEY_PREDICTIVE_BACK, true)
     )
 
+    /** COUI 线是否使用多彩分类徽标（Material 线固定用主题色单色徽标） */
     var categoryBadgeColors by mutableStateOf(
         context.getBoolean(
             SettingsPrefs,
@@ -332,6 +346,7 @@ private class ThemeScreenState(context: Context) {
         )
     )
 
+    /** 页面缩放比例，读取时夹到 PageScaleMin..PageScaleMax，滑条松手后才提交 */
     var pageScale by mutableFloatStateOf(
         context.getFloat(SettingsPrefs, ShellSettingsController.KEY_PAGE_SCALE, 1.0f)
             .coerceIn(PageScaleMin, PageScaleMax)
@@ -352,31 +367,55 @@ private fun rememberThemeScreenState(): ThemeScreenState {
  * 一次取好，再按字段传给各个行。
  */
 private class ThemeScreenText(
+    /** 调色风格行标题 */
     val paletteStyle: String,
+    /** 色彩规格行标题 */
     val colorSpec: String,
+    /** 纯黑（AMOLED）开关标题 */
     val darkAmoled: String,
+    /** 纯黑开关的说明文案 */
     val darkAmoledSummary: String,
+    /** COUI 线「跟随 Material 配色」开关标题 */
     val couiFollowMaterial: String,
+    /** COUI 线「跟随 Material 配色」开关说明 */
     val couiFollowMaterialSummary: String,
+    /** COUI 轮廓光开关标题 */
     val couiContourGlow: String,
+    /** COUI 轮廓光开关说明 */
     val couiContourGlowSummary: String,
+    /** 动态取色开关标题 */
     val useDynamicColor: String,
+    /** 动态取色开关说明 */
     val useDynamicColorSummary: String,
+    /** 背景模糊开关标题 */
     val enableBlur: String,
+    /** 背景模糊开关说明 */
     val enableBlurSummary: String,
+    /** 悬浮底栏开关标题 */
     val floatingBottomBar: String,
+    /** 悬浮底栏开关说明 */
     val floatingBottomBarSummary: String,
+    /** 悬浮底栏形态行标题 */
     val floatingBottomBarStyle: String,
+    /** 悬浮底栏形态：经典样式 */
     val floatingStyleClassic: String,
+    /** 悬浮底栏形态：液态玻璃 */
     val floatingStyleLiquidGlass: String,
+    /** 多彩分类徽标开关标题 */
     val categoryBadgeColors: String,
+    /** 多彩分类徽标开关说明 */
     val categoryBadgeColorsSummary: String,
+    /** 预测性返回开关标题 */
     val predictiveBack: String,
+    /** 预测性返回开关说明 */
     val predictiveBackSummary: String,
+    /** 页面缩放滑条标题 */
     val pageScale: String,
+    /** 页面缩放滑条说明 */
     val pageScaleSummary: String,
 )
 
+/** 取出主题页全部静态文案并封装为 [ThemeScreenText]，供非 Composable 的行构建 lambda 使用。 */
 @Composable
 private fun themeScreenText(): ThemeScreenText = ThemeScreenText(
     paletteStyle = stringResource(R.string.palette_style_title),

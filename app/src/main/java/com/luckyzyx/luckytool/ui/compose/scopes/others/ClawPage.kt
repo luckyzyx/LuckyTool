@@ -9,6 +9,7 @@ import com.luckyzyx.luckytool.utils.ModulePrefs
  */
 object ClawPage {
 
+    /** 页面声明：注册键 claw，宿主与作用域为 com.oplus.claw，开启重启作用域菜单；内容为 root 检测屏蔽开关。 */
     val spec = PageSpec(
         pageKey = "claw",
         prefsName = ModulePrefs,

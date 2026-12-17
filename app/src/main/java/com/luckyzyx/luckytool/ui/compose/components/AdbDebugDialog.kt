@@ -38,14 +38,20 @@ import kotlinx.coroutines.withContext
 
 /** 上次使用的端口：与 [com.luckyzyx.luckytool.service.tiles.RemoteAdbTile] 共用同一个键 */
 private const val KEY_ADB_PORT = "adb_port"
+/** 没有记录过端口时回填的默认端口 */
 private const val DEFAULT_ADB_PORT = "6666"
+/** 合法端口范围；越界时只在界面提示，不调用服务端 */
 private val ADB_PORT_RANGE = 1..65535
+/** 端口输入框的键盘配置：只弹数字键盘 */
 private val AdbPortKeyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
 
 /** 对话框当前要提示的错误：端口为空 / 端口越界 / 服务端操作失败 */
 private enum class AdbDebugError {
+    /** 端口输入为空 */
     PortBlank,
+    /** 端口不是 1..65535 的合法整数 */
     PortOutOfRange,
+    /** 服务端设置端口或重启 ADB 失败 */
     OperationFailed,
 }
 
@@ -66,15 +72,21 @@ private class AdbDebugDialogState(
     private val scope: CoroutineScope,
 ) {
     // 控制器是 Binder 代理：服务进程若已回收，读属性会抛 DeadObjectException，构造期不能让它崩掉组合
+    /** 构造时读到的服务端端口；读取失败回落 0，按未开启处理 */
     private val initialPort = runCatching { adb.adbPort }.getOrDefault(0)
+    /** 初始开关态：端口非 0 且非 -1 表示服务端已处于 ADB 调试状态 */
     private val initialEnabled = initialPort != 0 && initialPort != -1
+    /** 初始连接 IP；读取失败用占位文本 "IP" */
     private val initialIp = runCatching { adb.wifiIP }.getOrNull() ?: "IP"
 
+    /** 端口输入框文本：已开启时显示当前端口，否则回落到上次使用的端口 prefs */
     var portText by mutableStateOf(
         (if (initialEnabled) initialPort.toString()
         else otherPrefs.getString(KEY_ADB_PORT, DEFAULT_ADB_PORT)) ?: DEFAULT_ADB_PORT
     )
+    /** 当前开关状态，只在服务端操作成功后更新 */
     var enabled by mutableStateOf(initialEnabled)
+    /** 是否正在执行服务端操作：期间禁用开关与输入并显示进度圈 */
     var busy by mutableStateOf(false)
 
     /** 端口输入错误或操作失败时的提示；与连接命令分开，互不覆盖 */
@@ -97,6 +109,7 @@ private class AdbDebugDialogState(
         if (error != AdbDebugError.OperationFailed) error = null
     }
 
+    /** 校验端口后开启远程 ADB：写入端口并重启 ADB 服务；失败只置错误提示，不改开关状态。 */
     private fun enable() {
         val port = portText.toIntOrNull()
         if (port == null) {
@@ -128,6 +141,7 @@ private class AdbDebugDialogState(
         }
     }
 
+    /** 关闭远程 ADB：先把端口置为 -1 再归零并重启服务；失败只置错误提示，不改开关状态。 */
     private fun disable() {
         error = null
         scope.launch {

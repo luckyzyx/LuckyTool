@@ -19,6 +19,7 @@ import com.luckyzyx.luckytool.utils.sendPrefsValue
  */
 object LockScreenRelatedPage {
 
+    /** 页面配置：页面键、偏好文件与锁屏、通知、时钟、壁纸相关作用域。 */
     val spec = PageSpec(
         pageKey = "lock_screen",
         prefsName = ModulePrefs,
@@ -62,6 +63,7 @@ object LockScreenRelatedPage {
                 title = c.getString(R.string.remove_lock_screen_clock_component),
                 notify = true,
             )
+            // 移除时钟组件后不再展示依赖时钟的配置
             if (!state.getBoolean("remove_lock_screen_clock_component")) {
                 list(
                     key = "lock_screen_clock_redone_mode",
@@ -74,6 +76,7 @@ object LockScreenRelatedPage {
                     onChange = { c.sendPrefsValue("com.oplus.keyguard.clock.base", "lock_screen_clock_redone_mode", it) },
                 )
                 if (osCode < 34) {
+// 仅 ColorOS 15.0.0 之前的版本提供以下双时钟与样式相关开关
                     switch(
                         key = "apply_lock_screen_dual_clock_redone",
                         title = c.getString(R.string.apply_lock_screen_dual_clock_redone),
@@ -87,6 +90,7 @@ object LockScreenRelatedPage {
                         default = "0",
                         summary = c.getString(R.string.current_mode) + ": %s",
                     )
+                    // 样式 1 才需要强制显示可选样式项
                     if (state.getString("lock_screen_custom_clock_component_style", "0") == "1") {
                         switch(
                             key = "force_display_clock_style_options",
@@ -109,6 +113,7 @@ object LockScreenRelatedPage {
         // 充电组件
         group(title = c.getString(R.string.LockScreenChargingComponent)) {
             if (SDK == A13) {
+// 仅 Android 13 提供充电样式选择项
                 list(
                     key = "set_lock_screen_warp_charging_style",
                     title = c.getString(R.string.set_lock_screen_warp_charging_style),
@@ -128,6 +133,7 @@ object LockScreenRelatedPage {
                 summary = c.getString(R.string.current_mode) + ": %s",
                 notify = true,
             )
+// 文本样式选择 2 时隐藏真实充电技术开关
             if (SDK >= A13 && state.getString("set_lock_screen_charging_text_logo_style") != "2") {
                 switch(
                     key = "lock_screen_show_real_charging_technology",
@@ -136,6 +142,7 @@ object LockScreenRelatedPage {
                 )
             }
             if (osCode >= 34) {
+// ColorOS 15.0.0 起提供充电技术绘制风格替换
                 switch(
                     key = "replace_charging_technology_drawing_style",
                     title = c.getString(R.string.replace_charging_technology_drawing_style),
@@ -155,6 +162,7 @@ object LockScreenRelatedPage {
                 notify = true,
             )
             if (osCode in 27..29) {
+                // 仅该版本区间提供全屏充电动画模式
                 list(
                     key = "set_full_screen_charging_animation_mode",
                     title = c.getString(R.string.set_full_screen_charging_animation_mode),
@@ -176,6 +184,7 @@ object LockScreenRelatedPage {
                 title = c.getString(R.string.remove_top_lock_screen_icon),
             )
             if (osCode < 37) {
+// ColorOS 16.0.0 起不再提供底部左右按钮移除项
                 switch(
                     key = "remove_lock_screen_bottom_left_button",
                     title = c.getString(R.string.remove_lock_screen_bottom_left_button),
@@ -183,6 +192,7 @@ object LockScreenRelatedPage {
                 )
             }
             if (SDK < A14) {
+// 仅 Android 14 之前的版本提供左下角按钮替换手电筒开关
                 switch(
                     key = "lock_screen_bottom_left_button_replace_with_flashlight",
                     title = c.getString(R.string.lock_screen_bottom_left_button_replace_with_flashlight),
@@ -195,6 +205,7 @@ object LockScreenRelatedPage {
                 notify = true,
             )
             if (osCode < 37) {
+                // 与左下角按钮移除项使用同一版本门控
                 switch(
                     key = "remove_lock_screen_bottom_right_camera",
                     title = c.getString(R.string.remove_lock_screen_bottom_right_camera),
@@ -208,6 +219,7 @@ object LockScreenRelatedPage {
                 )
             }
             if (SDK >= A13) {
+                // Android 13 起提供锁屏底部 SOS 按钮移除
                 switch(
                     key = "remove_lock_screen_bottom_sos_button",
                     title = c.getString(R.string.remove_lock_screen_bottom_sos_button),
@@ -222,6 +234,7 @@ object LockScreenRelatedPage {
                 title = c.getString(R.string.auto_wake_up_face_unlock_notification),
             )
             if (SDK >= A16) {
+// 仅 Android 16 及以上提供保留已查看锁屏通知的开关
                 switch(
                     key = "keep_seen_lock_screen_notifications",
                     title = c.getString(R.string.keep_seen_lock_screen_notifications),
@@ -229,6 +242,7 @@ object LockScreenRelatedPage {
                 )
             }
             if (osCode >= 37) {
+// ColorOS 16.0.0 起提供锁屏第三方小组件开关
                 switch(
                     key = "lock_screen_third_party_widgets",
                     title = c.getString(R.string.lock_screen_third_party_widgets),

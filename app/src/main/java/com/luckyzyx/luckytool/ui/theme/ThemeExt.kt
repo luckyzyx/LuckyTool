@@ -12,7 +12,10 @@ import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamiccolor.ColorSpec
 import com.materialkolor.rememberDynamicColorScheme
 
-/** 深色 OLED 纯黑背景。 */
+/**
+ * 深色 OLED 纯黑背景：amoled 为 true 时把页面与各层表面槽位全部刷成纯黑，
+ * 否则原样返回当前色板。
+ */
 fun ColorScheme.amoledBackground(amoled: Boolean): ColorScheme =
     if (!amoled) this
     else copy(
@@ -49,6 +52,7 @@ fun rememberAppColorScheme(
     specVersion: ColorSpec.SpecVersion = ColorSpec.SpecVersion.SPEC_2025,
 ): ColorScheme {
     val context = LocalContext.current
+    // Color.Unspecified 表示跟随系统动态取色：取系统色板的 primary 作为种子
     val seed = if (seedColor == Color.Unspecified) {
         (if (isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)).primary
     } else {
@@ -67,6 +71,7 @@ fun rememberAppColorScheme(
 /** 主题切换时全色板弹性动画过渡 */
 @Composable
 fun ColorScheme.animateAsState(): ColorScheme {
+    /** 单个颜色槽的弹性过渡；所有槽位共用同一 spring 规格，保证整板同步变化。 */
     @Composable
     fun animateColor(color: Color): Color = animateColorAsState(
         targetValue = color,

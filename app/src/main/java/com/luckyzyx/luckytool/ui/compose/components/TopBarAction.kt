@@ -133,6 +133,7 @@ fun TopBarOverflowMenu(
     contentDescription: String?,
     modifier: Modifier = Modifier,
 ) {
+    // 两条外观线各用自家的「更多」矢量图
     val painter = if (LocalUiMode.current == UiMode.Coui) {
         rememberVectorPainter(CouiIcons.Outlined.More)
     } else {
@@ -170,6 +171,7 @@ internal fun MaterialTopBarOverflowMenu(
         DropdownMenuPopup(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuGroup(
                 shapes = MenuDefaults.groupShape(index = 0, count = 1),
+                // 条目较多时在菜单内部滚动，避免弹层高度超出可视区域
                 modifier = Modifier.verticalScroll(rememberScrollState()),
             ) {
                 items.forEachIndexed { index, item ->
@@ -242,6 +244,7 @@ internal fun CouiTopBarOverflowMenu(
             items = menuItems,
             onItemClick = { item ->
                 expanded = false
+                // 菜单项 value 存的是索引：按索引查回当前条目，越界时静默忽略
                 items.getOrNull(item.value)?.onClick?.invoke()
             },
             anchor = anchor,

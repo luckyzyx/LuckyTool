@@ -11,6 +11,7 @@ import com.luckyzyx.luckytool.utils.getOSVersionCode
  */
 object OplusFileManagerPage {
 
+    /** 文件管理页配置：宿主包 com.coloros.filemanager 及单包作用域，三项字数限制开关仅在 osCode >= 37 渲染。 */
     val spec = PageSpec(
         pageKey = "oplus_file_manager",
         prefsName = ModulePrefs,
@@ -19,6 +20,7 @@ object OplusFileManagerPage {
         restartEnabled = true,
     ) {
         val c = requireNotNull(context) { "PageScreen 未注入 Context" }
+        // 字数限制相关宿主实现从 ColorOS 37 起提供，低版本整组不渲染
         if (getOSVersionCode >= 37) {
             switch(
                 key = "remove_word_limit_for_saving_files",

@@ -44,14 +44,25 @@ import com.luckyzyx.luckytool.ui.compose.pages.SettingPage
 import com.luckyzyx.luckytool.ui.compose.special.AppPermissionContent
 import kotlin.system.exitProcess
 
-/** 跨标签页打开功能页时保留来源标签。 */
-data class FunctionRequest(val pageKey: String, val title: String?)
+/** 跨标签页打开功能页的请求：记录目标页与可选标题，由 MainShell 消费后清空。 */
+data class FunctionRequest(
+    /** 目标功能页的注册键 */
+    val pageKey: String,
+    /** 顶栏标题，为空时由目标页提供标题 */
+    val title: String?,
+)
 
+/** 一级页签枚举：声明顺序即分页器页面顺序与底栏顺序，[labelRes] 为底栏文字资源。 */
 internal enum class MainTab(val labelRes: Int) {
+    /** 其他页 */
     Other(R.string.nav_other),
+    /** 功能页 */
     Function(R.string.nav_function),
+    /** 主页（冷启动起始页） */
     Home(R.string.nav_home),
+    /** 搜索页 */
     Search(R.string.nav_search),
+    /** 设置页 */
     Setting(R.string.nav_setting),
 }
 
@@ -68,7 +79,12 @@ internal fun MainTab.icon(): ImageVector = when (this) {
 }
 
 /** 底栏页签图标的一对形态：未选中描边、选中实心。 */
-internal class MainTabIcons(val unselected: ImageVector, val selected: ImageVector)
+internal class MainTabIcons(
+    /** 未选中态图标 */
+    val unselected: ImageVector,
+    /** 选中态图标 */
+    val selected: ImageVector,
+)
 
 /**
  * 要表达选中态的底栏图标对。
@@ -86,6 +102,7 @@ internal fun MainTab.iconPair(): MainTabIcons = when (this) {
     MainTab.Setting -> MainTabIcons(CouiIcons.Outlined.Setting, CouiIcons.Filled.Setting)
 }
 
+/** 主界面根壳：按权限门/启动门决定渲染权限页或分页骨架，并接线跨标签页跳转与功能页数据预取。 */
 @Composable
 fun MainShell(activity: MainActivity) {
     val pagerState = rememberPagerState(initialPage = MainTab.Home.ordinal) { MainTab.entries.size }
@@ -159,6 +176,7 @@ fun MainShell(activity: MainActivity) {
     RootScaffold(content = shellContent)
 }
 
+/** 五个一级标签页的分页与底栏外壳：按当前外观样式渲染 TabsShell，并保存/搬移各标签页的页内状态。 */
 @Composable
 internal fun MainTabs(
     mainPagerState: MainPagerState,

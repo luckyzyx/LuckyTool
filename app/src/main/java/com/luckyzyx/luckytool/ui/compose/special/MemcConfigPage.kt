@@ -53,6 +53,7 @@ import com.luckyzyx.luckytool.ui.compose.components.currentUiStyle
 import com.luckyzyx.luckytool.utils.CommandUtils
 import com.luckyzyx.luckytool.utils.FileUtils
 import com.luckyzyx.luckytool.utils.GlobalKeyValue
+import com.luckyzyx.luckytool.utils.LogUtils
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.PackageUtils
 import com.luckyzyx.luckytool.utils.getStringSet
@@ -65,8 +66,11 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.io.InputStream
 
+/** 页面组合时注册的刷新加载器，供下拉刷新调用 */
 internal var memcRefresh: (suspend () -> Unit)? = null
+/** ModulePrefs 中保存包名前缀配置列表的键 */
 private const val CONFIG_PACKAGE_LIST = GlobalKeyValue.memcConfigPackageList
+/** ModulePrefs 中保存精确 Activity 配置列表的键 */
 private const val CONFIG_ACTIVITY_LIST = GlobalKeyValue.memcConfigActivityList
 
 /**
@@ -81,8 +85,10 @@ object MemcConfigPage {
 
     /** 顶栏溢出菜单动作 key，页面在 `actionHandler` 里据此分派。 */
     const val ACTION_IMPORT_XML = "import_xml"
+    /** 顶栏溢出菜单动作 key：重置为内置配置 */
     const val ACTION_RESET = "reset"
 
+    /** 页面规格：整页由 [MemcConfigContent] 自渲染，Import Xml / Reset 进顶栏溢出菜单 */
     val spec = PageSpec(
         pageKey = "memc_config",
         prefsName = ModulePrefs,
@@ -104,22 +110,32 @@ object MemcConfigPage {
 /** Memc 双 Tab 共享状态（存于内容层，Tab 切换不丢失）。 */
 internal class MemcConfigState(private val context: Context) {
 
+    /** 全部包名前缀配置，内存中的真实数据源 */
     var pkgAll by mutableStateOf(ArrayList<MemcConfigPackage>())
+    /** 按当前搜索词过滤后的包名配置，供列表渲染 */
     var pkgFilter by mutableStateOf(ArrayList<MemcConfigPackage>())
+    /** 包名面板当前搜索词 */
     var pkgQuery by mutableStateOf("")
+    /** 包名面板是否处于加载中 */
     var pkgLoading by mutableStateOf(false)
 
+    /** 全部精确 Activity 配置，内存中的真实数据源 */
     var actAll by mutableStateOf(ArrayList<MemcConfigActivity>())
+    /** 按当前搜索词过滤后的 Activity 配置，供列表渲染 */
     var actFilter by mutableStateOf(ArrayList<MemcConfigActivity>())
+    /** Activity 面板当前搜索词 */
     var actQuery by mutableStateOf("")
+    /** Activity 面板是否处于加载中 */
     var actLoading by mutableStateOf(false)
 
+    /** 更新包名搜索词并按包名子串（忽略大小写）重算过滤列表；空词恢复全量 */
     fun applyPkgQuery(q: String) {
         pkgQuery = q
         pkgFilter = if (q.isBlank()) pkgAll
         else ArrayList(pkgAll.filter { it.packName.lowercase().contains(q.lowercase()) })
     }
 
+    /** 更新 Activity 搜索词并按包名或类名子串（忽略大小写）重算过滤列表；空词恢复全量 */
     fun applyActQuery(q: String) {
         actQuery = q
         actFilter = if (q.isBlank()) actAll
@@ -131,36 +147,43 @@ internal class MemcConfigState(private val context: Context) {
         )
     }
 
+    /** 从 ModulePrefs 解码两类配置；任一为空时用内置 XML 重置，再回填状态并清空搜索词；失败只记日志并结束加载态 */
     suspend fun reload() {
         pkgLoading = true
         actLoading = true
         pkgQuery = ""
         actQuery = ""
-        withContext(Dispatchers.IO) {
-            var packages = decodePackages(
-                context.getStringSet(ModulePrefs, CONFIG_PACKAGE_LIST, ArraySet())
-            )
-            var activities = decodeActivities(
-                context.getStringSet(ModulePrefs, CONFIG_ACTIVITY_LIST, ArraySet())
-            )
-            if (packages.isEmpty() || activities.isEmpty()) {
-                resetFromStream(null, "")
-                packages = decodePackages(
+        try {
+            withContext(Dispatchers.IO) {
+                var packages = decodePackages(
                     context.getStringSet(ModulePrefs, CONFIG_PACKAGE_LIST, ArraySet())
                 )
-                activities = decodeActivities(
+                var activities = decodeActivities(
                     context.getStringSet(ModulePrefs, CONFIG_ACTIVITY_LIST, ArraySet())
                 )
+                if (packages.isEmpty() || activities.isEmpty()) {
+                    resetFromStream(null, "")
+                    packages = decodePackages(
+                        context.getStringSet(ModulePrefs, CONFIG_PACKAGE_LIST, ArraySet())
+                    )
+                    activities = decodeActivities(
+                        context.getStringSet(ModulePrefs, CONFIG_ACTIVITY_LIST, ArraySet())
+                    )
+                }
+                pkgAll = packages
+                actAll = activities
+                applyPkgQuery("")
+                applyActQuery("")
             }
-            pkgAll = packages
-            actAll = activities
-            applyPkgQuery("")
-            applyActQuery("")
+        } catch (e: Exception) {
+            LogUtils.e("MemcConfigPage", "reload", "reload memc config failed: $e", true)
+        } finally {
+            pkgLoading = false
+            actLoading = false
         }
-        pkgLoading = false
-        actLoading = false
     }
 
+    /** 用给定 XML（或内置资源）重置两类配置，完成后重新加载状态 */
     suspend fun reset(inputStream: InputStream?, version: String) {
         withContext(Dispatchers.IO) {
             resetFromStream(inputStream, version)
@@ -170,6 +193,7 @@ internal class MemcConfigState(private val context: Context) {
 
     // 写入一律「先拷贝、再改、最后整体赋值」：pkgAll/actAll 是 MutableState 持有的列表，
     // 就地改后再赋一个内容相等的副本会被结构相等策略丢弃（列表不刷新、要重开页面才看到）。
+    /** 新增或替换包名配置（按相等性定位旧项），整体替换列表并持久化 */
     fun savePackage(old: MemcConfigPackage?, new: MemcConfigPackage) {
         val next = ArrayList(pkgAll)
         val index = old?.let { next.indexOf(it) } ?: -1
@@ -178,6 +202,7 @@ internal class MemcConfigState(private val context: Context) {
         persistPackages()
     }
 
+    /** 删除指定包名配置，整体替换列表并持久化 */
     fun deletePackage(info: MemcConfigPackage) {
         val next = ArrayList(pkgAll)
         next.remove(info)
@@ -185,6 +210,7 @@ internal class MemcConfigState(private val context: Context) {
         persistPackages()
     }
 
+    /** 新增或替换 Activity 配置（按相等性定位旧项），整体替换列表并持久化 */
     fun saveActivity(old: MemcConfigActivity?, new: MemcConfigActivity) {
         val next = ArrayList(actAll)
         val index = old?.let { next.indexOf(it) } ?: -1
@@ -193,6 +219,7 @@ internal class MemcConfigState(private val context: Context) {
         persistActivities()
     }
 
+    /** 删除指定 Activity 配置，整体替换列表并持久化 */
     fun deleteActivity(info: MemcConfigActivity) {
         val next = ArrayList(actAll)
         next.remove(info)
@@ -200,24 +227,29 @@ internal class MemcConfigState(private val context: Context) {
         persistActivities()
     }
 
+    /** 把 prefs 里的 JSON 字符串集合解码为包名配置列表，坏条目跳过 */
     private fun decodePackages(raw: Set<String>): ArrayList<MemcConfigPackage> =
         ArrayList(raw.mapNotNull { safeOfNull { Json.decodeFromString<MemcConfigPackage>(it) } })
 
+    /** 把 prefs 里的 JSON 字符串集合解码为 Activity 配置列表，坏条目跳过 */
     private fun decodeActivities(raw: Set<String>): ArrayList<MemcConfigActivity> =
         ArrayList(raw.mapNotNull { safeOfNull { Json.decodeFromString<MemcConfigActivity>(it) } })
 
+    /** 把包名配置编码为字符串集合写回 ModulePrefs，并按当前搜索词重算过滤列表 */
     private fun persistPackages() {
         val set = pkgAll.mapNotNull { safeOfNull { Json.encodeToString(it) } }.toSet()
         context.putStringSet(ModulePrefs, CONFIG_PACKAGE_LIST, set)
         applyPkgQuery(pkgQuery)
     }
 
+    /** 把 Activity 配置编码为字符串集合写回 ModulePrefs，并按当前搜索词重算过滤列表 */
     private fun persistActivities() {
         val set = actAll.mapNotNull { safeOfNull { Json.encodeToString(it) } }.toSet()
         context.putStringSet(ModulePrefs, CONFIG_ACTIVITY_LIST, set)
         applyActQuery(actQuery)
     }
 
+    /** 解析 XML 得到两类配置：x7p 版本把 Activity 类型改写成固定值；解析非空时才写入 prefs */
     private fun resetFromStream(inputStream: InputStream?, version: String) {
         val packages = ArrayList<MemcConfigPackage>()
         val activities = ArrayList<MemcConfigActivity>()
@@ -269,7 +301,11 @@ internal fun LazyItemScope.MemcConfigContent() {
         rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
             if (uri != null) {
                 val stream = safeOfNull { context.contentResolver.openInputStream(uri) }
-                if (stream != null) scope.launch { state.reset(stream, "") }
+                if (stream != null) scope.launch {
+                    runCatching { state.reset(stream, "") }.onFailure {
+                        LogUtils.e("MemcConfigPage", "importXml", "import memc xml failed: $it", true)
+                    }
+                }
             }
         }
 
@@ -364,7 +400,11 @@ internal fun LazyItemScope.MemcConfigContent() {
             onSelect = { item ->
                 // 动作列表语义：组件自己不关闭弹层，先关再执行（保持原来「关弹层 → 重置」的顺序）
                 showVersionSheet = false
-                scope.launch { state.reset(null, item.key) }
+                scope.launch {
+                    runCatching { state.reset(null, item.key) }.onFailure {
+                        LogUtils.e("MemcConfigPage", "reset", "reset memc config failed: $it", true)
+                    }
+                }
             },
         )
     }
@@ -551,6 +591,7 @@ private fun PickerField(
     }
 }
 
+/** 包名配置弹窗：包名选择 + ScreenRate / Type 输入，保存前校验非空，可选删除 */
 @Composable
 internal fun MemcPackageDialog(
     context: Context,
@@ -748,6 +789,7 @@ private fun MemcActivityPickerDialog(
     )
 }
 
+/** Activity 配置弹窗：包名 / ActivityName 选择 + 类型输入，保存前校验非空，可选删除 */
 @Composable
 internal fun MemcActivityDialog(
     context: Context,
@@ -772,22 +814,26 @@ internal fun MemcActivityDialog(
             context.showToast("PackageName is null!")
         } else {
             scope.launch(Dispatchers.IO) {
-                val packInfo = PackageUtils(context.packageManager)
-                    .getPackageInfo(packName, PackageManager.GET_ACTIVITIES)
-                val options = packInfo?.activities?.map { info ->
-                    MemcActivityOption(
-                        name = info.name,
-                        label = safeOfNull { info.loadLabel(context.packageManager).toString() }
-                            ?.takeIf { it.isNotBlank() } ?: info.name,
-                    )
-                } ?: emptyList()
-                withContext(Dispatchers.Main) {
-                    if (packInfo == null) {
-                        context.showToast("App data is null!")
-                    } else {
-                        activityOptions = options
-                        showActivityPicker = true
+                runCatching {
+                    val packInfo = PackageUtils(context.packageManager)
+                        .getPackageInfo(packName, PackageManager.GET_ACTIVITIES)
+                    val options = packInfo?.activities?.map { info ->
+                        MemcActivityOption(
+                            name = info.name,
+                            label = safeOfNull { info.loadLabel(context.packageManager).toString() }
+                                ?.takeIf { it.isNotBlank() } ?: info.name,
+                        )
+                    } ?: emptyList()
+                    withContext(Dispatchers.Main) {
+                        if (packInfo == null) {
+                            context.showToast("App data is null!")
+                        } else {
+                            activityOptions = options
+                            showActivityPicker = true
+                        }
                     }
+                }.onFailure {
+                    LogUtils.e("MemcConfigPage", "openActivityPicker", "load activities failed: $it", true)
                 }
             }
         }

@@ -34,8 +34,10 @@ import com.luckyzyx.luckytool.utils.getOSVersionCode
  */
 object SoundRelatedPage {
 
+    /** 音量条百分比文字颜色在偏好中的键，值为 #AARRGGBB 字符串 */
     private const val PERCENT_COLOR_KEY = "custom_volume_bar_percent_color"
 
+    /** 页面配置：页面键、偏好文件与 SystemUI、设置两个作用域。 */
     val spec = PageSpec(
         pageKey = "sound_related",
         prefsName = ModulePrefs,
@@ -59,12 +61,14 @@ object SoundRelatedPage {
                 summary = c.getString(R.string.media_volume_level_summary),
             )
             if (SDK >= A12) {
+// 仅 Android 12 及以上提供把最低音量调到 0 的开关
                 switch(
                     key = "minimum_volume_level_can_be_zero",
                     title = c.getString(R.string.minimum_volume_level_can_be_zero),
                 )
             }
             if (osCode >= 27) {
+// ColorOS 13.1 起提供按应用调节媒体音量能力
                 switch(
                     key = "enable_app_specific_media_volume",
                     title = c.getString(R.string.enable_app_specific_media_volume),
@@ -76,12 +80,14 @@ object SoundRelatedPage {
                 )
             }
             if (osCode >= 30) {
+// ColorOS 14.0 起可单独关闭音量条粗细效果
                 switch(
                     key = "disable_volume_bar_thickness_effect",
                     title = c.getString(R.string.disable_volume_bar_thickness_effect),
                 )
             }
             if (SDK >= A13) {
+                // Android 13 起音量条显示位置通过该枚举选择
                 list(
                     key = "set_volume_bar_display_position",
                     title = c.getString(R.string.set_volume_bar_display_position),
@@ -104,6 +110,7 @@ object SoundRelatedPage {
                 title = c.getString(R.string.enable_volume_bar_percent_display),
             )
             if (state.getBoolean("enable_volume_bar_percent_display", false)) {
+                // 百分比显示开启后才允许配置文字颜色
                 custom(
                     key = PERCENT_COLOR_KEY,
                     title = c.getString(R.string.custom_volume_bar_percent_color),
@@ -114,6 +121,7 @@ object SoundRelatedPage {
                         try {
                             Color(hex.toColorInt())
                         } catch (_: Throwable) {
+                            // 历史值不是合法颜色时用透明色兜底，避免页面组合崩溃
                             Color.Transparent
                         }
                     }

@@ -27,6 +27,7 @@ import com.luckyzyx.luckytool.utils.LauncherSnapshot
 import com.luckyzyx.luckytool.utils.LauncherSnapshotTag
 import com.luckyzyx.luckytool.utils.LauncherTaskError
 import com.luckyzyx.luckytool.utils.LauncherTaskResult
+import com.luckyzyx.luckytool.utils.LogUtils
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.formatFileSize
 import kotlinx.coroutines.CoroutineScope
@@ -53,21 +54,34 @@ import java.util.Locale
  */
 object LauncherBackupPage {
 
-    /** 由页面宿主在组合期登记的协程作用域与文件选择器启动器（点击行不在组合内，拿不到 remember） */
+    /** 由页面宿主在组合期登记的协程作用域；点击行不在组合内，只能借助它发起任务，页面销毁时清空 */
     private var pageScope: CoroutineScope? = null
+
+    /** 页面组合期登记的文件选择器启动函数；点击导入行时调用，页面销毁时清空 */
     private var importLauncher: (() -> Unit)? = null
 
     /** 桌面作用域包名（与 LauncherRelatedPage.spec.scopes 一致；模块作用域清单里就是这两个） */
     private val LAUNCHER_SCOPE_PACKAGES = arrayOf("com.android.launcher", "com.oppo.launcher")
 
-    /** 页面级动态状态：快照列表 / 忙碌 / 结果提示 / 待确认恢复或删除的目标 */
+    /** 当前快照列表；由 reload 从文件系统刷新，删除成功后本地摘除对应项 */
     private val snapshotsState = mutableStateOf<List<LauncherSnapshot>>(emptyList())
+
+    /** 是否有备份或恢复任务在运行；由 busyFlow 同步，期间禁用会冲突的入口 */
     private val busyState = mutableStateOf(false)
+
+    /** 等待桌面进程时的进度提示；由 busyHintFlow 同步，无提示时为 null */
     private val busyHintState = mutableStateOf<LauncherBackupHint?>(null)
+
+    /** 最近一次操作的结果提示；用于状态行与操作反馈，下次操作开始时覆盖 */
     private val noticeState = mutableStateOf("")
+
+    /** 待二次确认恢复的快照；确认或取消后清空 */
     private val pendingRestoreState = mutableStateOf<LauncherSnapshot?>(null)
+
+    /** 待二次确认删除的快照；确认或取消后清空 */
     private val pendingDeleteState = mutableStateOf<LauncherSnapshot?>(null)
 
+    /** 页面配置：页面键、偏好文件、桌面作用域与重启入口；快照列表不由偏好驱动。 */
     val spec = PageSpec(
         pageKey = "launcher_backup",
         prefsName = ModulePrefs,
@@ -174,10 +188,15 @@ object LauncherBackupPage {
                         val busyFlow by LauncherBackupTransfer.busy.collectAsStateWithLifecycle()
                         val busyHintFlow by LauncherBackupTransfer.busyHint.collectAsStateWithLifecycle()
                         val importer = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+                            // 用户取消选择时保持当前状态；收到 uri 后放到页面协程里导入并刷新
                             if (uri == null) return@rememberLauncherForActivityResult
                             coroutineScope.launch {
-                                noticeState.value = resultText(c, LauncherBackupTransfer.importFile(c, uri))
-                                reload()
+                                runCatching {
+                                    noticeState.value = resultText(c, LauncherBackupTransfer.importFile(c, uri))
+                                    reload()
+                                }.onFailure {
+                                    LogUtils.e("LauncherBackupPage", "importFile", it.toString(), true)
+                                }
                             }
                         }
 
@@ -194,9 +213,14 @@ object LauncherBackupPage {
                         LaunchedEffect(busyFlow) { busyState.value = busyFlow }
                         LaunchedEffect(busyHintFlow) { busyHintState.value = busyHintFlow }
                         LaunchedEffect(Unit) {
-                            // 宿主退到媒体目录的快照要先搬回正式目录，搬运可能要读几 MB，放 IO 线程
-                            LauncherBackupTransfer.adoptHostFallback(c)
-                            reload()
+                            // 宿主退到媒体目录的快照要先搬回正式目录，搬运可能要读几 MB，放 IO 线程；
+                            // 搬运失败只记录日志，不能阻断页面继续加载本地快照
+                            runCatching {
+                                LauncherBackupTransfer.adoptHostFallback(c)
+                                reload()
+                            }.onFailure {
+                                LogUtils.e("LauncherBackupPage", "adoptHostFallback", it.toString(), true)
+                            }
                         }
 
                         // 恢复必须二次确认：会先自动补拍一份 pre_restore，然后整表覆盖布局
@@ -209,7 +233,11 @@ object LauncherBackupPage {
                                 dismissLabel = stringResource(R.string.launcher_backup_cancel),
                                 onConfirm = {
                                     pendingRestoreState.value = null
-                                    coroutineScope.launch { restoreNow(c, target) }
+                                    coroutineScope.launch {
+                                        runCatching { restoreNow(c, target) }.onFailure {
+                                            LogUtils.e("LauncherBackupPage", "restore", it.toString(), true)
+                                        }
+                                    }
                                 },
                                 onDismiss = { pendingRestoreState.value = null },
                             )
@@ -225,7 +253,9 @@ object LauncherBackupPage {
                                 dismissLabel = stringResource(R.string.launcher_backup_cancel),
                                 onConfirm = {
                                     pendingDeleteState.value = null
-                                    deleteNow(c, deleting)
+                                    runCatching { deleteNow(c, deleting) }.onFailure {
+                                        LogUtils.e("LauncherBackupPage", "delete", it.toString(), true)
+                                    }
                                 },
                                 onDismiss = { pendingDeleteState.value = null },
                             )
@@ -255,19 +285,24 @@ object LauncherBackupPage {
         scope.launch {
             busyState.value = true
             try {
-                block()
+                // 任务异常只记录并结束忙碌态，避免从页面协程逃逸影响宿主线程
+                runCatching { block() }.onFailure {
+                    LogUtils.e("LauncherBackupPage", "launchTask", it.toString(), true)
+                }
             } finally {
                 busyState.value = false
             }
         }
     }
 
+    /** 执行一次手动备份，把结果写入状态提示并刷新快照列表。 */
     private suspend fun backupNow(context: Context) {
         noticeState.value = context.getString(R.string.launcher_backup_busy)
         noticeState.value = resultText(context, LauncherBackupTransfer.backup(context, LauncherSnapshotTag.MANUAL))
         reload()
     }
 
+    /** 恢复指定快照；下发成功后只提示已下发，实际结果由桌面进程 toast 展示。 */
     private suspend fun restoreNow(context: Context, target: LauncherSnapshot) {
         noticeState.value = context.getString(R.string.launcher_backup_busy)
         val result = LauncherBackupTransfer.restore(context, File(LauncherBackupTransfer.backupDir(), target.fileName))
@@ -325,6 +360,7 @@ object LauncherBackupPage {
             context.getString(R.string.launcher_backup_result_failed, errorText(context, result))
     }
 
+    /** 把任务失败类型转换为本地化说明，并拼接底层原因。 */
     private fun errorText(context: Context, failure: LauncherTaskResult.Failure): String =
         when (failure.error) {
             LauncherTaskError.NO_LAUNCHER -> context.getString(R.string.launcher_backup_no_launcher)
@@ -369,6 +405,7 @@ object LauncherBackupPage {
     private fun snapshotTitle(context: Context, snapshot: LauncherSnapshot): String =
         formatStamp(snapshot.timeMillis) + " · " + tagLabel(context, snapshot.tag)
 
+    /** 把毫秒时间戳格式化为界面统一使用的本地时间文本。 */
     private fun formatStamp(millis: Long): String =
         SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(millis))
 
@@ -378,12 +415,14 @@ object LauncherBackupPage {
         return snapshot.fileName + " · " + size
     }
 
+    /** 把快照标签转换为当前语言的显示名。 */
     private fun tagLabel(context: Context, tag: LauncherSnapshotTag): String = when (tag) {
         LauncherSnapshotTag.AUTO -> context.getString(R.string.launcher_backup_tag_auto)
         LauncherSnapshotTag.MANUAL -> context.getString(R.string.launcher_backup_tag_manual)
         LauncherSnapshotTag.PRE_RESTORE -> context.getString(R.string.launcher_backup_tag_pre_restore)
     }
 
+    /** 把自动备份周期小时数转换为对应文案，未知值按 24 小时显示。 */
     private fun intervalLabel(context: Context, hours: Int): String = when (hours) {
         6 -> context.getString(R.string.launcher_backup_interval_6h)
         12 -> context.getString(R.string.launcher_backup_interval_12h)

@@ -14,6 +14,7 @@ import com.luckyzyx.luckytool.utils.showToast
  */
 object OplusBrowserPage {
 
+    /** 浏览器页配置：宿主包 com.heytap.browser 及单包作用域，声明简洁模式入口与广告、窗口限制、搜索栏推广开关。 */
     val spec = PageSpec(
         pageKey = "oplus_browser",
         prefsName = ModulePrefs,
@@ -22,6 +23,7 @@ object OplusBrowserPage {
         restartEnabled = true,
     ) {
         val c = requireNotNull(context) { "PageScreen 未注入 Context" }
+        // 简洁模式入口跳转宿主内部设置页，未安装宿主时不提供
         if (c.checkPackName("com.heytap.browser")) {
             group {
                 click(
@@ -44,6 +46,7 @@ object OplusBrowserPage {
                                 c.startActivity(this)
                             }
                         } catch (_: Exception) {
+                            // 宿主版本缺少该 Activity 或未导出时会抛异常，这里提示版本不匹配
                             c.showToast("Error: Please check your browser version!")
                         }
                     },

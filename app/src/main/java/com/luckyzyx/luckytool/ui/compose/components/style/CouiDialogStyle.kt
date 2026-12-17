@@ -41,6 +41,11 @@ import com.luckyzyx.luckytool.ui.compose.components.rememberSyncedTextFieldState
 /** COUI 弹窗：按钮行由库按自身规范绘制，主操作是 Primary 样式 */
 internal object CouiDialogStyle : DialogStyle {
 
+    /**
+     * 弹出 COUI 确认弹窗：主操作走 Primary 动作，次级操作走默认动作样式。
+     *
+     * 两个按钮都为 null 时退回无按钮的 [ButtonlessCard]；`dismissible = false` 时吞掉返回键与外部点击。
+     */
     @Composable
     override fun Alert(
         onDismissRequest: () -> Unit,
@@ -82,14 +87,15 @@ internal object CouiDialogStyle : DialogStyle {
             )
             return
         }
+        // 确认位是库的必填参数：只剩一个次级操作时由它补位，用默认（次级）样式；两者皆无已在上方走 ButtonlessCard
+        val requiredConfirmAction = confirmAction ?: dismissAction ?: return
         CouiAlertDialog(
             // 库只在返回键/点击外部时回调 onDismissRequest，空实现即等于不可取消
             onDismissRequest = { if (dismissible) onDismissRequest() },
             modifier = modifier,
             title = title,
             message = message,
-            // 只剩一个次级操作时占住必填的确认位，用默认（次级）样式而不是主操作样式
-            confirmAction = confirmAction ?: dismissAction!!,
+            confirmAction = requiredConfirmAction,
             dismissAction = if (confirmAction == null) null else dismissAction,
             // 库只给标题与正文加 24dp 内边距，content 槽是裸 ColumnScope：自定义内容自己补留白，
             // 否则两条外观线共用外壳时 COUI 侧内容会贴着卡片边缘（material 的 text 槽自带 24dp）
@@ -106,11 +112,13 @@ internal object CouiDialogStyle : DialogStyle {
         )
     }
 
+    /** 加载中弹窗：转圈与说明文字由 COUI 进度弹窗绘制，不提供关闭入口。 */
     @Composable
     override fun Busy(title: String, modifier: Modifier, message: String) {
         CouiProgressDialog(title = title, modifier = modifier, message = message)
     }
 
+    /** 弹窗正文：按 COUI 搜索正文样式渲染，上下各留 16dp 空白。 */
     @Composable
     override fun BodyText(text: String, modifier: Modifier) {
         CouiText(
@@ -121,6 +129,11 @@ internal object CouiDialogStyle : DialogStyle {
         )
     }
 
+    /**
+     * 输入弹窗：单行走 COUI 自带的输入弹窗，多行改走 [MultilineInputDialog] 以支持换行输入。
+     *
+     * 单行时 `clearContentDescription` 必须非空，缺省退回通用「清除」文案。
+     */
     @Composable
     override fun Input(
         title: String,

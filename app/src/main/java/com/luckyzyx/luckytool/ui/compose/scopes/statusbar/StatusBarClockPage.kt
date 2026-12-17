@@ -12,6 +12,7 @@ import com.luckyzyx.luckytool.utils.formatDate
  */
 object StatusBarClockPage {
 
+    /** 页面配置：页面键、偏好文件、SystemUI 作用域及重启入口。 */
     val spec = PageSpec(
         pageKey = "statusbar_clock",
         prefsName = ModulePrefs,
@@ -28,6 +29,7 @@ object StatusBarClockPage {
             default = "0",
             summary = c.getString(R.string.current_mode) + ": %s",
         )
+        // 显示模式 1 = 分项组合显示，2 = 自定义格式；0 为系统默认，不展示扩展项
         when (state.getString("statusbar_clock_mode", "0")) {
             "1" -> {
                 switch("statusbar_clock_show_year", c.getString(R.string.statusbar_clock_show_year))
@@ -57,6 +59,7 @@ object StatusBarClockPage {
                     key = "statusbar_clock_show_doublerow",
                     title = c.getString(R.string.statusbar_clock_show_doublerow),
                 )
+                // 仅双行显示模式需要水平对齐方式
                 if (state.getBoolean("statusbar_clock_show_doublerow")) {
                     list(
                         key = "statusbar_clock_text_alignment",
@@ -117,6 +120,7 @@ object StatusBarClockPage {
                 )
             }
         }
+        // 非系统默认模式下才展示最小宽度、内边距与字体等通用配置
         if (state.getString("statusbar_clock_mode", "0") != "0") {
             slider(
                 key = "statusbar_clock_custom_minimum_width",
@@ -129,6 +133,7 @@ object StatusBarClockPage {
                 key = "statusbar_clock_custom_padding",
                 title = c.getString(R.string.statusbar_clock_custom_padding),
             )
+            // 开启自定义内边距后才显示上下左右四个滑条
             if (state.getBoolean("statusbar_clock_custom_padding")) {
                 slider(
                     key = "statusbar_clock_custom_top_padding",
@@ -167,6 +172,7 @@ object StatusBarClockPage {
                 key = "statusbar_clock_user_typeface",
                 title = c.getString(R.string.use_user_typeface),
             )
+            // 启用自定义字体后才展示粗体开关
             if (state.getBoolean("statusbar_clock_user_typeface")) {
                 switch(
                     key = "statusbar_clock_use_bold_font_style",

@@ -28,6 +28,11 @@ import com.luckyzyx.luckytool.ui.compose.components.dialogBodyMaxHeight
 /** material 弹窗：正文是普通文字时自带滚动与高度上限，操作按钮固定在卡片底部 */
 internal object MaterialDialogStyle : DialogStyle {
 
+    /**
+     * 弹出 Material 确认弹窗：正文在 `bodyScrollable` 时套高度上限并自行滚动，按钮固定在卡片底部。
+     *
+     * `dismissible = false` 时同时禁用返回键与点击外部关闭；没有确认文案时确认槽留空不绘制。
+     */
     @Composable
     override fun Alert(
         onDismissRequest: () -> Unit,
@@ -92,6 +97,7 @@ internal object MaterialDialogStyle : DialogStyle {
         )
     }
 
+    /** 加载中弹窗：不可取消，正文展示转圈与居中说明文字。 */
     @Composable
     override fun Busy(title: String, modifier: Modifier, message: String) {
         AlertDialog(
@@ -121,11 +127,17 @@ internal object MaterialDialogStyle : DialogStyle {
         )
     }
 
+    /** 弹窗正文：普通 Material 文本，四周留 20dp 空白。 */
     @Composable
     override fun BodyText(text: String, modifier: Modifier) {
         Text(text = text, modifier = modifier.padding(20.dp))
     }
 
+    /**
+     * 输入弹窗：长说明放进限高可滚动区域，输入框固定在下方不被挤出弹窗。
+     *
+     * `maxLines == 1` 时输入框按单行渲染，否则允许换行。
+     */
     @Composable
     override fun Input(
         title: String,

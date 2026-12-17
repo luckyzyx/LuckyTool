@@ -289,6 +289,10 @@ internal class PageHeader internal constructor(
 /** Material 线：Material 3 的 Scaffold 与可折叠大标题。 */
 private object MaterialUiStyle : UiStyle {
 
+    /**
+     * Material 线页面骨架：M3 大标题 Scaffold 按折叠状态挂正文嵌套滚动；
+     * 底栏占位时正文不再吃底部安全区，避免与底栏重复留白。
+     */
     @Composable
     override fun PageScaffold(
         title: String,
@@ -322,6 +326,7 @@ private object MaterialUiStyle : UiStyle {
             },
             floatingActionButton = floatingActionButton,
             bottomBar = bottomBar,
+            // 底栏槽位已消费底部安全区，正文只保留顶部与横向 inset，避免重复留白
             contentWindowInsets = if (LocalBottomBarPresent.current) {
                 ChromeInsets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
             } else {
@@ -340,6 +345,7 @@ private object MaterialUiStyle : UiStyle {
         }
     }
 
+    /** Material 线根壳：只铺页面底色，系统栏 inset 全部由页面自行消费。 */
     @Composable
     override fun RootScaffold(content: @Composable (PaddingValues) -> Unit) {
         // 页面各自处理 insets，根壳不再叠加一层
@@ -350,15 +356,20 @@ private object MaterialUiStyle : UiStyle {
         )
     }
 
+    /** Material 线页面底色：取 M3 的 surfaceContainer，与卡片容器色形成层级。 */
     @Composable
     override fun background(): Color = MaterialTheme.colorScheme.surfaceContainer
 
-    // material 的分组之间由组内首条承载 GroupGap，列表不需要额外的分组上沿留白
+    /** 分组间额外留白为 0：material 的分组层级由组内首条承载的 GroupGap 表达，列表不需要再加分组上沿。 */
     override val groupSpacing: Dp = 0.dp
 
-    // 组内行之间只留 2dp 间距（不画分隔线），分组整体仍是一张卡
+    /** 组内行间距 2dp：material 线不画分隔线，靠间距把同一张卡里的行分开。 */
     override val listRowSpacing: Dp = 2.dp
 
+    /**
+     * Material 线标签外壳：底栏可为标准 NavigationBar 或悬浮胶囊；开启模糊且设备支持渲染效果时
+     * 为正文套采样层，并把底栏画在采样层之外。悬浮底栏不占 Scaffold 底栏槽位，改以 shellInset 报告占高。
+     */
     @Composable
     override fun TabsShell(
         selectedIndex: Int,
@@ -490,6 +501,7 @@ private object MaterialUiStyle : UiStyle {
         }
     }
 
+    /** Material 线刷新容器：M3 PullToRefreshBox，[enabled] 由调用方按顶栏折叠比例控制。 */
     @Composable
     override fun RefreshBox(
         isRefreshing: Boolean,
@@ -507,9 +519,11 @@ private object MaterialUiStyle : UiStyle {
         )
     }
 
+    /** Material 线不额外提供跟手回弹：返回 null，走平台默认拉伸效果。 */
     @Composable
     override fun overscrollEffect(): OverscrollEffect? = null
 
+    /** Material 线权限阻塞页外壳：M3 Scaffold 铺底色并按传入 insets 留白，[content] 自带滚动。 */
     @Composable
     override fun GateShell(insets: WindowInsets, content: @Composable () -> Unit) {
         Scaffold(containerColor = MaterialTheme.colorScheme.surfaceContainer, contentWindowInsets = insets) { padding ->
@@ -517,6 +531,7 @@ private object MaterialUiStyle : UiStyle {
         }
     }
 
+    /** Material 线顶栏动作键：转交 M3 IconButton，触摸区与图标配色沿用组件默认值。 */
     @Composable
     override fun TopBarIconAction(
         onClick: () -> Unit,
@@ -527,6 +542,7 @@ private object MaterialUiStyle : UiStyle {
         MaterialTopBarActionButton(onClick, contentDescription, painter, modifier)
     }
 
+    /** Material 线顶栏溢出菜单：转交 M3 Expressive 下拉菜单，分组线由条目自身控制。 */
     @Composable
     override fun TopBarOverflow(
         items: List<TopBarOverflowItem>,
@@ -541,6 +557,7 @@ private object MaterialUiStyle : UiStyle {
 /** COUI 线：COUI 的 Scaffold 与可折叠大标题，底栏自带采样背景源。 */
 private object CouiUiStyle : UiStyle {
 
+    /** COUI 线页面骨架：把常驻的 [PageHeader] 接入 COUI 可折叠大标题并回写折叠比例，其余布局交给 CouiPageScaffold。 */
     @Composable
     override fun PageScaffold(
         title: String,
@@ -570,6 +587,7 @@ private object CouiUiStyle : UiStyle {
         )
     }
 
+    /** COUI 线根壳：只铺页面底色并以零内边距提供内容，不再套 Scaffold（标签外壳已录制整屏背景采样源）。 */
     @Composable
     override fun RootScaffold(content: @Composable (PaddingValues) -> Unit) {
         // 根壳不再套 COUI 的 Scaffold：标签外壳的 Scaffold 已经为底栏录制了一整屏背景源，
@@ -579,13 +597,20 @@ private object CouiUiStyle : UiStyle {
         }
     }
 
+    /** COUI 线页面底色：取 COUI 页面主题的 background。 */
     @Composable
     override fun background(): Color = CouiPageDefaults.themeColors(CouiTheme.isDark).background
 
+    /** 分组间间距取 COUI 页面默认值，让分段卡片之间留出一档层次。 */
     override val groupSpacing: Dp = CouiPageDefaults.groupSpacing
 
+    /** COUI 的每行自带卡片与行间分隔线，行间不再额外留白，避免把卡片切断。 */
     override val listRowSpacing: Dp = 0.dp
 
+    /**
+     * COUI 线标签外壳：底栏放进 COUI Scaffold 的底栏槽位以共享整屏背景采样；
+     * 有浮动渲染器时底栏盖在正文上，正文底部内边距置 0 并用 shellInset 报告底栏高度，否则走平铺底栏。
+     */
     @Composable
     override fun TabsShell(
         selectedIndex: Int,
@@ -629,6 +654,7 @@ private object CouiUiStyle : UiStyle {
         }
     }
 
+    /** COUI 线刷新容器：交 COUI 的下拉刷新容器，手势让位由内部按顶栏折叠比例自行处理。 */
     @Composable
     override fun RefreshBox(
         isRefreshing: Boolean,
@@ -646,9 +672,11 @@ private object CouiUiStyle : UiStyle {
         )
     }
 
+    /** COUI 线挂库的跟手回弹效果。 */
     @Composable
     override fun overscrollEffect(): OverscrollEffect? = rememberCouiOverscrollEffect()
 
+    /** COUI 线权限阻塞页外壳：铺页面底色并把传入的 insets 留成内边距，[content] 自带滚动。 */
     @Composable
     override fun GateShell(insets: WindowInsets, content: @Composable () -> Unit) {
         // 权限页自带滚动，这里只铺页面底色并把系统栏 / 挖孔安全区让出来（留白用内边距表达）
@@ -662,6 +690,7 @@ private object CouiUiStyle : UiStyle {
         }
     }
 
+    /** COUI 线顶栏动作键：转交 COUI 顶栏按钮，按压反馈与语义由它统一处理。 */
     @Composable
     override fun TopBarIconAction(
         onClick: () -> Unit,
@@ -672,6 +701,7 @@ private object CouiUiStyle : UiStyle {
         CouiTopBarActionButton(onClick, contentDescription, painter, modifier)
     }
 
+    /** COUI 线顶栏溢出菜单：转交 COUI 菜单弹层，锚点、分组线与条目按压效果由库负责。 */
     @Composable
     override fun TopBarOverflow(
         items: List<TopBarOverflowItem>,

@@ -30,8 +30,13 @@ import com.luckyzyx.luckytool.utils.sendPrefsValue
  */
 object ApplicationRelatedPage {
 
+    /** 多开宿主包名：多开模式变化时除 system 外还需通知该进程刷新配置。 */
     private const val MULTI_APP = "com.oplus.multiapp"
 
+    /**
+     * 页面声明：注册键 application，宿主为 com.oplus.battery，作用域覆盖电池、安全中心、系统设置、安装器与多开进程；
+     * 开启重启作用域菜单，DSL 按 Android SDK 与 OS 版本筛选条目，写值后通过 sendPrefsValue 通知对应进程。
+     */
     val spec = PageSpec(
         pageKey = "application",
         prefsName = ModulePrefs,
@@ -48,6 +53,7 @@ object ApplicationRelatedPage {
     ) {
         val c = requireNotNull(context) { "PageScreen 未注入 Context" }
         // 应用启动
+        // 启动页与预加载启动页开关只在 Android 13 及以上提供
         if (SDK >= A13) {
             group(title = c.getString(R.string.AppStartupRelated)) {
                 switch(
@@ -98,6 +104,7 @@ object ApplicationRelatedPage {
                     c.sendPrefsValue(MULTI_APP, "set_multi_app_support_mode", value)
                 },
             )
+            // 多开模式选中取值 "1" 时才出现多开白名单页入口
             if (state.getString("set_multi_app_support_mode", "0") == "1") {
                 page(
                     title = c.getString(R.string.multi_app_custom_list),
@@ -105,6 +112,7 @@ object ApplicationRelatedPage {
                     summary = c.getString(R.string.multi_app_custom_list_summary),
                 )
             }
+            // 多开黑名单移除只在 OS 31 及以上提供
             if (getOSVersionCode >= 31) {
                 switch(
                     key = "remove_multi_app_blacklist",
@@ -112,6 +120,7 @@ object ApplicationRelatedPage {
                     summary = c.getString(R.string.need_restart_system),
                 )
             }
+            // 按用户放开多开创建数量上限只在 OS 38 及以上提供
             if (getOSVersionCode >= 38) {
                 switch(
                     key = "remove_multi_app_created_num_limit_for_users",
@@ -122,6 +131,7 @@ object ApplicationRelatedPage {
                     ),
                 )
             }
+            // 按应用放开多开创建数量上限只在 OS 31 及以上提供
             if (getOSVersionCode >= 31) {
                 switch(
                     key = "remove_multi_app_created_num_limit_for_apps",
@@ -146,6 +156,7 @@ object ApplicationRelatedPage {
                     c.sendPrefsValue("system", "set_wlan_sla_whitelist_mode", value)
                 },
             )
+            // 非「关闭」模式才需要移除黑名单与编辑白名单
             if (state.getString("set_wlan_sla_whitelist_mode", "0") != "0") {
                 switch(
                     key = "remove_wlan_sla_blacklist",
@@ -266,6 +277,7 @@ object ApplicationRelatedPage {
                 key = "enable_quick_open_market_page",
                 title = c.getString(R.string.enable_quick_open_market_page),
             )
+            // 应用分身快捷跳转只在 OS 27 及以上提供
             if (getOSVersionCode >= 27) {
                 switch(
                     key = "enable_app_clone_quick_jump",
@@ -283,6 +295,7 @@ object ApplicationRelatedPage {
                     title = c.getString(R.string.remove_app_uninstall_button_blacklist),
                 )
             }
+            // 自定义应用语言只在 Android 14 及以上提供
             if (SDK >= A14) {
                 switch(
                     key = "enable_custom_app_language",
@@ -305,6 +318,7 @@ object ApplicationRelatedPage {
                             checked = checked,
                             colors = itemColors(slot),
                             onCheckedChange = { v ->
+                                // 先更新本地状态，再分别通知 system 与设置进程同步该开关
                                 state.set(archivingKey, v)
                                 c.sendPrefsValue("system", archivingKey, v)
                                 c.sendPrefsValue("com.android.settings", archivingKey, v)
@@ -327,10 +341,18 @@ object ApplicationRelatedPage {
         }
     }
 
+    /**
+     * 在 DSL 中追加一条 WLAN SLA 白名单编辑项：行内展示当前白名单集合摘要，点击打开多选应用对话框，
+     * 确认后写回集合 pref 并通知 android 进程刷新。
+     *
+     * @param c 页面注入的宿主 Context，用于取标题文案与发送 prefs 通知
+     * @param key 白名单对应的 prefs 键，同时决定显示标题
+     */
     private fun com.luckyzyx.luckytool.ui.compose.components.PrefPageBuilder.wlanWhitelist(
         c: android.content.Context,
         key: String,
     ) {
+        // 两个白名单键共用此实现，按 key 选择对应标题
         val title = when (key) {
             "custom_wlan_sla_whitelist" -> c.getString(R.string.custom_wlan_sla_whitelist)
             else -> c.getString(R.string.custom_wlan_sla_game_whitelist)
@@ -354,6 +376,7 @@ object ApplicationRelatedPage {
                     enabledList = state.getStringSet(key),
                     onDismiss = { showPicker = false },
                     onConfirm = { apps ->
+                        // 只保存包名集合并通知 android 进程；关闭对话框后由重组刷新摘要
                         state.set(key, apps.map { it.packageName }.toSet())
                         c.sendPrefsKey("android", key)
                         showPicker = false

@@ -6,8 +6,13 @@ import com.luckyzyx.luckytool.ui.shell.ShellSettingsController
 import com.luckyzyx.luckytool.utils.NetProxy
 import com.luckyzyx.luckytool.utils.PredictiveBackUtils
 
+/**
+ * 模块进程的 Application 入口：在进程启动时初始化 Xposed 激活检测桥、同步预测性返回手势开关，
+ * 并在 Net 初始化完成后覆盖出网代理配置。
+ */
 class App : ModuleApplication() {
 
+    /** 进程创建回调：按顺序完成三项与界面无关的初始化，顺序依赖见各步注释。 */
     override fun onCreate() {
         super.onCreate()
 

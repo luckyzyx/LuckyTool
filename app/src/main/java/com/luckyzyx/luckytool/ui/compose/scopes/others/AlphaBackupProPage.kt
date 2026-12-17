@@ -9,6 +9,7 @@ import com.luckyzyx.luckytool.utils.ModulePrefs
  */
 object AlphaBackupProPage {
 
+    /** 页面声明：注册键 alpha_backup_pro，宿主与作用域为 com.ruet_cse_1503050.ragib.appbackup.pro，开启重启作用域菜单；内容为屏蔽 Pro 授权检查开关。 */
     val spec = PageSpec(
         pageKey = "alpha_backup_pro",
         prefsName = ModulePrefs,

@@ -78,10 +78,21 @@ import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.blur
 import top.yukonga.miuix.kmp.blur.drawBackdrop
 
-/** 悬浮胶囊的水平内外边距与 item 间距：只影响胶囊宽度，按底栏 item 高度比例取值。 */
+/** 经典悬浮胶囊左右两侧的水平内边距，同时参与胶囊总宽计算。 */
 private val FloatingBarHorizontalPadding = 12.dp
+/** 经典悬浮胶囊内相邻标签之间的间距。 */
 private val FloatingBarItemSpacing = 8.dp
 
+/**
+ * 主界面悬浮底栏：按 [floatingStyle] 在经典材质胶囊与液态玻璃外观之间切换，
+ * 两种外观共用同一套滑块拖拽与选中逻辑，只是尺寸、间距和背景绘制不同。
+ *
+ * @param selectedIndex 当前选中标签下标，由调用方持有。
+ * @param onSelected 手势或点击切换标签后的回调，负责回写 selectedIndex。
+ * @param showUpdateBadge 是否在首页标签上显示更新角标。
+ * @param backdrop 模糊采样源；为 null 时退回纯色背景。
+ * @param floatingStyle 底栏外观风格。
+ */
 @Composable
 internal fun MaterialFloatingBottomBar(
     selectedIndex: Int,
@@ -120,6 +131,7 @@ internal fun MaterialFloatingBottomBar(
         }
     }
 
+    /** 拖动结束后把整个胶囊的橡皮筋位移弹回 0。 */
     fun settlePanel() {
         scope.launch { dragOffset.animateTo(0f, spring(1f, 300f, 0.5f)) }
     }
@@ -167,6 +179,7 @@ internal fun MaterialFloatingBottomBar(
             motion.animateToValue(selectedIndex.toFloat())
         }
     }
+    /** 点击或键盘激活某个标签：同步当前下标与回调，并把滑块动画移动到该下标。 */
     val activate: (Int) -> Unit = { index ->
         if (currentIndex != index) {
             currentIndex = index
@@ -260,14 +273,31 @@ internal fun MaterialFloatingBottomBar(
     }
 }
 
+/**
+ * 悬浮底栏内部的标签行：竖排图标与角标，可交互时附带点击、键盘与无障碍语义。
+ *
+ * @param currentIndex 当前选中标签下标。
+ * @param activate 点击或按键激活标签时回调。
+ * @param showUpdateBadge 是否在首页标签上显示数字角标。
+ * @param tint 图标着色。
+ * @param iconSize 图标尺寸。
+ * @param interactive 为 false 时只负责绘制，供上层滑块叠加着色副本使用。
+ */
 @Composable
 private fun MaterialFloatingTabs(
+    /** 当前选中标签下标。 */
     currentIndex: Int,
+    /** 点击或按键激活标签时回调。 */
     activate: (Int) -> Unit,
+    /** 是否在首页标签上显示更新角标。 */
     showUpdateBadge: Boolean,
+    /** 图标着色。 */
     tint: Color,
+    /** 图标尺寸。 */
     iconSize: Dp,
+    /** 外部修饰链。 */
     modifier: Modifier,
+    /** 是否可交互；不可交互时省略语义与按键处理，避免叠层重复响应。 */
     interactive: Boolean = true,
 ) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {

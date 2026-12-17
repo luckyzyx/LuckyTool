@@ -17,6 +17,7 @@ import com.luckyzyx.luckytool.utils.getOSVersionCode
  */
 object MiscellaneousPage {
 
+    /** 页面配置：页面键、偏好文件与 SystemUI、外置存储、系统服务三个作用域。 */
     val spec = PageSpec(
         pageKey = "miscellaneous",
         prefsName = ModulePrefs,
@@ -54,6 +55,7 @@ object MiscellaneousPage {
             ),
         )
         if (SDK >= A12) {
+            // 充电波纹仅在 Android 12 及以上系统提供
             switch(
                 key = "show_charging_ripple",
                 title = c.getString(R.string.show_charging_ripple),
@@ -61,6 +63,7 @@ object MiscellaneousPage {
             )
         }
         if (getOSVersionCode < 30) {
+// ColorOS 14.0 之前才保留 OTG 自动关闭行为
             switch(
                 key = "disable_otg_auto_off",
                 title = c.getString(R.string.disable_otg_auto_off),
@@ -77,12 +80,14 @@ object MiscellaneousPage {
             title = c.getString(R.string.force_enable_systemui_blur_feature),
         )
         if (SDK >= A14) {
+// 仅 Android 14 及以上提供电源菜单手动锁屏按钮开关
             switch(
                 key = "show_manual_lock_button_power_menu",
                 title = c.getString(R.string.show_manual_lock_button_power_menu),
             )
         }
         if (SDK >= A13) {
+            // 电源菜单 SOS 按钮移除项只在 Android 13 及以上生效
             switch(
                 key = "remove_power_menu_sos_button",
                 title = c.getString(R.string.remove_power_menu_sos_button),

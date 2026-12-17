@@ -13,6 +13,7 @@ import com.luckyzyx.luckytool.utils.arraySummaryLine
  */
 object OplusMyDevicesPage {
 
+    /** 我的设备页配置：宿主包 com.heytap.mydevices 及单包作用域，声明飞牛云 NAS 选项开关，摘要列出四个相关包的元数据值。 */
     val spec = PageSpec(
         pageKey = "oplus_my_devices",
         prefsName = ModulePrefs,

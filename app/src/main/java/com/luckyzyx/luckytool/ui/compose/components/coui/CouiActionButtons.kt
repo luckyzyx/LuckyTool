@@ -96,6 +96,7 @@ internal fun CouiIconButton(
                 onClick = onClick,
             )
             .then(
+                // 只有调用方给了描述才加语义，避免与内容自带语义重复播报
                 if (description != null) {
                     Modifier.semantics { this.contentDescription = description }
                 } else {

@@ -14,6 +14,7 @@ import com.topjohnwu.superuser.ShellUtils
  */
 object FloatingWindowRelatedPage {
 
+    /** 页面配置：页面键、系统侧偏好文件、system 作用域及重启入口。 */
     val spec = PageSpec(
         pageKey = "floating_window",
         prefsName = ModulePrefs,
@@ -34,11 +35,13 @@ object FloatingWindowRelatedPage {
                 summary = c.getString(R.string.current_mode) + ": %s",
                 onChange = { value ->
                     c.sendPrefsValue("system", "custom_app_floating_window_display_mode", value)
+                    // 模式 2/3 需要允许不可调整大小的应用进入多窗口
                     if ((value.toIntOrNull() ?: 0) >= 2) {
                         ShellUtils.fastCmd("settings put global enable_non_resizable_multi_window 1")
                     }
                 },
             )
+            // 模式 3 才提供缩放窗口支持名单配置
             if (state.getString("custom_app_floating_window_display_mode", "0") == "3") {
                 page(
                     title = c.getString(R.string.zoom_window_support_list),
@@ -84,6 +87,7 @@ object FloatingWindowRelatedPage {
                 )
             }
             if (osCode in 26..33) {
+                // 仅该版本区间提供强制所有应用支持分屏的开关
                 switch(
                     key = "force_all_apps_support_split_screen",
                     title = c.getString(R.string.force_all_apps_support_split_screen),

@@ -9,6 +9,7 @@ import com.luckyzyx.luckytool.utils.ModulePrefs
  */
 object OplusEngineerModePage {
 
+    /** 工程模式页配置：宿主包 com.oplus.engineermode 及单包作用域，声明解锁隐藏选项开关。 */
     val spec = PageSpec(
         pageKey = "oplus_engineer_mode",
         prefsName = ModulePrefs,

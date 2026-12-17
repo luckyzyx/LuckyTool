@@ -38,6 +38,10 @@ import com.luckyzyx.luckytool.utils.showToast
  */
 object OplusSettingsPage {
 
+    /**
+     * 页面声明：注册键 oplus_settings，宿主为 com.android.settings，作用域覆盖系统设置、安全与通知管理；
+     * 开启重启作用域菜单，DSL 按 OS 版本、Android SDK 与系统设置项是否存在筛选条目。
+     */
     val spec = PageSpec(
         pageKey = "oplus_settings",
         prefsName = ModulePrefs,
@@ -53,6 +57,7 @@ object OplusSettingsPage {
         val osCode = getOSVersionCode
         // 状态栏
         group(title = c.getString(R.string.settings_status_bar)) {
+            // 状态栏时钟格式只在 OS 40 以下提供
             if (osCode < 40) {
                 switch(
                     key = "enable_statusbar_clock_format",
@@ -71,6 +76,7 @@ object OplusSettingsPage {
         }
         // 显示
         group(title = c.getString(R.string.settings_display)) {
+            // 额外亮度与最低亮度下限只在 OS 30 及以上提供
             if (osCode >= 30) {
                 switch(
                     key = "enable_extra_brightness",
@@ -82,6 +88,7 @@ object OplusSettingsPage {
                     title = c.getString(R.string.enable_lowest_allowed_brightness),
                 )
             }
+            // MEMC 插帧及其自定义配置只在 OS 26 及以上提供
             if (osCode >= 26) {
                 switch(
                     key = "enable_video_memc_frame_insertion",
@@ -104,6 +111,7 @@ object OplusSettingsPage {
                     )
                 }
             }
+            // 系统存在 oplus_settings_switch_color_mode 设置项时才提供 RGB 调色球
             if (osCode >= 27 && Settings.System.getUriFor("oplus_settings_switch_color_mode") != null) {
                 switch(
                     key = "enable_screen_color_temperature_rgb_ball",
@@ -113,10 +121,12 @@ object OplusSettingsPage {
                         c.getString(R.string.enable_screen_color_temperature_rgb_palette_summary)
                     ),
                     onChange = { v ->
+                        // 两种校色方式互斥：开启调色球时关闭调色空间
                         if (v) state.set("enable_screen_color_temperature_rgb_space", false)
                     },
                 )
             }
+            // 系统存在 color_space_adjustment 设置项时才提供 RGB 调色空间
             if (osCode >= 30 && Settings.System.getUriFor("color_space_adjustment") != null) {
                 switch(
                     key = "enable_screen_color_temperature_rgb_space",
@@ -126,6 +136,7 @@ object OplusSettingsPage {
                         c.getString(R.string.enable_screen_color_temperature_rgb_palette_summary)
                     ),
                     onChange = { v ->
+                        // 两种校色方式互斥：开启调色空间时关闭调色球
                         if (v) state.set("enable_screen_color_temperature_rgb_ball", false)
                     },
                 )
@@ -134,6 +145,7 @@ object OplusSettingsPage {
                 key = "enable_smart_switching_screen_resolutions",
                 title = c.getString(R.string.enable_smart_switching_screen_resolutions),
             )
+            // 降低白点值只在 OS 35 及以上提供
             if (osCode >= 35) {
                 switch(
                     key = "force_enable_reduce_white_point_value",
@@ -141,8 +153,10 @@ object OplusSettingsPage {
                 )
             }
             // 声音
+            // 声音分组只在 OS 27 及以上提供
             if (osCode >= 27) {
                 group(title = c.getString(R.string.settings_sound)) {
+                    // 清晰人声只在 Android 14 及以上提供
                     if (SDK >= A14) {
                         switch(
                             key = "enable_clear_voice",
@@ -170,6 +184,7 @@ object OplusSettingsPage {
                 key = "force_display_disabled_apps_manager",
                 title = c.getString(R.string.force_display_disabled_apps_manager),
             )
+            // 受限设置自动解锁只在 Android 13 及以上提供
             if (SDK >= A13) {
                 switch(
                     key = "auto_unlock_restricted_settings",
@@ -181,6 +196,7 @@ object OplusSettingsPage {
                 key = "auto_jump_accessibility_settings",
                 title = c.getString(R.string.auto_jump_accessibility_settings),
             )
+            // 游戏专用内存只在 OS 27 及以上提供
             if (osCode >= 27) {
                 switch(
                     key = "enable_dedicated_ram_for_games",
@@ -214,6 +230,7 @@ object OplusSettingsPage {
                 title = c.getString(R.string.fix_developer_tile_long_press),
                 summary = c.getString(R.string.fix_developer_tile_long_press_summary),
             )
+            // 以下高级设置项只在 OS 30 及以上提供
             if (osCode >= 30) {
                 switch(
                     key = "enable_touch_membrane_protector_mode",
@@ -229,6 +246,7 @@ object OplusSettingsPage {
                     title = c.getString(R.string.enable_game_acceleration),
                     summary = arraySummaryLine(c.getString(R.string.need_restart_system)),
                 )
+                // 内容推荐开关只在中文环境提供
                 if (isZh(c)) {
                     switch(
                         key = "force_display_content_recommend",
@@ -237,8 +255,10 @@ object OplusSettingsPage {
                 }
             }
             // 关于本机
+            // 「关于本机」增强项只在 Android 13 及以上提供
             if (SDK >= A13) {
                 group(title = c.getString(R.string.settings_about_device)) {
+                    // 设备名称修改次数限制只在 OS 30 及以上提供
                     if (osCode >= 30) {
                         switch(
                             key = "remove_device_name_change_limit",
@@ -253,6 +273,7 @@ object OplusSettingsPage {
                         default = "0",
                         summary = "%s",
                     )
+                    // 处理器点击页选到自定义图片（取值 "3"）时才展示图片、介绍文案等配置
                     if (state.getString("set_processor_click_page", "0") == "3") {
                         switch(
                             key = "custom_processor_image_path_switch",
@@ -268,6 +289,7 @@ object OplusSettingsPage {
                                 title = processorTitle,
                                 summary = processorSummary,
                             ) {
+                                // 裁剪成功且返回有效路径才写回 pref，失败记日志；空 URI 直接返回避免写入无效路径
                                 val launcher = rememberLauncherForActivityResult(CropImageContract()) {
                                     if (it.second.isSuccessful) {
                                         val uri = it.second.uriContent
@@ -318,6 +340,7 @@ object OplusSettingsPage {
                             summary = c.getString(R.string.custom_processor_introduction_text_summary),
                         )
                     }
+                    // 芯片与哈苏相机介绍页只在 OS 27 及以上提供
                     if (osCode >= 27) {
                         switch(
                             key = "enable_mariana_npu_introduction_page",
@@ -328,12 +351,14 @@ object OplusSettingsPage {
                             title = c.getString(R.string.enable_hasselblad_camera_introduction_page),
                         )
                     }
+                    // 游戏架构展示只在 OS 34 及以上提供
                     if (osCode >= 34) {
                         switch(
                             key = "enable_game_architecture_display",
                             title = c.getString(R.string.enable_game_architecture_display),
                         )
                     }
+                    // 屏幕物理尺寸展示只在 OS 27 及以上提供
                     if (osCode >= 27) {
                         switch(
                             key = "screen_physics_size_shown_cm",
@@ -345,6 +370,7 @@ object OplusSettingsPage {
                         title = c.getString(R.string.customize_device_ota_card_background),
                         summary = c.getString(R.string.customize_device_ota_card_background_summary),
                     )
+                    // 开启自定义 OTA 卡片背景后才展示路径、顶部文案与参数共享页等关联项
                     if (state.getBoolean("customize_device_ota_card_background")) {
                         val otaTitle = c.getString(R.string.customize_device_ota_card_background_path)
                         val otaPath = state.getString("customize_device_ota_card_background_path", "") ?: ""
@@ -383,6 +409,7 @@ object OplusSettingsPage {
                                                 activityTitle = otaTitle
                                                 cropShape = CropImageView.CropShape.RECTANGLE
                                                 guidelines = CropImageView.Guidelines.ON_TOUCH
+                                                // OS 34 起 OTA 卡片封面比例变化，按系统版本选择裁剪比例
                                                 if (osCode >= 34) {
                                                     aspectRatioX = 984
                                                     aspectRatioY = 702
@@ -408,6 +435,7 @@ object OplusSettingsPage {
                             key = "hide_ota_card_top_text",
                             title = c.getString(R.string.hide_ota_card_top_text),
                         )
+                        // 设备参数共享页只在 OS 34 及以上提供
                         if (osCode >= 34) {
                             switch(
                                 key = "apply_device_parameter_sharing_page",
@@ -422,6 +450,7 @@ object OplusSettingsPage {
                             title = c.getString(R.string.customize_device_ota_card_video),
                             summary = c.getString(R.string.customize_device_ota_card_video_summary),
                         )
+                        // 开启自定义视频后才展示视频路径与选择行
                         if (state.getBoolean("customize_device_ota_card_video")) {
                             val videoTitle = c.getString(R.string.customize_device_ota_card_video_path)
                             val videoPath =
@@ -486,6 +515,7 @@ object OplusSettingsPage {
                     title = c.getString(R.string.disable_cn_special_edition_setting),
                 )
             }
+            // 该开关打开后才展示依赖它的默认应用跳转修复项
             if (state.getBoolean("disable_cn_special_edition_setting")) {
                 if (isZh(c)) {
                     switch(
@@ -514,6 +544,7 @@ object OplusSettingsPage {
                 key = "remove_dpi_restart_recovery",
                 title = c.getString(R.string.remove_dpi_restart_recovery),
                 summary = c.getString(R.string.remove_dpi_restart_recovery_summary),
+                // dpi 重启恢复开关即时推送给 system 进程
                 onChange = { v -> c.sendPrefsValue("system", "remove_dpi_restart_recovery", v) },
             )
         }

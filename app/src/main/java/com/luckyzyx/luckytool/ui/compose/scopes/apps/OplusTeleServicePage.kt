@@ -15,6 +15,10 @@ import com.luckyzyx.luckytool.utils.checkPackName
  */
 object OplusTeleServicePage {
 
+    /**
+     * 页面声明：注册键 oplus_tele_service，宿主包名为 com.android.phone，作用域覆盖电话与来电界面；
+     * 仅 Android 13 及以上且安装电话应用时展示，DSL 再按 SDK 筛选各开关。
+     */
     val spec = PageSpec(
         pageKey = "oplus_tele_service",
         prefsName = ModulePrefs,
@@ -23,6 +27,7 @@ object OplusTeleServicePage {
         isVisible = { SDK >= A13 && checkPackName("com.android.phone") },
     ) {
         val c = requireNotNull(context) { "PageScreen 未注入 Context" }
+        // 5G 开关、VoLTE 与首选网络类型只在 Android 13 及以上提供
         if (SDK >= A13) {
             switch(
                 key = "force_display_five_g_switch",
@@ -37,6 +42,7 @@ object OplusTeleServicePage {
                 title = c.getString(R.string.force_display_preferred_network_type),
             )
         }
+        // 声音封印通话只在 Android 14 及以上提供
         if (SDK >= A14) {
             switch(
                 key = "enable_sound_sealed_call",

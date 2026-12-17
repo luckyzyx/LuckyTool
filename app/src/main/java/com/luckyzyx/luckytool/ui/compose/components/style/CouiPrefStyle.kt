@@ -83,21 +83,25 @@ import kotlin.math.roundToInt
  */
 internal object CouiPrefStyle : PrefStyle {
 
+    /** 设置行标题：按 COUI 行标题样式渲染，支持禁用降色与多行截断。 */
     @Composable
     override fun Title(text: String, enabled: Boolean, maxLines: Int, overflow: TextOverflow) {
         CouiRowTitle(text, enabled, CouiPageDefaults.themeColors(), maxLines, overflow)
     }
 
+    /** 设置行说明：按 COUI 行说明样式渲染，支持禁用降色与多行截断。 */
     @Composable
     override fun Summary(text: String, enabled: Boolean, maxLines: Int, overflow: TextOverflow) {
         CouiRowSummary(text, enabled, CouiPageDefaults.themeColors(), maxLines, overflow)
     }
 
+    /** 设置行右侧当前值：交给 COUI 行值样式，按启用状态调整颜色。 */
     @Composable
     override fun Value(text: String, enabled: Boolean) {
         CouiRowValue(text = text, enabled = enabled, colors = CouiPageDefaults.themeColors())
     }
 
+    /** 可点击行的尾部箭头：图标槽 12dp 宽，颜色取 COUI 尾部图标色调。 */
     @Composable
     override fun Chevron() {
         Icon(
@@ -108,6 +112,7 @@ internal object CouiPrefStyle : PrefStyle {
         )
     }
 
+    /** 设置行左侧图标：painter 优先，其次把 ImageVector 记成 painter；两者都无时不占位。 */
     @Composable
     override fun Icon(icon: ImageVector?, painter: Painter?) {
         val resolved = painter ?: icon?.let { rememberVectorPainter(it) }
@@ -120,6 +125,7 @@ internal object CouiPrefStyle : PrefStyle {
         }
     }
 
+    /** 说明/错误提示文本：Summary 用 COUI 说明色，Error 退回正文色（COUI 色板无 error 角色）。 */
     @Composable
     override fun Note(text: String, modifier: Modifier, textAlign: TextAlign?, tone: NoteTone) {
         CouiText(
@@ -135,6 +141,7 @@ internal object CouiPrefStyle : PrefStyle {
         )
     }
 
+    /** 等宽文本：在 COUI Search 字号基础上换成等宽字体与正文色，用于展示需要对齐的字符串。 */
     @Composable
     override fun MonoText(text: String, modifier: Modifier) {
         BasicText(
@@ -147,6 +154,7 @@ internal object CouiPrefStyle : PrefStyle {
         )
     }
 
+    /** 单选/复选指示器：radio 为 true 时用 COUI 单选按钮，否则用复选框；勾选态与可用态由调用方控制。 */
     @Composable
     override fun ChoiceIndicator(radio: Boolean, checked: Boolean, enabled: Boolean) {
         if (radio) {
@@ -156,9 +164,11 @@ internal object CouiPrefStyle : PrefStyle {
         }
     }
 
+    /** 高亮容器底色：COUI 卡片自带按压/高亮反馈，这里固定透明不叠加。 */
     @Composable
     override fun highlightContainer(active: Boolean): Color = Color.Transparent
 
+    /** 图标徽标配色：colorful 时用指定容器色（缺省用兜底色）配白字，否则用 COUI accent 配 onAccent。 */
     @Composable
     override fun iconBadgeColors(colorful: Boolean, color: Color?): IconBadgeColors {
         val colors = CouiPageDefaults.themeColors()
@@ -170,6 +180,11 @@ internal object CouiPrefStyle : PrefStyle {
         }
     }
 
+    /**
+     * 滑条设置行：标题行展示当前值，下方 COUI 滑条独占一行。
+     *
+     * 拖动期间只更新本地值，避免外部重组打断手势；松手时吸附到步进并只提交一次。
+     */
     @Composable
     override fun SliderRow(
         title: String,
@@ -233,16 +248,19 @@ internal object CouiPrefStyle : PrefStyle {
         }
     }
 
+    /** 主操作按钮：委托 COUI 填充按钮。 */
     @Composable
     override fun Button(text: String, onClick: () -> Unit, modifier: Modifier, enabled: Boolean) {
         CouiFilledButton(text = text, onClick = onClick, modifier = modifier, enabled = enabled)
     }
 
+    /** 次级文本按钮：委托 COUI 文本按钮。 */
     @Composable
     override fun TextButton(text: String, onClick: () -> Unit, modifier: Modifier, enabled: Boolean) {
         CouiTextButton(text = text, onClick = onClick, modifier = modifier, enabled = enabled)
     }
 
+    /** 图标按钮：读屏描述挂在点击面上；danger 时图标用正文色，否则用次要色。 */
     @Composable
     override fun IconButton(
         onClick: () -> Unit,
@@ -275,6 +293,7 @@ internal object CouiPrefStyle : PrefStyle {
         }
     }
 
+    /** 设置分组：由 COUI Group 画标题、说明与 footer，组内行交给 [CouiRowsColumn] 排列。 */
     @Composable
     override fun Section(
         rows: List<PrefCardRow>,
@@ -288,6 +307,11 @@ internal object CouiPrefStyle : PrefStyle {
         }
     }
 
+    /**
+     * 分组标题：标题用 GroupTitle 但强制起始对齐（绕过库内居中），附带说明时用 GroupFooter 字号。
+     *
+     * `materialInset` 仅在 Material 线有效，COUI 使用固定的 32dp 左右边距。
+     */
     @Composable
     override fun CategoryHeader(title: String, summary: String?, materialInset: Dp) {
         val colors = CouiPageDefaults.themeColors()
@@ -317,17 +341,20 @@ internal object CouiPrefStyle : PrefStyle {
         }
     }
 
+    /** 分组底部说明：用 COUI Footer 与说明色渲染。 */
     @Composable
     override fun GroupFooter(text: String) {
         CouiFooter(text = text, color = CouiPageDefaults.themeColors().summary)
     }
 
+    /** 行外缩：COUI Item 自带 16dp 行内缩，这里只把整行撑满，不再补左右边距。 */
     @Composable
     override fun RowInset(modifier: Modifier, content: @Composable BoxScope.() -> Unit) {
         // 库的 Item 自带 16dp 行内缩，这里只负责把整行撑满
         Box(modifier = modifier.fillMaxWidth(), content = content)
     }
 
+    /** 单条卡片：调用方 modifier 交给卡片（横向内缩与底色在卡上），内部放一行 [PrefRow]。 */
     @Composable
     override fun Card(
         title: String,
@@ -351,6 +378,7 @@ internal object CouiPrefStyle : PrefStyle {
         }
     }
 
+    /** 单条开关卡片：卡片内放 [PrefSwitchRow]，状态与切换回调由调用方持有。 */
     @Composable
     override fun SwitchCard(
         title: String,
@@ -371,6 +399,7 @@ internal object CouiPrefStyle : PrefStyle {
         }
     }
 
+    /** 文本输入框：委托 COUI 输入框；`readOnly` 与 `textStyle` 不透传，只读角标由调用方处理。 */
     @Composable
     override fun TextField(
         value: String,
@@ -404,6 +433,7 @@ internal object CouiPrefStyle : PrefStyle {
         )
     }
 
+    /** 顶部分段标签：委托 COUI 分段控件，选中索引与选择回调由调用方管理。 */
     @Composable
     override fun Tabs(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier) {
         CouiSegmentedTabs(
@@ -414,6 +444,7 @@ internal object CouiPrefStyle : PrefStyle {
         )
     }
 
+    /** 可选中筛选标签：委托 COUI FilterChip 渲染并回传点击。 */
     @Composable
     override fun FilterChip(
         label: String,
@@ -431,18 +462,22 @@ internal object CouiPrefStyle : PrefStyle {
         )
     }
 
+    /** 轻量建议标签：委托 COUI SuggestionChip，只触发点击不保持选中态。 */
     @Composable
     override fun SuggestionChip(label: String, onClick: () -> Unit, modifier: Modifier, enabled: Boolean) {
         CouiSuggestionChip(label = label, onClick = onClick, modifier = modifier, enabled = enabled)
     }
 
+    /** 页面内容容器：纵向排列子内容并撑满宽度，不额外加内边距。 */
     @Composable
     override fun Container(modifier: Modifier, content: @Composable () -> Unit) {
         Column(modifier = modifier.fillMaxWidth()) { content() }
     }
 
+    /** 页面容器外缩：COUI 页面内容自带边距，这里返回空 Modifier。 */
     override fun containerInset(): Modifier = Modifier
 
+    /** 圆形进度指示器：颜色缺省取 COUI 主题 accent。 */
     @Composable
     override fun Progress(modifier: Modifier, color: Color?) {
         CouiCircularProgressIndicator(
@@ -451,12 +486,14 @@ internal object CouiPrefStyle : PrefStyle {
         )
     }
 
+    /** 分隔线：换成 COUI 分隔线且不设内缩，两端缩进由调用方 modifier 决定。 */
     @Composable
     override fun Divider(modifier: Modifier) {
         // 两端内缩仍由调用点通过 modifier 决定，这里只换成库内分隔线
         CouiDivider(modifier = modifier, startIndent = 0.dp, endIndent = 0.dp)
     }
 
+    /** 开关：轻点与拖动都只回调切换动作，取反由调用方持有。 */
     @Composable
     override fun Switch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier, enabled: Boolean) {
         CouiSwitch(
@@ -470,6 +507,11 @@ internal object CouiPrefStyle : PrefStyle {
         )
     }
 
+    /**
+     * 底部弹层面板：半屏或全屏展示，关闭/完成按钮只负责收起面板。
+     *
+     * 全屏时关掉库内滚动并让正文撑满剩余高度自行滚动；半屏时正文交给库滚动。
+     */
     @Composable
     override fun Sheet(
         visible: MutableState<Boolean>,

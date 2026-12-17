@@ -9,6 +9,7 @@ import com.luckyzyx.luckytool.utils.ModulePrefs
  */
 object KsWebPage {
 
+    /** 页面声明：注册键 ks_web，宿主与作用域为 ru.kslabs.ksweb，开启重启作用域菜单；内容为屏蔽 Pro 授权检查开关。 */
     val spec = PageSpec(
         pageKey = "ks_web",
         prefsName = ModulePrefs,

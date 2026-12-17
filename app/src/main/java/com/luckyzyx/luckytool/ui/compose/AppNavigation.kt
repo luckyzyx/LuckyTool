@@ -6,6 +6,9 @@ package com.luckyzyx.luckytool.ui.compose
  *
  * [scrollKey] / [scrollPosition] 是搜索命中普通偏好时的页内定位参数：
  * 进页面后滚到该条目（[scrollPosition] 为条目序号），不为空时才生效。
+ *
+ * @param pageKey 目标功能页在 PageRegistry 中的注册键
+ * @param title 顶栏标题；为空时页面宿主用页面标题资源兜底
  */
 data class PageRoute(
     val pageKey: String,

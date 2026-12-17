@@ -44,6 +44,7 @@ fun MaterialScaffold(
     )
 }
 
+/** 顶栏配色：容器色默认取 surfaceContainer，滚动后容器色默认与未滚动时一致。 */
 @Composable
 fun materialTopAppBarColors(
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,

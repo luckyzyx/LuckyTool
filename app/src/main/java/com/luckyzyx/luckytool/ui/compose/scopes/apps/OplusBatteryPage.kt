@@ -12,6 +12,7 @@ import com.luckyzyx.luckytool.utils.sendPrefsValue
  */
 object OplusBatteryPage {
 
+    /** 电池页配置：宿主包 com.oplus.battery 及单包作用域，按 Android 版本与开关状态声明电池健康、充电与耗电优化项。 */
     val spec = PageSpec(
         pageKey = "oplus_battery",
         prefsName = ModulePrefs,
@@ -20,12 +21,14 @@ object OplusBatteryPage {
         restartEnabled = true,
     ) {
         val c = requireNotNull(context) { "PageScreen 未注入 Context" }
+        // 电池健康相关项依赖 Android 13 起的框架字段，低版本整组不渲染
         if (SDK >= A13) {
             switch(
                 key = "open_battery_health",
                 title = c.getString(R.string.open_battery_health),
                 summary = c.getString(R.string.open_battery_health_summary),
             )
+            // 自定义百分比与模块计算开关只在开启电池健康后提供
             if (state.getBoolean("open_battery_health", false)) {
                 editText(
                     key = "customize_battery_health_data_percentage",
@@ -57,6 +60,7 @@ object OplusBatteryPage {
             key = "remove_auto_enter_super_power_save",
             title = c.getString(R.string.remove_auto_enter_super_power_save),
             summary = c.getString(R.string.remove_auto_enter_super_power_save_summary),
+            // 该键由 SystemUI 进程读取，写盘后经 dataChannel 推送给已驻留的宿主监听
             onChange = {
                 c.sendPrefsValue(
                     "com.android.systemui", "remove_auto_enter_super_power_save", it

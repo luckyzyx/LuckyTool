@@ -9,6 +9,7 @@ import com.luckyzyx.luckytool.utils.ModulePrefs
  */
 object OplusPhoneManagerPage {
 
+    /** 页面声明：注册键 oplus_phone_manager，宿主与作用域为 com.coloros.phonemanager，内容为病毒风险通知与白名单倒计时开关。 */
     val spec = PageSpec(
         pageKey = "oplus_phone_manager",
         prefsName = ModulePrefs,

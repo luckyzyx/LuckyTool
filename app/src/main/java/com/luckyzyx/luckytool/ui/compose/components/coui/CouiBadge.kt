@@ -36,6 +36,7 @@ internal fun CouiBadge(
     contentDescription: String? = null,
 ) {
     val colors = CouiTheme.colorScheme
+    // 没给文案时用数字兜底；纯圆点没有可播报内容就不加语义
     val description = contentDescription ?: count?.toString()
     val themed = modifier.then(
         if (description != null) {

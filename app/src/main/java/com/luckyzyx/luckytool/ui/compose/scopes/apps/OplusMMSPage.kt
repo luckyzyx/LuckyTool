@@ -14,6 +14,7 @@ import com.luckyzyx.luckytool.utils.checkPackName
  */
 object OplusMMSPage {
 
+    /** 短信页配置：宿主包 com.android.mms，作用域含验证码服务所在进程 com.oplus.exsystemservice，SDK >= Android 13 且已安装短信时可见。 */
     val spec = PageSpec(
         pageKey = "oplus_mms",
         prefsName = ModulePrefs,

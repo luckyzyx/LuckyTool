@@ -11,6 +11,7 @@ import com.luckyzyx.luckytool.utils.ModulePrefs
  */
 object StatusBarNetWorkSpeedPage {
 
+    /** 页面配置：页面键、偏好文件、SystemUI 作用域及重启入口。 */
     val spec = PageSpec(
         pageKey = "statusbar_network_speed",
         prefsName = ModulePrefs,
@@ -50,6 +51,7 @@ object StatusBarNetWorkSpeedPage {
             title = c.getString(R.string.use_user_typeface),
             notify = true,
         )
+        // 启用自定义字体后才提供粗体开关
         if (state.getBoolean("statusbar_network_user_typeface")) {
             switch(
                 key = "statusbar_network_use_bold_font_style",
@@ -58,6 +60,7 @@ object StatusBarNetWorkSpeedPage {
             )
         }
         if (state.getString("statusbar_network_layout", "0") != "0") {
+            // 非默认布局才提供隐藏秒数、单位、空格及字号间距配置
             switch(
                 key = "statusbar_network_no_second",
                 title = c.getString(R.string.statusbar_network_no_second),
@@ -87,6 +90,7 @@ object StatusBarNetWorkSpeedPage {
                 default = 0,
                 notify = true,
             )
+            // 双行布局才需要单独调整两行间距
             if (state.getString("statusbar_network_layout", "0") == "2") {
                 slider(
                     key = "set_network_speed_double_row_spacing",

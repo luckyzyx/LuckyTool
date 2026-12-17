@@ -85,5 +85,6 @@ internal fun KeyboardActions.handlerFor(imeAction: ImeAction): KeyboardActionHan
 
 /** [KeyboardActions] 的回调可以调 defaultKeyboardAction 走默认实现；这条线不提供默认实现，调用即空操作。 */
 private object EmptyKeyboardActionScope : KeyboardActionScope {
+    /** 不执行任何默认动作：state 版输入框不接管 Next / Done 等默认行为，回调里调用它等同空操作。 */
     override fun defaultKeyboardAction(imeAction: ImeAction) = Unit
 }

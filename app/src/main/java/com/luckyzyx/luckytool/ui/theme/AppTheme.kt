@@ -44,8 +44,11 @@ fun rememberSeedColor(
     val dynamicAvailable = appSettings.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     return remember(context, appSettings.keyColor, dynamicAvailable, isDark) {
         when {
+            // 动态取色开启且系统支持时优先走壁纸取色，自定义主题色不参与
             dynamicAvailable -> Color.Unspecified
+            // 已选自定义主题色
             appSettings.keyColor != 0 -> Color(appSettings.keyColor)
+            // 都未指定时回落 M3 基线种子色
             else -> DefaultSeedColor
         }
     }
@@ -60,8 +63,8 @@ fun ColorMode.resolveDarkTheme(): Boolean = when {
 }
 
 /**
- * LuckyTool 统一 Compose 主题：Material 3 Expressive（material3 1.5.0-alpha29，
- * Google 官方 Expressive 线；1.4.0 稳定版不含公开 Expressive API，故按用户确认选 alpha29）。
+ * LuckyTool 统一 Compose 主题：Material 3 Expressive（material3 1.5.0）。
+ * Expressive 公开入口（MaterialExpressiveTheme / MotionScheme）在 1.4.0 中为 internal，需 1.5.0 才可直接使用。
  *
  * 取色管线（material-kolor 5.0.1）：
  * - dynamicColor 开启且 Android 12+ 时以系统 primary 为种子动态取色；
@@ -95,7 +98,7 @@ fun MaterialAppTheme(
         LocalColorMode provides colorMode,
         LocalAppColorScheme provides animatedColorScheme,
     ) {
-        // material3 1.5.0-alpha29：Expressive 公开入口（1.4.0 稳定版中该 API 为 internal 不可用）
+        // material3 1.5.0：Expressive 公开入口（1.4.0 中该 API 为 internal 不可用）
         MaterialExpressiveTheme(
             colorScheme = animatedColorScheme,
             motionScheme = MotionScheme.expressive(),
@@ -135,7 +138,9 @@ fun AppTheme(
     }
 }
 
-/** 深色切换时同步状态栏 / 导航栏前景色 */
+/**
+ * 深色切换时同步状态栏 / 导航栏前景色；仅在宿主为 Activity 时生效，编辑预览模式下跳过。
+ */
 @Composable
 internal fun themeWindowAppearance(darkTheme: Boolean) {
     val view = LocalView.current

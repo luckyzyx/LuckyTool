@@ -42,10 +42,13 @@ import kotlinx.coroutines.withContext
  */
 object ZoomWindowPage {
 
+    /** 缩放窗口支持列表的 prefs 键（ModulePrefs）：存用户勾选的包名集合，hook 侧读取 */
     internal const val SUPPORT_KEY = "zoom_window_support_list"
 
+    /** onRefresh 的加载器，由内容组合时注册；离开组合后置空 */
     internal var refresh: (suspend () -> Unit)? = null
 
+    /** 页面规格：整页由 [ZoomWindowContent] 自渲染，入口可见性只看 isVisible 与作用域 */
     val spec = PageSpec(
         pageKey = "zoom_window",
         prefsName = ModulePrefs,
@@ -59,6 +62,7 @@ object ZoomWindowPage {
     ) { }
 }
 
+/** 缩放窗口支持列表渲染体：持有加载/过滤/写值状态，组合搜索头与逐应用开关行。 */
 @Composable
 internal fun LazyItemScope.ZoomWindowContent(builder: PrefPageBuilder) {
     val context = LocalContext.current
@@ -84,11 +88,13 @@ internal fun LazyItemScope.ZoomWindowContent(builder: PrefPageBuilder) {
         )
     }
 
+    /** 把启用集合写入 ModulePrefs 并通知 android 侧刷新 */
     fun saveEnableList() {
         context.putStringSet(ModulePrefs, ZoomWindowPage.SUPPORT_KEY, allEnabledInfos.toSet())
         context.sendPrefsKey("android", ZoomWindowPage.SUPPORT_KEY)
     }
 
+    /** 拷贝集合后切换包名启用态、整体替换状态并落盘 */
     fun toggle(info: AppInfo, enable: Boolean) {
         // 先拷贝再改、再整体赋值：就地改 state 当前持有的集合后赋一个内容相等的副本，
         // MutableState 的结构相等策略会认定"值没变"而丢弃这次写入，界面不重组
@@ -99,6 +105,7 @@ internal fun LazyItemScope.ZoomWindowContent(builder: PrefPageBuilder) {
         saveEnableList()
     }
 
+    /** 从 prefs 读取启用集合、枚举已安装应用并重建列表基线 */
     suspend fun reload() {
         loading = true
         listState.query = ""

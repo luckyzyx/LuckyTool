@@ -14,6 +14,7 @@ import com.luckyzyx.luckytool.utils.getOSVersionCode
  */
 object StatusBarNotifyRemovalPage {
 
+    /** 页面配置：页面键、偏好文件与 SystemUI、电池、手机管家作用域。 */
     val spec = PageSpec(
         pageKey = "statusbar_notify_removal",
         prefsName = ModulePrefs,
@@ -78,6 +79,7 @@ object StatusBarNotifyRemovalPage {
             key = "remove_notifications_for_mute_notifications",
             title = c.getString(R.string.remove_notifications_for_mute_notifications),
         )
+// 仅 ColorOS 17.0.0 之前的版本提供 GT 模式通知项
         if (osCode < 40) {
             switch(
                 key = "remove_gt_mode_notification",

@@ -178,6 +178,24 @@ class HomeDashboardTest {
         }
     }
 
+    @Test
+    fun `build type badge stays on one line at default font scale on narrow screens`() {
+        for (mode in UiMode.entries) {
+            for (buildType in listOf("DEBUG", "RELEASE")) {
+                HomeHost(mode, ColorMode.LIGHT, width = 720, fontScale = 1f).use { h ->
+                    h.data = sample.copy(buildType = buildType)
+                    h.ui.advance()
+                    val version = "${h.ui.activity.getString(R.string.version)}: 1.3.5_beta (22848)"
+                    val badge = requireNotNull(h.ui.textNode(buildType)) { "Missing $buildType badge in $mode" }
+                    // 100% 字体缩放下，360dp 窄屏的版本行与行尾构建类型徽标都不应折行。
+                    assertEquals(1, h.layout(version).lineCount)
+                    assertEquals(1, h.layout(buildType).lineCount)
+                    assertTrue(badge.boundsInRoot.right <= 720f)
+                }
+            }
+        }
+    }
+
     private class HomeHost(
         mode: UiMode,
         color: ColorMode,

@@ -9,6 +9,7 @@ import com.luckyzyx.luckytool.utils.ModulePrefs
  */
 object OplusMcsPage {
 
+    /** 系统消息页配置：宿主包 com.heytap.mcs 及单包作用域，声明区域默认值列表项（空串表示跟随默认）。 */
     val spec = PageSpec(
         pageKey = "oplus_mcs",
         prefsName = ModulePrefs,

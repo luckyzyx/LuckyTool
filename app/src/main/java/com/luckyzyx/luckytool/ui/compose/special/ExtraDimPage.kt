@@ -7,6 +7,7 @@ import com.luckyzyx.luckytool.ui.compose.PageSpec
 import com.luckyzyx.luckytool.ui.compose.components.PrefRowChevron
 import com.luckyzyx.luckytool.utils.ExtraDimUtils
 import com.luckyzyx.luckytool.utils.IntentUtils
+import com.luckyzyx.luckytool.utils.LogUtils
 import com.luckyzyx.luckytool.utils.SettingsPrefs
 import com.luckyzyx.luckytool.utils.checkResolveActivity
 import kotlinx.coroutines.CoroutineScope
@@ -43,14 +44,22 @@ import kotlinx.coroutines.withContext
  */
 object ExtraDimPage {
 
+    /** 日志标签，记录写键失败 */
+    private const val TAG = "ExtraDimPage"
+
     /**
      * 页面状态的唯一持有处：值来自 [ExtraDimUtils] 读的 Settings.Secure 键，不是 prefs，
      * 所以放对象里而不是 DSL 的键值槽。行的 lambda 值参数在渲染时求值，改这些状态即重画该行。
      */
+    /** 颜色变换是否加速（决定极暗滤镜能否安全开启）；为 false 时所有开关与滑条禁用 */
     private val supported = mutableStateOf(false)
+    /** 极暗开关镜像（对应 Settings.Secure 激活键），null 表示尚未读取 */
     private val activated = mutableStateOf<Boolean?>(null)
+    /** 当前调暗等级镜像，null 表示键未写过 */
     private val level = mutableStateOf<Int?>(null)
+    /** 重启后是否保持极暗设置镜像 */
     private val persist = mutableStateOf<Boolean?>(null)
+    /** 首次加载是否完成，用于控制「不支持」提示的显示时机 */
     private val loaded = mutableStateOf(false)
 
     /** 系统页可解析才给入口：极暗页在部分 ROM 上是空白页，这里只作为兜底 */
@@ -62,6 +71,7 @@ object ExtraDimPage {
     /** onRefresh 的 lambda 拿不到 Context：首次加载时存下 application context 供下拉刷新复用 */
     private var appContext: Context? = null
 
+    /** 在 IO 线程读取支持状态与三个 Settings.Secure 键，回填镜像并置 loaded；系统页可解析性只影响入口可见性。 */
     private suspend fun load(c: Context) {
         val supportedNow = withContext(Dispatchers.IO) { ExtraDimUtils.isSupported(c) }
         val activatedNow = withContext(Dispatchers.IO) { ExtraDimUtils.readActivated() }
@@ -79,12 +89,13 @@ object ExtraDimPage {
         loaded.value = true
     }
 
-    /** 写入后统一回读：键可能被系统策略拦下，界面只反映读回来的真实值 */
+    /** 在 IO 线程写入后统一回读：键可能被系统策略拦下，界面只反映读回来的真实值 */
     private suspend fun writeAndReload(c: Context, write: () -> Boolean) {
         withContext(Dispatchers.IO) { write() }
         load(c)
     }
 
+    /** 页面规格：进入/回前台触发 onLoad 重读键值，下拉刷新复用已保存的 application context */
     val spec = PageSpec(
         pageKey = "extra_dim",
         prefsName = SettingsPrefs,
@@ -108,7 +119,10 @@ object ExtraDimPage {
             ) { value ->
                 // 先回显，回读到的真值随后覆盖；写入被挡时界面自动退回真实值
                 activated.value = value
-                writer.launch { writeAndReload(c) { ExtraDimUtils.writeActivated(c, value) } }
+                writer.launch {
+                    runCatching { writeAndReload(c) { ExtraDimUtils.writeActivated(c, value) } }
+                        .onFailure { LogUtils.e(TAG, "writeActivated", "write extra dim switch failed: $it", true) }
+                }
             }
             switch(
                 title = c.getString(R.string.extra_dim_persist),
@@ -117,7 +131,10 @@ object ExtraDimPage {
                 enabled = { supported.value },
             ) { value ->
                 persist.value = value
-                writer.launch { writeAndReload(c) { ExtraDimUtils.writePersist(value) } }
+                writer.launch {
+                    runCatching { writeAndReload(c) { ExtraDimUtils.writePersist(value) } }
+                        .onFailure { LogUtils.e(TAG, "writePersist", "write extra dim persist failed: $it", true) }
+                }
             }
         }
 
@@ -139,7 +156,10 @@ object ExtraDimPage {
                 // 滑块给的是亮度，镜像状态与写键都用反向换算后的调暗等级
                 val nextLevel = ExtraDimUtils.brightnessToLevel(stepped)
                 level.value = nextLevel
-                writer.launch { writeAndReload(c) { ExtraDimUtils.writeLevel(nextLevel) } }
+                writer.launch {
+                    runCatching { writeAndReload(c) { ExtraDimUtils.writeLevel(nextLevel) } }
+                        .onFailure { LogUtils.e(TAG, "writeLevel", "write extra dim level failed: $it", true) }
+                }
             }
         }
 

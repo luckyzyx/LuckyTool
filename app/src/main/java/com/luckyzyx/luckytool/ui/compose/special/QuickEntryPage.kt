@@ -16,6 +16,7 @@ import com.topjohnwu.superuser.ShellUtils
  */
 object QuickEntryPage {
 
+    /** 页面规格：无作用域、无重启，内容为两组按目标 Activity 可用性显隐的跳转入口 */
     val spec = PageSpec(
         pageKey = "quick_entry",
         prefsName = SettingsPrefs,

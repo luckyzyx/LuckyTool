@@ -18,6 +18,7 @@ object StatusBarIconOrderPage {
     /** 页面注册键（[com.luckyzyx.luckytool.ui.compose.PageRegistry] 与 pageTargetMap） */
     const val PAGE_KEY = "statusbar_icon_order"
 
+    /** 页面配置：页面键、偏好文件、SystemUI 作用域及重启入口。 */
     val spec = PageSpec(
         pageKey = PAGE_KEY,
         prefsName = ModulePrefs,

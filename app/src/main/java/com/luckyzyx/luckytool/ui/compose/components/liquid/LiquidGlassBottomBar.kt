@@ -97,12 +97,16 @@ import kotlin.math.sin
 
 /** 底栏里的一个标签：[icon] 是显示图标，[label] 同时作为无障碍描述。 */
 internal data class LiquidGlassItem(
+    /** 标签文字，同时作为图标的无障碍描述。 */
     val label: String,
+    /** 标签图标。 */
     val icon: ImageVector,
 )
 
+/** 标签内容缩放因子提供器：按下时上层把它切到 1.2 倍左右，使图标与内容跟随按压缩放。 */
 private val LocalIosTabScale = staticCompositionLocalOf { { 1f } }
 
+/** 液态玻璃滑块边缘的镜面高光样式：BloomStroke 描边配合上下两个光源，形成双峰高光。 */
 private val iosIndicatorSpecular: Highlight = Highlight(
     width = 1.dp,
     alpha = 1f,
@@ -123,12 +127,14 @@ private val iosIndicatorSpecular: Highlight = Highlight(
     ),
 )
 
-// 与 HighlightStyle.kt 的 LIGHT_REF 保持同步。
+/** 主光源参考点的 X 坐标，重力旋转以它为圆心；需与 HighlightStyle 中光源计算的参考点一致。 */
 private const val LIGHT_REF_X = 0.5f
+/** 主光源参考点的 Y 坐标，重力旋转以它为圆心；需与 HighlightStyle 中光源计算的参考点一致。 */
 private const val LIGHT_REF_Y = 0.7f
-private const val GRAVITY_DIR_THRESHOLD_SQ = 0.01f // |g_xy| > 0.1，约 6° 倾斜
+/** 屏幕平面内重力分量平方的判定阈值：|g_xy| > 0.1（约 6° 倾斜）时才认为方向可信。 */
+private const val GRAVITY_DIR_THRESHOLD_SQ = 0.01f
 
-// 重力方向角量化步进（3°）：小于一个步进的方向变化肉眼不可辨，不值得一次重绘。
+/** 重力方向角量化步进（3°）：小于一个步进的方向变化肉眼不可辨，不值得一次重绘。 */
 private val GRAVITY_ANGLE_STEP_RAD = (3.0 * PI / 180.0).toFloat()
 
 /**
@@ -232,6 +238,7 @@ internal fun LiquidGlassBottomBar(
     var currentIndex by remember { mutableIntStateOf(selectedIndex) }
     val onSelectedUpdated by rememberUpdatedState(onSelected)
 
+    /** 把触摸的 x 坐标按当前标签宽度换算并夹紧为标签下标；RTL 下先翻转坐标，未测得宽度时沿用 currentIndex。 */
     fun indexAt(positionX: Float): Int {
         if (tabWidthPx == 0f) return currentIndex
         val horizontalPaddingPx = with(density) { 4.dp.toPx() }
@@ -291,6 +298,7 @@ internal fun LiquidGlassBottomBar(
         }
     }
 
+    /** 点击或键盘激活标签：下标越界直接忽略；变化时同步 currentIndex 与回调，并让滑块动画到该下标。 */
     fun activateTab(index: Int) {
         if (index !in 0 until tabsCount) return
         if (currentIndex != index) {
@@ -331,6 +339,7 @@ internal fun LiquidGlassBottomBar(
     val indicatorHeight = 48.dp
     val preferredHorizontalPadding = 60.dp
 
+    /** 标签行内容：每个标签占等宽，带选中语义、点击与回车/空格键激活；按下时按 LocalIosTabScale 缩放图标。 */
     val tabsContent: @Composable RowScope.() -> Unit = {
         val tabScale = LocalIosTabScale.current
         items.forEachIndexed { index, item ->

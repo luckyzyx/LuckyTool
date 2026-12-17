@@ -73,14 +73,23 @@ fun rememberAppIconPainter(icon: Drawable?): Painter? {
     }
 }
 
-/** 选择对话框自身的内状态：系统应用开关与多选集合（搜索 / 排序 / 面板开合在 [AppListState] 上）。 */
+/**
+ * 选择对话框自身的内状态：系统应用开关与多选集合（搜索 / 排序 / 面板开合在 [AppListState] 上）。
+ *
+ * @param includeSystemApps 初始是否把系统应用纳入列表
+ * @param enabledPackages 初始已勾选的包名集合
+ */
 private class AppPickerUiState(
     includeSystemApps: Boolean,
     enabledPackages: Set<String>,
 ) {
+    /** 是否显示系统应用；在对话框内切换，不改调用方传入的初始值。 */
     var includeSystem by mutableStateOf(includeSystemApps)
+
+    /** 已勾选的包名集合；多选时随行点击与全选更新，确认时按它回传。 */
     var selected by mutableStateOf(enabledPackages)
 
+    /** 切换单个包名的勾选状态，供多选行点击调用。 */
     fun toggle(packageName: String) {
         selected = if (packageName in selected) selected - packageName else selected + packageName
     }
@@ -103,6 +112,13 @@ private class AppPickerUiState(
  * 「共 N 个应用 · 已选 M」状态行（多选模式带全选/取消全选）→ 分段卡片列表，
  * 底部动作栏由弹窗外壳给。外壳、正文与行都只写一份：外观差异走 [currentDialogStyle]、
  * [currentPrefStyle] 与 AppListItem 一族，本文件不判外观线。
+ *
+ * @param title 对话框标题
+ * @param multiMode true 为多选并需底部确认，false 为单选点击条目即回传
+ * @param showSystemApps 初始是否显示系统应用
+ * @param enabledList 初始已勾选的包名集合
+ * @param onDismiss 关闭对话框的回调
+ * @param onConfirm 选中结果回调；多选时按当前排序输出全部已选项
  */
 @Composable
 fun AppPickerDialog(

@@ -22,6 +22,7 @@ import com.luckyzyx.luckytool.utils.SettingsPrefs
  */
 object BatteryInfoPage {
 
+    /** 页面规格：固定 pageKey、空作用域、不提供重启；内容只有一个静态占位行。 */
     val spec = PageSpec(
         pageKey = "battery_info",
         prefsName = SettingsPrefs,
