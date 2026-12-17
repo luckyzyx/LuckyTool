@@ -23,7 +23,7 @@ import java.io.InputStream
  * 1. **Edited**：`/data/oplus/uxicons/choose/<包名>.png` —— 用户在桌面长按「编辑图标」换过图标时存在；
  *    桌面此时会跳过内置 morph（`lqb.java` 里 `choose/<pkg>.cfg` 存在即跳过），故这一层优先级最高。
  * 2. **IconPack**：`Configuration` 里的 `mIconPackName`（第三方 ADW 式图标包）→ 解包内的 `appfilter.xml`；
- *    匹配键与桌面一致：先 `ComponentInfo{包名/类名}`，再退包名；drawable 名先试 `<名字>_1x1` 再试 `<名字>`。
+ *    匹配键与桌面一致：先 `ComponentInfo{包名/类名}`，再退包名；drawable 名先试 `<名字>`，取不到再试 `<名字>_1x1`。
  * 3. **BuildIn**：主题自带图标，`/data/oplus/uxicons/<包名>/<前缀><样式名>_1x1.png`（下载主题）
  *    与 `<主题根>/<密度档>/<包名>/...`（内置主题）。样式名由 `oplus` 资源包的 `oplus_uxicon_common_style_path`
  *    数组决定，数组顺序即优先级：目录里有多张 `_1x1.png` 时按该顺序取第一张命中的。
@@ -36,6 +36,7 @@ import java.io.InputStream
  */
 object IconPackResolver {
 
+    /** 承载主题样式名数组的资源包名 */
     private const val OPLUS_RES_PACKAGE = "oplus"
 
     /** 主题自带图标的下载根：`/data/oplus/uxicons/<包名>/<...>_1x1.png`（不带密度档） */
@@ -58,12 +59,15 @@ object IconPackResolver {
     /** 主题样式路径数组：元素就是图标文件名里的样式名 */
     private const val STYLE_PATH_ARRAY = "oplus_uxicon_common_style_path"
 
+    /** 主题图标文件的统一后缀，前置内容为样式名 */
     private const val ICON_SUFFIX = "_1x1.png"
 
+    /** 单次图标缓存允许保留的最大条目数，超出后按访问顺序淘汰最久未用的项 */
     private const val MAX_CACHE = 64
 
     /** `(图标包包名|应用包名) → 前层图`；null 结果同样缓存，避免反复扫目录 */
     private val cache = object : LinkedHashMap<String, Drawable?>(MAX_CACHE, 0.75f, true) {
+        /** 超过容量上限时淘汰最久未访问的缓存项。 */
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Drawable?>?) = size > MAX_CACHE
     }
 
@@ -73,6 +77,8 @@ object IconPackResolver {
 
     /** 图标包资源与解析结果；图标包切换时整体丢弃重建 */
     private var packResources: Resources? = null
+
+    /** 图标包的 `appfilter.xml` 映射：小写组件键与退化包名键都指向 drawable 名 */
     private var packIcons: Map<String, String>? = null
 
     /** 主题样式名（`oplus_uxicon_common_style_path` 数组，顺序即优先级） */
@@ -83,6 +89,7 @@ object IconPackResolver {
     @Volatile
     private var packReady = false
 
+    /** 后台解析任务是否正在运行，避免重复启动 warmUp 线程 */
     private var preparing = false
 
     /**
@@ -233,7 +240,7 @@ object IconPackResolver {
             ?.sortedBy { it.name }
             ?: return null
         if (files.isEmpty()) return null
-        val picked = if (files.size == 1) files.first()
+        val picked = if (files.size == 1) files[0]
         else styleNames.firstNotNullOfOrNull { style ->
             files.firstOrNull { it.name.endsWith("${style}$ICON_SUFFIX") }
         }
@@ -321,5 +328,6 @@ object IconPackResolver {
         return body.lowercase() to drawable
     }
 
+    /** 日志前缀，用于定位各层取图与解析失败 */
     private const val TAG = "IconPackResolver"
 }

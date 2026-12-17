@@ -33,57 +33,102 @@ import java.io.StringReader
 import java.util.Properties
 import kotlin.math.abs
 
+/**
+ * 状态栏电池信息通知。
+ *
+ * 监听电池广播与宿主扩展充电广播，查询充电信息后在通知栏常驻显示电量、温度、电压、电流、功率、
+ * 充电技术、健康度和更新时间；显示模式与各项内容由偏好控制，dataChannel 推送时立即重新发送。
+ * 所有宿主反射都按 *OrNull 查询，缺失时回退为不显示对应内容，不让异常影响 SystemUI。
+ */
 object StatusBarBatteryInfoNotify : YukiBaseHooker() {
-    //battery
-    private var status: String = ""
-    private var statusValue: Int = 0
-    private var plugged: String = ""
-    private var level: Int = 0
-    private var level_sub: Int = 0
-    private var temperature: Double = 0.0
-    private var temperature_noplug: Double = 0.0
-    private var voltage: Double = 0.0
-    private var voltage2: Double = 0.0
-    private var electricCurrent: Int = 0
-    private var wirelessVol: Double = 0.0
-    private var wirelessCur: Int = 0
 
+    /** 电池状态文本（充电/放电/未充电/已充满/未知），由 initInfo 根据 battery_status 生成 */
+    private var status: String = ""
+    /** 电池状态原始值（2 充电、3 放电、4 未充电、5 已充满） */
+    private var statusValue: Int = 0
+    /** 充电接口类型文本（Battery/AC/USB/WIRELESS/DOCK/Null） */
+    private var plugged: String = ""
+    /** 主电池电量百分比 */
+    private var level: Int = 0
+    /** 副电池电量百分比（双电池机型） */
+    private var level_sub: Int = 0
+    /** 主电池温度（摄氏度） */
+    private var temperature: Double = 0.0
+    /** 未插电时的电池温度（摄氏度） */
+    private var temperature_noplug: Double = 0.0
+    /** 主电池电压（V） */
+    private var voltage: Double = 0.0
+    /** 副电池电压（V，串/并联双电池时有值） */
+    private var voltage2: Double = 0.0
+    /** 电池电流（mA） */
+    private var electricCurrent: Int = 0
+    /** 无线充电电压（V） */
+    private var wirelessVol: Double = 0.0
+    /** 无线充电电流（mA） */
+    private var wirelessCur: Int = 0
+    /** 充电器电压（mV，无线充电非 AirSVOOC 分支折算电压时使用） */
+    private var chargerVoltage: Int = 0
+
+    /** 是否处于充电或已充满状态（statusValue 为 2 或 5） */
     private var isCharging: Boolean = false
+    /** 是否无线充电（plugged 为 WIRELESS） */
     private var isWireless: Boolean = false
 
-    //oplus battery
-    private var chargerVoltage: Int = 0
+    /** 充电器技术编码（来自 ADDITIONAL_BATTERY_CHANGED 的 chargertechnology） */
     private var chargerTechnology: Int = 0
+    /** 充电功率（W，来自 ADDITIONAL_BATTERY_CHANGED 的 chargewattage） */
     private var chargeWattage: Int = 0
+    /** PPS 快充模式（来自 ADDITIONAL_BATTERY_CHANGED 的 pps_chg_mode） */
     private var ppsMode: Int = 0
+    /** CPA 充电功率（W，来自 ADDITIONAL_BATTERY_CHANGED 的 cpa_charge_wattage） */
     private var chargerWattageCpa: Int = -1
+    /** USB 快充类型（chargeInfo 的 usb_fast_chg_type） */
     private var usbFastChgType: Int = 0
 
+    /** 是否串联双电池 */
     private var isSeriesDual = false
+    /** 是否并联双电池 */
     private var isParallelDual = false
+    /** 充电器类型文本（chargeInfo 的 charger_type） */
     private var chargerType = ""
 
+    /** 宿主充电信息查询对象的缓存，首次查询时通过 IChargerUtils.getInstance 创建 */
     private var oplusCharger: Any? = null
+    /** 最近一次查询到的充电信息，initInfo 时刷新；未初始化前 initSend 不发送通知 */
     private lateinit var chargeInfo: Properties
+    /** 是否 MTK 平台（按 ro.board.platform 判断），首次 initInfo 时计算后缓存 */
     private var isMTKPlatform: Boolean? = null
 
+    /** 电池健康度百分比，首次需要显示时计算并缓存 */
     private var curHealth: Int? = null
 
-    //params
+    /** 通知显示模式（"0" 不显示、"1" 始终显示、"2" 仅充电时显示） */
     private lateinit var displayMode: String
+    /** 是否显示充电器信息（充电技术、功率） */
     private var showChargerInfo: Boolean = false
+    /** 是否显示更新时间 */
     private var showUpdateTime: Boolean = false
+    /** 电压显示模式（"0" 不显示、"1" 单电压、"2" 双电池显示两路电压） */
     private var showVolMode: String = "0"
+    /** 是否显示电池健康度 */
     private var isHealth: Boolean = false
+    /** 电流是否始终显示为正值（去掉负号） */
     private var isPositive: Boolean = false
+    /** 是否使用精简模式（不显示字段标签） */
     private var isSimple: Boolean = false
+    /** 通知正文字号（sp） */
     private var fontSize: Int = 11
 
+    /** 电池信息通知的固定通知 id */
     private const val NOTIFY_ID = 112233
+    /** 通知渠道 id */
     private const val CHANNEL_ID = "luckytool_notify"
+    /** 通知渠道名称 */
     private const val CHANNEL_NAME = "LuckyTool"
 
+    /** 当前电池信息通知的发送器，用于更新或取消通知 */
     private var notifyPoster: NotificationPoster? = null
+    /** 电池信息通知的渠道配置（默认重要度、静音） */
     private val channel = NotificationChannel(
         channelId = CHANNEL_ID, importance = NotificationImportance.DEFAULT
     ) {
@@ -91,6 +136,7 @@ object StatusBarBatteryInfoNotify : YukiBaseHooker() {
         sound(null)
     }
 
+    /** 读取电池信息偏好并监听 dataChannel 推送，注册应用生命周期以接收电池与充电广播。 */
     override fun onHook() {
         displayMode = preferences(ModulePrefs).getString("battery_information_display_mode", "0")
         dataChannel.wait<String>("battery_information_display_mode") {
@@ -140,25 +186,35 @@ object StatusBarBatteryInfoNotify : YukiBaseHooker() {
             initSend(hostApplication)
         }
 
-        registerAppLifecycle {
+        // 生命周期回调不向宿主抛异常：失败只记日志
+        registerAppLifecycle(throwToHostOnFailure = false) {
             //BatteryService
             registerReceiver(Intent.ACTION_BATTERY_CHANGED) { context: Context, _: Intent ->
-                initInfo()
-                initSend(context)
+                // 电池广播回调里任何异常都在此吞掉并记日志
+                runCatching {
+                    initInfo()
+                    initSend(context)
+                }.onFailure { YLog.error("StatusBarBatteryInfoNotify -> ACTION_BATTERY_CHANGED", it) }
             }
             //OplusBatteryService
             registerReceiver("android.intent.action.ADDITIONAL_BATTERY_CHANGED") { context: Context, intent: Intent ->
-                chargerTechnology = intent.getIntExtra("chargertechnology", 0)
-                chargeWattage = intent.getIntExtra("chargewattage", 0)
-                ppsMode = intent.getIntExtra("pps_chg_mode", 0)
-                chargerWattageCpa = intent.getIntExtra("cpa_charge_wattage", 0)
+                runCatching {
+                    // 宿主扩展广播补充充电技术、功率与 PPS 模式，再统一刷新信息并发送
+                    chargerTechnology = intent.getIntExtra("chargertechnology", 0)
+                    chargeWattage = intent.getIntExtra("chargewattage", 0)
+                    ppsMode = intent.getIntExtra("pps_chg_mode", 0)
+                    chargerWattageCpa = intent.getIntExtra("cpa_charge_wattage", 0)
 
-                initInfo()
-                initSend(context)
+                    initInfo()
+                    initSend(context)
+                }.onFailure {
+                    YLog.error("StatusBarBatteryInfoNotify -> ADDITIONAL_BATTERY_CHANGED", it)
+                }
             }
         }
     }
 
+    /** 查询宿主充电信息并解析出电量、温度、电压、电流等字段；查询失败只记日志，保留上一次的值。 */
     private fun initInfo() {
         try {
             chargeInfo = getChargeInfo()
@@ -217,22 +273,26 @@ object StatusBarBatteryInfoNotify : YukiBaseHooker() {
         }
     }
 
+    /** 按显示模式决定更新还是取消通知；dataChannel 推送也会调用，异常在内部吞掉并记日志。 */
     private fun initSend(context: Context?) {
         //hostApplication 可能先于首次电池广播可用，未初始化数据前不发送
         if (context == null || !::chargeInfo.isInitialized) return
-        when (displayMode) {
-            "1" -> sendNotification(
-                context, showChargerInfo && isCharging, showUpdateTime, isSimple, showVolMode
-            )
+        runCatching {
+            when (displayMode) {
+                "1" -> sendNotification(
+                    context, showChargerInfo && isCharging, showUpdateTime, isSimple, showVolMode
+                )
 
-            "2" -> if (isCharging) sendNotification(
-                context, showChargerInfo, showUpdateTime, isSimple, showVolMode
-            ) else notifyPoster?.cancel()
+                "2" -> if (isCharging) sendNotification(
+                    context, showChargerInfo, showUpdateTime, isSimple, showVolMode
+                ) else notifyPoster?.cancel()
 
-            else -> notifyPoster?.cancel()
-        }
+                else -> notifyPoster?.cancel()
+            }
+        }.onFailure { YLog.error("StatusBarBatteryInfoNotify -> initSend", it) }
     }
 
+    /** 拼装电池信息通知内容（电量、温度、电压、电流、功率、充电技术、健康度、更新时间）并发送常驻通知。 */
     @SuppressLint("DiscouragedApi", "MissingPermission", "RestrictedApi")
     private fun sendNotification(
         context: Context,
@@ -242,7 +302,9 @@ object StatusBarBatteryInfoNotify : YukiBaseHooker() {
         showVolMode: String
     ) {
         //com.oplusos.systemui.keyguard.charginganim.ChargingTypeConstants C14.1-
-        val technology = BatteryControllerUtils(hostClassLoader!!).let {
+        // hostClassLoader 为空时拿不到宿主充电技术类，直接放弃本次通知
+        val loader = hostClassLoader ?: return
+        val technology = BatteryControllerUtils(loader).let {
             if (getOSVersionCode >= 34) it.getTechnologyName(
                 chargerTechnology, usbFastChgType, ppsMode, isWireless
             )
@@ -387,9 +449,14 @@ object StatusBarBatteryInfoNotify : YukiBaseHooker() {
         notifyPoster = notify.asPoster().post(NOTIFY_ID)
     }
 
+    /** 查询宿主充电信息字符串并解析为 Properties；宿主加载器缺失、查询失败或解析失败时返回空 Properties。 */
     private fun getChargeInfo(): Properties {
+        val loader = hostClassLoader ?: run {
+            YLog.error("StatusBarBatteryInfoNotify -> getChargeInfo hostClassLoader is null")
+            return Properties()
+        }
         return try {
-            val queryChargeInfo = IChargerUtils(hostClassLoader!!).let {
+            val queryChargeInfo = IChargerUtils(loader).let {
                 if (oplusCharger == null) oplusCharger = it.getInstance()
                 it.queryChargeInfo(oplusCharger)
             } ?: ""
@@ -403,6 +470,7 @@ object StatusBarBatteryInfoNotify : YukiBaseHooker() {
         }
     }
 
+    /** 从充电信息属性推导充电接口类型编码：1 交流、2 USB、4 无线，未插电返回 0。 */
     private fun getPlugType(properties: Properties): Int {
         if (properties.getBooleanProperty("chargerAcOnline")) {
             return 1
@@ -416,8 +484,11 @@ object StatusBarBatteryInfoNotify : YukiBaseHooker() {
         return 0
     }
 
+    /** 把非空片段用空格拼成一行文本。 */
     private fun formatStringInfoSpace(vararg info: String) = formatStringInfo(info.toList(), " ")
+    /** 把片段用换行符分隔拼成多行文本；片段本身为 "\n" 时表示额外的强制换行。 */
     private fun formatStringInfoLine(vararg info: String) = formatStringInfo(info.toList(), "\n")
+    /** 过滤空白片段并按分隔符拼接；遇到 "\n" 片段直接输出换行且不额外补分隔符。 */
     private fun formatStringInfo(infos: List<String>, text: String): String {
         var finalText = ""
         infos.forEachIndexed { index, it ->

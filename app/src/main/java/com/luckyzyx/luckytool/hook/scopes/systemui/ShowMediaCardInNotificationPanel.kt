@@ -41,13 +41,21 @@ import java.util.WeakHashMap
  */
 object ShowMediaCardInNotificationPanel : YukiBaseHooker() {
 
+    /** 日志统一前缀 */
     private const val TAG = "ShowMediaCardInNotificationPanel"
+    /** 宿主通知卡片相关类的包名 */
     private const val CUSTOM_CARD = "com.oplus.systemui.statusbar.notification.customcard"
+    /** 音乐卡片控制器管理器类名（控制可见性与插件加载的入口） */
     private const val CONTROLLER_MANAGER = "$CUSTOM_CARD.OplusCustomRowControllerManager"
+    /** 音乐卡片行视图类名（拖动、划掉与插件接口的入口） */
     private const val CUSTOM_ROW = "$CUSTOM_CARD.OplusCustomRow"
+    /** 插件提供的自定义行接口类名，卡片通过它取 serviceId */
     private const val CUSTOM_ROW_ENTRY = "com.android.systemui.plugins.custom.CustomRowEntry"
+    /** 面板展开时宿主给卡片加上的阻止原因字符串 */
     private const val QS_EXPANDED = "qs_expanded"
+    /** 插件多播放器区域使用的 ViewPager2 类名 */
     private const val VIEW_PAGER2 = "androidx.viewpager2.widget.ViewPager2"
+    /** 插件列表适配器的基类名，用来定位 getItemId */
     private const val RECYCLER_ADAPTER = "androidx.recyclerview.widget.RecyclerView\$Adapter"
 
     /** 划动时每次触摸移动都会问一次，播放状态和「暂停时也不让划」一起缓存这么久 */
@@ -57,8 +65,11 @@ object ShowMediaCardInNotificationPanel : YukiBaseHooker() {
     private val hookedLoaders =
         Collections.newSetFromMap(WeakHashMap<ClassLoader, Boolean>())
 
+    /** 上次刷新播放状态与设置缓存的时间（uptimeMillis），配合 [DISMISS_STATE_MS] 形成缓存窗口 */
     private var dismissStateCheckedAt = 0L
+    /** 缓存的「有播放器正在播放」结果，随 [dismissStateCheckedAt] 一起刷新 */
     private var playingCached = false
+    /** 缓存的设置项「暂停时也不能划掉」，随 [dismissStateCheckedAt] 一起刷新 */
     private var blockWhenPausedCached = false
 
     /** 每次播放器列表刷新都要读 pager 状态，反射入口按类缓存 */
@@ -67,6 +78,7 @@ object ShowMediaCardInNotificationPanel : YukiBaseHooker() {
     /** 上一次跳转的目标（页, 播放器），用来区分「目标变了」和「重复刷新」 */
     private val lastPagerTarget = WeakHashMap<Any, Pair<Int, Long>>()
 
+    /** 安装音乐卡片相关的全部 hook：可见性守卫、划掉拦截、插件 ClassLoader 与系统插件双路径拦截、面板展开阻止原因与多播放器翻页修正。 */
     override fun onHook() {
         hookMediaCardVisibility()
         hookSwipeToDismiss()
@@ -129,6 +141,7 @@ object ShowMediaCardInNotificationPanel : YukiBaseHooker() {
         val getServiceId = CUSTOM_ROW_ENTRY.toClassOrNull(loader)?.resolve()
             ?.firstMethodOrNull { name = "getServiceId" } ?: return
 
+        // 判断 view 是否是正在播放的音乐卡片（或已开启「暂停也不能划掉」），是则阻止划掉
         fun blocksDismiss(view: Any?): Boolean {
             if (view !is View || !rowClass.isInstance(view)) return false
             val mediaRow = runCatching {
@@ -352,6 +365,9 @@ object ShowMediaCardInNotificationPanel : YukiBaseHooker() {
             matcher {
                 usingStrings(bundleKey)
             }
+        }.apply {
+            // 同一字符串可能命中多个类，后面逐个取 setter，按多结果预期记录日志
+            checkDataList("$TAG $bundleKey class", onlyOne = false)
         }.findMethod {
             matcher {
                 paramTypes(classOf<Boolean>())
@@ -504,7 +520,14 @@ object ShowMediaCardInNotificationPanel : YukiBaseHooker() {
         }
     }.checkDataList("$TAG pagerJump").singleOrNull()
 
-    /** 多播放器区块里 pager / 列表适配器的入口，每个类只解析一次 */
+    /**
+     * 多播放器区块里 pager / 列表适配器的入口，每个类只解析一次。
+     *
+     * @property pager 区块里的 ViewPager2 字段
+     * @property adapter 区块里的 RecyclerView.Adapter 字段
+     * @property getCurrentItem ViewPager2.getCurrentItem 方法
+     * @property getItemId 适配器 getItemId(int) 方法
+     */
     private class PagerAccess(
         val pager: FieldResolver<Any>,
         val adapter: FieldResolver<Any>,
@@ -514,6 +537,7 @@ object ShowMediaCardInNotificationPanel : YukiBaseHooker() {
 
         companion object {
 
+            /** 解析区块类里的 pager 字段、适配器字段以及它们的读取方法；任一步缺失返回 null。 */
             fun of(sectionClass: Class<Any>, loader: ClassLoader): PagerAccess? = runCatching {
                 val section = sectionClass.resolve()
                 val pager = section.firstFieldOrNull { type { it.name == VIEW_PAGER2 } }

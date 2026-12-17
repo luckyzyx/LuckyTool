@@ -55,6 +55,7 @@ import com.highcapable.kavaref.resolver.FieldResolver
 import com.highcapable.kavaref.resolver.MethodResolver
 import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
+import com.highcapable.yukihookapi.extension.kavaref.toClassOrNull
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.highcapable.yukihookapi.hook.log.YLog
 import com.luckyzyx.luckytool.hook.scopes.systemui.LockScreenThirdPartyWidgets.CARD_CENTER_CHILD_CARD_ID
@@ -69,6 +70,7 @@ import com.luckyzyx.luckytool.hook.scopes.systemui.LockScreenThirdPartyWidgets.h
 import com.luckyzyx.luckytool.hook.scopes.systemui.LockScreenThirdPartyWidgets.hookRenamedPluginClasses
 import com.luckyzyx.luckytool.hook.scopes.systemui.LockScreenThirdPartyWidgets.pendingConfigureUrl
 import com.luckyzyx.luckytool.hook.scopes.systemui.LockScreenThirdPartyWidgets.previewCache
+import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
 import org.luckypray.dexkit.DexKitBridge
 import java.io.File
 import java.io.FileOutputStream
@@ -96,6 +98,7 @@ import java.util.concurrent.atomic.AtomicInteger
 @SuppressLint("BlockedPrivateApi", "DiscouragedPrivateApi", "PrivateApi", "NewApi")
 object LockScreenThirdPartyWidgets : YukiBaseHooker() {
 
+    /** 日志前缀，统一标记锁屏第三方小组件 hook 的定位与回退信息。 */
     private const val TAG = "LockScreenThirdPartyWidgets"
 
     /** 宫格渲染、点击与配置回传所在进程。 */
@@ -123,8 +126,10 @@ object LockScreenThirdPartyWidgets : YukiBaseHooker() {
     /** 面板里卡片预览容器的 id，命中时说明是预览而不是真加载，不要开配置页。 */
     private const val CARD_CENTER_CHILD_CARD_ID = 100_000
 
-    /** 卡片尺寸码，原生按这两个值挑布局。 */
+    /** 1x1 卡片的尺寸码，原生按它挑单格布局。 */
     private const val SIZE_1X1 = 10
+
+    /** 2x1 卡片的尺寸码，原生按它挑双格横向布局。 */
     private const val SIZE_2X1 = 5
 
     /** 目录缓存有效期：面板会被反复打开，太短会反复扫全量 provider。 */
@@ -230,7 +235,11 @@ object LockScreenThirdPartyWidgets : YukiBaseHooker() {
             systemUiClassLoader = hostClassLoader
             hookAppWidgetHostView()
             hookDoubleClickSleep(hostClassLoader)
-            mainHandler.post { hostApplication?.let { ensureConfigureReceiver(it) } }
+            // 配置广播接收器注册投到主线程，异常只记日志不影响该 hooker 其余 hook
+            mainHandler.post {
+                runCatching { hostApplication?.let { ensureConfigureReceiver(it) } }
+                    .onFailure { YLog.error("$TAG: ensureConfigureReceiver failed", it) }
+            }
         } else if (pkg == WALLPAPERS_PKG) {
             // 插件只由壁纸进程加载，SystemUI 进程没有 StylePluginContainer，不需要挂这个 hook
             hookPluginClassLoader(pkg)
@@ -338,24 +347,35 @@ object LockScreenThirdPartyWidgets : YukiBaseHooker() {
                     parameterCount = 1
                 }?.intercept {
                     val result = proceed()
-                    // 入参是宿主包装插件实例的代理对象，插件实例就在它的字段里
-                    val proxy = args[0]
-                    var loader: ClassLoader? = null
-                    if (proxy != null) {
-                        for (field in proxy.asResolver().field { superclass() }) {
-                            val value = field.of(proxy).getQuietly() ?: continue
-                            val candidate = value.javaClass.classLoader ?: continue
-                            // 同一个容器基类也装其它插件（例如时钟），只认能加载小组件插件入口类的 loader
-                            if (runCatching {
-                                    "com.oplus.keyguard.style.widgets.container.KeyguardStyleWidgetsPlugin".toClass(candidate)
-                                }.isSuccess
-                            ) {
-                                loader = candidate
-                                break
+                    // 运行期回调：扫描与投递都包 runCatching，异常只记日志，不让宿主加载插件的流程中断
+                    runCatching {
+                        // 入参是宿主包装插件实例的代理对象，插件实例就在它的字段里
+                        val proxy = args[0]
+                        var loader: ClassLoader? = null
+                        if (proxy != null) {
+                            for (field in proxy.asResolver().field { superclass() }) {
+                                // 该作用域已把实例绑到 proxy，copy 后重新绑定，避免重复 of() 抛异常
+                                val value = field.copy().of(proxy).getQuietly() ?: continue
+                                val candidate = value.javaClass.classLoader ?: continue
+                                // 同一个容器基类也装其它插件（例如时钟），只认能加载小组件插件入口类的 loader
+                                if (runCatching {
+                                        "com.oplus.keyguard.style.widgets.container.KeyguardStyleWidgetsPlugin".toClass(candidate)
+                                    }.isSuccess
+                                ) {
+                                    loader = candidate
+                                    break
+                                }
                             }
                         }
-                    }
-                    loader?.let { mainHandler.post { hookKeyguardStyleWidgetPlugin(it, pkg) } }
+                        // 转投主线程，让宿主先完成本次插件加载，下一轮 Looper 再装插件侧 hook
+                        loader?.let {
+                            mainHandler.post {
+                                runCatching { hookKeyguardStyleWidgetPlugin(it, pkg) }.onFailure { e ->
+                                    YLog.error("$TAG: hookKeyguardStyleWidgetPlugin failed", e)
+                                }
+                            }
+                        }
+                    }.onFailure { YLog.error("$TAG: setPluginInstance hook failed", it) }
                     result
                 }
             }
@@ -413,7 +433,7 @@ object LockScreenThirdPartyWidgets : YukiBaseHooker() {
             // 找接受两参回调的 initData：回调接口按结构识别，不写死类名
             val initData =
                 "com.oplus.keyguard.style.widgets.container.controller.InstantCardController"
-                    .toClass(cl).resolve().firstMethodOrNull {
+                    .toClassOrNull(cl)?.resolve()?.firstMethodOrNull {
                         name = "initData"
                         parameters { params -> params.any { isCallbackType(it, 2) } }
                     } ?: return false
@@ -455,23 +475,24 @@ object LockScreenThirdPartyWidgets : YukiBaseHooker() {
      */
     private fun hookLoadSingleView(cl: ClassLoader, pkg: String): Boolean {
         return runCatching {
-            val cardConfigClass = "pantanal.app.bean.CardConfigInfo".toClass(cl)
+            val cardConfigClass = "pantanal.app.bean.CardConfigInfo".toClassOrNull(cl)
+                ?: return false
             val intType = java.lang.Integer.TYPE
             // 卡片视图类：构造器首参是 View、第三参是 url，其余都是 int
             val widgetCtor =
-                "com.oplus.keyguard.style.widgets.container.data.InstantCardWidget".toClass(cl)
-                    .resolve().constructor {
+                "com.oplus.keyguard.style.widgets.container.data.InstantCardWidget"
+                    .toClassOrNull(cl)?.resolve()?.constructor {
                         parameters { types ->
                             types.size > 3 &&
                                     types[0] == classOf<View>() &&
                                     types[2] == classOf<String>() &&
                                     types.drop(3).all { it == intType }
                         }
-                    }.firstOrNull() ?: return false
+                    }?.firstOrNull() ?: return false
 
             // 加载入口：参数里同时带卡片数据和两参回调的那个方法
             val load = "com.oplus.keyguard.style.widgets.container.controller.InstantCardController"
-                .toClass(cl).resolve().firstMethodOrNull {
+                .toClassOrNull(cl)?.resolve()?.firstMethodOrNull {
                     name = "loadSingleView"
                     parameters { params ->
                         params.any { it isSubclassOf cardConfigClass } &&
@@ -569,10 +590,14 @@ object LockScreenThirdPartyWidgets : YukiBaseHooker() {
     private fun hookPickerCardClick(cl: ClassLoader) {
         runCatching {
             val cardClass =
-                "com.oplus.keyguard.style.widgets.cardcenter.data.CardItemData".toClass(cl)
+                "com.oplus.keyguard.style.widgets.cardcenter.data.CardItemData".toClassOrNull(cl)
+                    ?: run {
+                        YLog.warn("$TAG: CardItemData not found, picker click uncaptured")
+                        return
+                    }
             val bind =
                 "com.oplus.keyguard.style.widgets.cardcenter.view.CardCenterCardContainer"
-                    .toClass(cl).resolve().firstMethodOrNull {
+                    .toClassOrNull(cl)?.resolve()?.firstMethodOrNull {
                         name = "initInstantCardView"
                         parameters { params ->
                             params.any { it isSubclassOf cardClass } &&
@@ -647,7 +672,11 @@ object LockScreenThirdPartyWidgets : YukiBaseHooker() {
      */
     private fun hookRenamedCardLoad(bridge: DexKitBridge, cl: ClassLoader, pkg: String) {
         val intType = Integer.TYPE
-        val cardConfigClass = "pantanal.app.bean.CardConfigInfo".toClass(cl)
+        val cardConfigClass = "pantanal.app.bean.CardConfigInfo".toClassOrNull(cl)
+            ?: run {
+                YLog.error("$TAG: CardConfigInfo not found, renamed load locate skipped")
+                return
+            }
         val cardConfigName = cardConfigClass.name
 
         // 按签名找单卡加载入口：9 个参数，具体类型见 isRenamedLoadParams
@@ -658,13 +687,14 @@ object LockScreenThirdPartyWidgets : YukiBaseHooker() {
                         classOf<Context>(), null, cardConfigClass, null, null, null, null, null, null
                     )
                 }
-            }.singleOrNull { isRenamedLoadParams(it.paramTypeNames, cardConfigName) }
+            }.checkDataList("$TAG renamed card loader", onlyOne = false)
+                .singleOrNull { isRenamedLoadParams(it.paramTypeNames, cardConfigName) }
         }.getOrNull() ?: run {
             YLog.warn("$TAG: renamed card loader not found, load path stays unhooked")
             return
         }
         // 用 DexKit 给的方法名在运行期类里取回方法句柄
-        val load = loadHit.className.toClass(cl).resolve().firstMethodOrNull {
+        val load = loadHit.className.toClassOrNull(cl)?.resolve()?.firstMethodOrNull {
             name = loadHit.methodName
             parameterCount = 9
         } ?: return
@@ -678,7 +708,7 @@ object LockScreenThirdPartyWidgets : YukiBaseHooker() {
                     name("<init>")
                     paramTypes(null, classOf<String>(), null, null)
                 }
-            }
+            }.checkDataList("$TAG renamed card widget ctor", onlyOne = false)
         }.getOrElse {
             YLog.warn("$TAG: card widget class not found")
             return
@@ -689,7 +719,7 @@ object LockScreenThirdPartyWidgets : YukiBaseHooker() {
             if (canonicalTypeName(hit.paramTypeNames[1]) != "java.lang.String") continue
             if (canonicalTypeName(hit.paramTypeNames[2]) != "int") continue
             if (canonicalTypeName(hit.paramTypeNames[3]) != "int") continue
-            val clazz = runCatching { hit.className.toClass(cl) }.getOrNull() ?: continue
+            val clazz = hit.className.toClassOrNull(cl) ?: continue
             val ctor = clazz.resolve().constructor {
                 parameters { types ->
                     types.size == 4 && types[1] == classOf<String>() &&
@@ -766,7 +796,8 @@ object LockScreenThirdPartyWidgets : YukiBaseHooker() {
                     name("<init>")
                     paramTypes(classOf<Int>(), classOf<String>(), null, null, null, classOf<Int>())
                 }
-            }.singleOrNull { hit ->
+            }.checkDataList("$TAG renamed grid item ctor", onlyOne = false)
+                .singleOrNull { hit ->
                 hit.paramTypeNames.size == 6 &&
                         hit.paramTypeNames.none { canonicalTypeName(it).startsWith("[") }
             }
@@ -774,7 +805,10 @@ object LockScreenThirdPartyWidgets : YukiBaseHooker() {
             YLog.warn("$TAG: renamed grid item class not found")
             return
         }
-        val itemClass = itemHit.className.toClass(cl)
+        val itemClass = itemHit.className.toClassOrNull(cl) ?: run {
+            YLog.warn("$TAG: renamed grid item class not found")
+            return
+        }
         val itemCtor = itemClass.resolve().constructor {
             parameters { types ->
                 types.size == 6 && types[0] == classOf<Int>() && types[1] == classOf<String>()
@@ -808,22 +842,25 @@ object LockScreenThirdPartyWidgets : YukiBaseHooker() {
         val adapterHit = runCatching {
             bridge.findClass {
                 matcher { addMethod { name("getItemViewType"); paramTypes(classOf<Int>()) } }
-            }
+            }.checkDataList("$TAG renamed grid adapter", onlyOne = false)
         }.getOrNull()?.firstOrNull { data ->
             data.findMethod { matcher { paramTypes(classOf<ArrayList<*>>()) } }
+                .checkDataList("$TAG renamed grid adapter setItems", onlyOne = false)
                 .any { canonicalTypeName(it.returnTypeName) == "void" }
         } ?: run {
             YLog.warn("$TAG: renamed grid adapter not found")
             return
         }
         val setItemsHit = adapterHit.findMethod { matcher { paramTypes(classOf<ArrayList<*>>()) } }
+            .checkDataList("$TAG renamed grid adapter setItems", onlyOne = false)
             .singleOrNull { canonicalTypeName(it.returnTypeName) == "void" } ?: return
-        val adapterClass = adapterHit.name.toClass(cl)
+        val adapterClass = adapterHit.name.toClassOrNull(cl) ?: return
         val setItems = adapterClass.resolve().firstMethodOrNull {
             name = setItemsHit.methodName
             parameters { params -> params.size == 1 && params[0] == classOf<ArrayList<*>>() }
         } ?: return
 
+        /** 按插件条目类的构造器拼一条合成条目：固定 viewType=1、id 前缀 lt-widget、行号与跨度由参数给出。 */
         fun createItem(url: String, row: Int, col: Int, rowSpan: Int, colSpan: Int): Any {
             // viewType=1 表示即时卡片；id 带固定前缀；位置 / 跨度 / 描述按参数填
             val typeId = syntheticTypeId(url)
@@ -927,8 +964,16 @@ object LockScreenThirdPartyWidgets : YukiBaseHooker() {
      *
      * 卡片数据类由插件自己提供，各版本字段不保证一致，所以统一按缺省值处理。
      */
-    private fun pluginPropOrNull(item: Any, getter: String): Any? =
-        runCatching { item.asResolver().firstMethod { name = getter }.invoke() }.getOrNull()
+    private fun pluginPropOrNull(item: Any, getter: String): Any? {
+        val method = item.asResolver().firstMethodOrNull { name = getter }
+        if (method == null) {
+            YLog.debug("$TAG: plugin property $getter not found")
+            return null
+        }
+        return runCatching { method.invoke() }
+            .onFailure { YLog.debug("$TAG: plugin property $getter read failed", it) }
+            .getOrNull()
+    }
 
     /**
      * 声明参数里第一个满足条件的下标，找不到返回 -1。
@@ -1318,33 +1363,46 @@ object LockScreenThirdPartyWidgets : YukiBaseHooker() {
      */
     private fun createInteractionHandlerProxy(): Any? {
         return runCatching {
-            val handlerInterface = "android.widget.RemoteViews\$InteractionHandler".toClass()
+            val handlerInterface = "android.widget.RemoteViews\$InteractionHandler".toClassOrNull()
+            if (handlerInterface == null) {
+                YLog.error("$TAG: RemoteViews.InteractionHandler not found, skip click proxy")
+                return@runCatching null
+            }
             Proxy.newProxyInstance(
                 handlerInterface.classLoader,
                 arrayOf(handlerInterface)
             ) { _, method, args ->
-                // 只接管 onInteraction：带 PendingIntent 时交给自己的点击处理，其它返回 false 走默认
-                if (method.name == "onInteraction" && args != null && args.size >= 3) {
-                    val view = args[0] as? View
-                    val pendingIntent = args[1] as? PendingIntent
-                    if (pendingIntent != null) {
-                        handleWidgetClick(view, pendingIntent, args[2])
-                        return@newProxyInstance true
+                // 代理方法由宿主调用：异常只记日志并返回 false，让点击回退宿主默认处理
+                runCatching {
+                    // 只接管 onInteraction：带 PendingIntent 时交给自己的点击处理，其它返回 false 走默认
+                    if (method.name == "onInteraction" && args != null && args.size >= 3) {
+                        val view = args[0] as? View
+                        val pendingIntent = args[1] as? PendingIntent
+                        if (pendingIntent != null) {
+                            handleWidgetClick(view, pendingIntent, args[2])
+                            return@runCatching true
+                        }
                     }
-                }
-                false
+                    false
+                }.onFailure { YLog.error("$TAG: InteractionHandler proxy failed", it) }
+                    .getOrDefault(false)
             }
-        }.getOrNull()
+        }.onFailure { YLog.error("$TAG: createInteractionHandlerProxy failed", it) }.getOrNull()
     }
 
     /** 给单个 host view 挂上点击代理（AppWidgetHostView#setInteractionHandler 是隐藏 API）。 */
     private fun attachInteractionHandler(hostView: AppWidgetHostView) {
         runCatching {
             val proxy = createInteractionHandlerProxy() ?: return
-            AppWidgetHostView::class.resolve().firstMethod { name = "setInteractionHandler" }
-                .of(hostView)
-                .invoke(proxy)
-        }
+            // 运行期找不到隐藏 API 时只记日志跳过，点击交给宿主默认处理
+            val setter = AppWidgetHostView::class.resolve()
+                .firstMethodOrNull { name = "setInteractionHandler" }
+            if (setter == null) {
+                YLog.error("$TAG: AppWidgetHostView.setInteractionHandler not found, skip")
+                return
+            }
+            setter.of(hostView).invoke(proxy)
+        }.onFailure { YLog.error("$TAG: attachInteractionHandler failed", it) }
     }
 
     /**
@@ -1357,22 +1415,28 @@ object LockScreenThirdPartyWidgets : YukiBaseHooker() {
         // 先从响应对象要 launchOptions（RemoteViews 起 PendingIntent 时需要）
         val launchOptions = if (view != null && response != null) {
             runCatching {
-                response.asResolver().firstMethod {
+                // 响应对象由 RemoteViews 生成，方法缺失时按没有 launchOptions 处理
+                response.asResolver().firstMethodOrNull {
                     name = "getLaunchOptions"
                     parameters(View::class)
-                }.invoke(view) as? Pair<*, *>
-            }.getOrNull()
+                }?.invoke(view) as? Pair<*, *>
+            }.onFailure { YLog.error("$TAG: getLaunchOptions failed", it) }.getOrNull()
         } else null
 
         // 真正执行点击：优先带 launchOptions 走 RemoteViews.startPendingIntent，起不来就直接 send()
         val fireAction = Runnable {
             val started = view != null && launchOptions != null && runCatching {
-                RemoteViews::class.resolve().firstMethod {
+                val startPendingIntent = RemoteViews::class.resolve().firstMethodOrNull {
                     name = "startPendingIntent"
                     parameters(View::class, PendingIntent::class, Pair::class)
-                }.invoke(view, pendingIntent, launchOptions) as? Boolean
+                }
+                if (startPendingIntent == null) {
+                    YLog.error("$TAG: RemoteViews.startPendingIntent not found, send directly")
+                    false
+                } else startPendingIntent.invoke(view, pendingIntent, launchOptions) as? Boolean == true
             }.getOrNull() == true
             if (!started) runCatching { pendingIntent.send() }
+                .onFailure { YLog.error("$TAG: pendingIntent.send failed", it) }
         }
 
         // 不需要收 keyguard 的直接执行
@@ -1390,21 +1454,27 @@ object LockScreenThirdPartyWidgets : YukiBaseHooker() {
                     fillIn.action != null ||
                             fillIn.data != null ||
                             fillIn.component != null ||
-                            (fillIn.extras != null && !fillIn.extras!!.isEmpty)
+                            fillIn.extras?.isEmpty == false
                     )
             if (pendingIntent.isActivity && !hasRealFillIn) {
                 val sent = runCatching {
-                    starter.asResolver().firstMethod {
+                    val startDismissing = starter.asResolver().firstMethodOrNull {
                         name = "startPendingIntentDismissingKeyguard"
                         parameters(PendingIntent::class)
-                    }.invoke(pendingIntent)
-                    true
+                    }
+                    if (startDismissing == null) {
+                        YLog.error("$TAG: startPendingIntentDismissingKeyguard not found")
+                        false
+                    } else {
+                        startDismissing.invoke(pendingIntent)
+                        true
+                    }
                 }.getOrDefault(false)
                 if (sent) return
             }
             // 改用 executeRunnableDismissingKeyguard 在收 keyguard 的同时执行动作
             val dispatched = runCatching {
-                starter.asResolver().firstMethod {
+                val executeDismissing = starter.asResolver().firstMethodOrNull {
                     name = "executeRunnableDismissingKeyguard"
                     parameters(
                         Runnable::class,
@@ -1413,8 +1483,14 @@ object LockScreenThirdPartyWidgets : YukiBaseHooker() {
                         java.lang.Boolean.TYPE,
                         java.lang.Boolean.TYPE,
                     )
-                }.invoke(fireAction, null, true, true, false)
-                true
+                }
+                if (executeDismissing == null) {
+                    YLog.error("$TAG: executeRunnableDismissingKeyguard not found")
+                    false
+                } else {
+                    executeDismissing.invoke(fireAction, null, true, true, false)
+                    true
+                }
             }.getOrDefault(false)
             if (dispatched) return
         }
@@ -1433,10 +1509,13 @@ object LockScreenThirdPartyWidgets : YukiBaseHooker() {
         if (pendingIntent.isActivity) return true
         if (pendingIntent.isService || pendingIntent.isForegroundService) return false
         if (pendingIntent.isBroadcast) {
-            val intent = runCatching {
-                PendingIntent::class.resolve().firstMethod { name = "getIntent" }.of(pendingIntent)
-                    .invoke() as? Intent
-            }.getOrNull() ?: return true
+            val getIntent = PendingIntent::class.resolve().firstMethodOrNull { name = "getIntent" }
+            if (getIntent == null) {
+                YLog.error("$TAG: PendingIntent.getIntent not found, dismiss keyguard")
+                return true
+            }
+            val intent = runCatching { getIntent.of(pendingIntent).invoke() as? Intent }
+                .getOrNull() ?: return true
             val action = intent.action.orEmpty().lowercase()
             val cmp = intent.component?.className.orEmpty().lowercase()
             return cmp.contains("glance") || cmp.contains("trampoline") ||
@@ -1451,21 +1530,29 @@ object LockScreenThirdPartyWidgets : YukiBaseHooker() {
     private fun getActivityStarter(): Any? {
         val cl = systemUiClassLoader ?: return null
         return runCatching {
-            val dependencyClass = "com.android.systemui.Dependency".toClass(cl)
-            val starterClass = "com.android.systemui.plugins.ActivityStarter".toClass(cl)
+            val dependencyClass = "com.android.systemui.Dependency".toClassOrNull(cl)
+            val starterClass = "com.android.systemui.plugins.ActivityStarter".toClassOrNull(cl)
+            if (dependencyClass == null || starterClass == null) {
+                YLog.error("$TAG: Dependency or ActivityStarter not found, fallback to PendingIntent")
+                return@runCatching null
+            }
             // 新版本有静态 get(Class)，老版本只能从 sDependency 拿依赖
             runCatching {
-                dependencyClass.resolve().firstMethod { name = "get"; parameters(Class::class) }
-                    .invoke(starterClass)
+                dependencyClass.resolve().firstMethodOrNull {
+                    name = "get"; parameters(Class::class)
+                }?.invoke(starterClass)
             }.getOrNull() ?: run {
-                val sDependency =
-                    dependencyClass.resolve().firstField { name = "sDependency" }.get<Any>()
-                sDependency?.asResolver()?.firstMethod {
+                val sDependency = dependencyClass.resolve()
+                    .firstFieldOrNull { name = "sDependency" }?.get<Any>()
+                if (sDependency == null) {
+                    YLog.error("$TAG: Dependency.sDependency not found, fallback to PendingIntent")
+                    null
+                } else sDependency.asResolver().firstMethodOrNull {
                     name = "getDependencyInner"
                     parameters(classOf<Any>())
                 }?.invoke(starterClass)
             }
-        }.getOrNull()
+        }.onFailure { YLog.error("$TAG: getActivityStarter failed", it) }.getOrNull()
     }
 
     /**
@@ -1521,11 +1608,16 @@ object LockScreenThirdPartyWidgets : YukiBaseHooker() {
             if (configureReceiverRegistered) return
             runCatching {
                 val receiver = object : BroadcastReceiver() {
+                    /** 处理 SystemUI 侧的配置广播：取出槽位与 provider 后打开配置页，异常只记日志。 */
                     override fun onReceive(context: Context, intent: Intent) {
-                        val slotKey = intent.getStringExtra(EXTRA_SLOT_KEY) ?: return
-                        val providerStr = intent.getStringExtra(EXTRA_PROVIDER) ?: return
-                        val comp = ComponentName.unflattenFromString(providerStr) ?: return
-                        handleConfigureRequest(appCtx, slotKey, comp)
+                        // 接收器回调由宿主进程调度，异常只记日志，不能让它逃逸导致宿主崩溃
+                        runCatching {
+                            val slotKey = intent.getStringExtra(EXTRA_SLOT_KEY) ?: return@runCatching
+                            val providerStr = intent.getStringExtra(EXTRA_PROVIDER) ?: return@runCatching
+                            val comp = ComponentName.unflattenFromString(providerStr)
+                                ?: return@runCatching
+                            handleConfigureRequest(appCtx, slotKey, comp)
+                        }.onFailure { YLog.error("$TAG: configure broadcast failed", it) }
                     }
                 }
                 appCtx.registerReceiver(
@@ -1534,7 +1626,7 @@ object LockScreenThirdPartyWidgets : YukiBaseHooker() {
                     Context.RECEIVER_EXPORTED
                 )
                 configureReceiverRegistered = true
-            }
+            }.onFailure { YLog.error("$TAG: register configure receiver failed", it) }
         }
     }
 
@@ -1570,8 +1662,12 @@ object LockScreenThirdPartyWidgets : YukiBaseHooker() {
     private fun launchConfigureViaIntentSender(appCtx: Context, widgetId: Int) {
         runCatching {
             // 拿 AppWidgetHost 的服务端 Binder，再用它造配置授权用的 IntentSender
-            val service =
-                AppWidgetHost::class.resolve().firstField { name = "sService" }.get<Any>() ?: return
+            val service = AppWidgetHost::class.resolve()
+                .firstFieldOrNull { name = "sService" }?.get<Any>()
+            if (service == null) {
+                YLog.error("$TAG: AppWidgetHost.sService not found, skip configure IntentSender")
+                return
+            }
             val createSender = service.asResolver().firstMethodOrNull {
                 name = "createAppWidgetConfigIntentSender"
             } ?: return
@@ -1651,7 +1747,11 @@ object LockScreenThirdPartyWidgets : YukiBaseHooker() {
         }
 
         // 卡片数据类 + 带默认参数的构造器（倒数三个参数依次是 -1、mask、DefaultConstructorMarker）
-        val cardClass = "pantanal.app.bean.CardConfigInfo".toClass(cl)
+        val cardClass = "pantanal.app.bean.CardConfigInfo".toClassOrNull(cl)
+        if (cardClass == null) {
+            YLog.error("$TAG: CardConfigInfo not found, skip synthetic cards")
+            return emptyList()
+        }
         val defaultCtor = cardClass.resolve().constructor {
             parameters { types ->
                 types.size > 3 &&
@@ -1839,9 +1939,13 @@ object LockScreenThirdPartyWidgets : YukiBaseHooker() {
                 if (info.previewLayout != 0) {
                     val delayMs = 220L + (previewStaggerCounter.getAndIncrement() % 8) * 35L
                     previewExecutor.execute {
+                        // 后台任务：任何异常都只记日志，不能让线程池任务把异常吞掉或影响后续任务
+                        runCatching {
                         // 先在后台线程把目标包资源解析好，主线程第一次 apply RemoteViews 时不用现等
                         runCatching { ctx.createPackageContext(pkg, 0).resources }
                         mainHandler.postDelayed({
+                            // 主线程延时任务同样包 runCatching，异常不能逃逸到宿主 Looper
+                            runCatching {
                             if (!container.isAttachedToWindow) return@postDelayed
                             // 延时期间别的卡片可能已经渲染好同键预览，直接复用
                             val existing = previewCache[cacheKey]
@@ -1914,11 +2018,14 @@ object LockScreenThirdPartyWidgets : YukiBaseHooker() {
                             } else {
                                 failedPreviewKeys.add(cacheKey)
                             }
+                            }.onFailure { YLog.error("$TAG: deferred preview apply failed", it) }
                         }, delayMs)
+                        }.onFailure { YLog.error("$TAG: preview prewarm failed", it) }
                     }
                 // 没有 previewLayout 但有 previewImage：后台加载并缩放成位图
                 } else if (info.previewImage != 0) {
                     previewExecutor.execute {
+                        runCatching {
                         val bmp = runCatching {
                             val d = info.loadPreviewImage(ctx, 0) ?: return@runCatching null
                             val iw = d.intrinsicWidth
@@ -1944,16 +2051,19 @@ object LockScreenThirdPartyWidgets : YukiBaseHooker() {
                         if (bmp != null) {
                             previewCache[cacheKey] = bmp
                             mainHandler.post {
-                                imageView.layoutParams = FrameLayout.LayoutParams(
-                                    ViewGroup.LayoutParams.MATCH_PARENT,
-                                    ViewGroup.LayoutParams.MATCH_PARENT,
-                                )
-                                imageView.scaleType = ImageView.ScaleType.FIT_CENTER
-                                imageView.setImageBitmap(bmp)
+                                runCatching {
+                                    imageView.layoutParams = FrameLayout.LayoutParams(
+                                        ViewGroup.LayoutParams.MATCH_PARENT,
+                                        ViewGroup.LayoutParams.MATCH_PARENT,
+                                    )
+                                    imageView.scaleType = ImageView.ScaleType.FIT_CENTER
+                                    imageView.setImageBitmap(bmp)
+                                }.onFailure { YLog.error("$TAG: apply preview image failed", it) }
                             }
                         } else {
                             failedPreviewKeys.add(cacheKey)
                         }
+                        }.onFailure { YLog.error("$TAG: preview image task failed", it) }
                     }
                 }
             }
@@ -1964,11 +2074,16 @@ object LockScreenThirdPartyWidgets : YukiBaseHooker() {
             startPreviewLoad()
         } else {
             container.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                /** 容器挂到窗口后开始加载预览，并移除当前监听避免重复触发。 */
                 override fun onViewAttachedToWindow(v: View) {
-                    v.removeOnAttachStateChangeListener(this)
-                    startPreviewLoad()
+                    // 宿主视图生命周期回调：异常只记日志，不能抛回宿主
+                    runCatching {
+                        v.removeOnAttachStateChangeListener(this)
+                        startPreviewLoad()
+                    }.onFailure { YLog.error("$TAG: start preview load failed", it) }
                 }
 
+                /** 容器从窗口移除时无需处理，预览任务自身会检查附着状态。 */
                 override fun onViewDetachedFromWindow(v: View) {}
             })
         }
@@ -1987,6 +2102,7 @@ object LockScreenThirdPartyWidgets : YukiBaseHooker() {
             appWidgetHost?.let { return it }
             // 自定义 onCreateView：新造的 host view 都纳入托管，后面才认得出它
             val host = object : AppWidgetHost(appCtx, HOST_ID) {
+                /** 宿主创建 widget 视图时把新 view 纳入托管，后续才能识别并抹平圆角。 */
                 override fun onCreateView(
                     context: Context,
                     appWidgetId: Int,
@@ -1999,11 +2115,15 @@ object LockScreenThirdPartyWidgets : YukiBaseHooker() {
             }
             // 给 host 挂全局点击代理（原生默认会把 widget 点击吃掉）
             runCatching {
-                createInteractionHandlerProxy()?.let {
-                    AppWidgetHost::class.resolve().firstField { name = "mInteractionHandler" }
-                        .of(host).set(it)
+                val proxy = createInteractionHandlerProxy() ?: return@runCatching
+                val field = AppWidgetHost::class.resolve()
+                    .firstFieldOrNull { name = "mInteractionHandler" }
+                if (field == null) {
+                    YLog.error("$TAG: AppWidgetHost.mInteractionHandler not found")
+                    return@runCatching
                 }
-            }
+                field.of(host).set(proxy)
+            }.onFailure { YLog.error("$TAG: attach host interaction handler failed", it) }
             // 与系统现存 widget id 对账：落盘表里已失效的槽位删掉
             runCatching {
                 val activeIds = host.appWidgetIds.toHashSet()
