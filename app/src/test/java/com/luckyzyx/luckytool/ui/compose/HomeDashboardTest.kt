@@ -179,18 +179,28 @@ class HomeDashboardTest {
     }
 
     @Test
-    fun `build type badge stays on one line at default font scale on narrow screens`() {
+    fun `build type badge sits after module status and long version stays on one line on narrow screens`() {
         for (mode in UiMode.entries) {
             for (buildType in listOf("DEBUG", "RELEASE")) {
-                HomeHost(mode, ColorMode.LIGHT, width = 720, fontScale = 1f).use { h ->
-                    h.data = sample.copy(buildType = buildType)
-                    h.ui.advance()
-                    val version = "${h.ui.activity.getString(R.string.version)}: 1.3.5_beta (22848)"
-                    val badge = requireNotNull(h.ui.textNode(buildType)) { "Missing $buildType badge in $mode" }
-                    // 100% 字体缩放下，360dp 窄屏的版本行与行尾构建类型徽标都不应折行。
-                    assertEquals(1, h.layout(version).lineCount)
-                    assertEquals(1, h.layout(buildType).lineCount)
-                    assertTrue(badge.boundsInRoot.right <= 720f)
+                for (moduleVersion in listOf("1.3.5_beta (22848)", "1.3.5_beta_ci2612051454 (24512)")) {
+                    HomeHost(mode, ColorMode.LIGHT, width = 720, fontScale = 1f).use { h ->
+                        h.data = sample.copy(moduleVersion = moduleVersion, buildType = buildType)
+                        h.ui.advance()
+                        val status = h.ui.activity.getString(R.string.module_isactivated)
+                        val version = "${h.ui.activity.getString(R.string.version)}: $moduleVersion"
+                        val versionNode = h.ui.textNode(version)!!
+                        val statusNode = requireNotNull(h.ui.textNode(status)) { "Missing $status in $mode" }
+                        val badge = requireNotNull(h.ui.textNode(buildType)) { "Missing $buildType badge in $mode" }
+                        // 100% 字体缩放下，360dp 窄屏的本地与 CI 版本行都不应折行；徽标在模块状态文字之后同一行。
+                        assertEquals(1, h.layout(version).lineCount)
+                        assertEquals(1, h.layout(buildType).lineCount)
+                        assertTrue(badge.boundsInRoot.right <= 720f)
+                        assertTrue(badge.boundsInRoot.left >= statusNode.boundsInRoot.right)
+                        assertTrue(badge.boundsInRoot.bottom > statusNode.boundsInRoot.top)
+                        assertTrue(badge.boundsInRoot.top < statusNode.boundsInRoot.bottom)
+                        // 徽标随模块状态行位于版本行上方，版本行不再与徽标共用一行。
+                        assertTrue(badge.boundsInRoot.bottom <= versionNode.boundsInRoot.top)
+                    }
                 }
             }
         }

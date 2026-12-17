@@ -98,7 +98,7 @@ internal data class HomeDashboardState(
     val moduleActive: Boolean,
     /** 当前模块版本号文本，展示在状态卡版本行。 */
     val moduleVersion: String,
-    /** 当前构建类型（DEBUG / RELEASE），为空时不显示徽标。 */
+    /** 当前构建类型（DEBUG / RELEASE），展示在状态卡模块状态标题行尾，为空时不显示徽标。 */
     val buildType: String? = null,
     /** 宿主 Root 方案查询结果原文（「标题：值」），未取到时为 null。 */
     val rootVersion: String? = null,
@@ -215,7 +215,7 @@ internal fun HomeDashboard(
 }
 
 /**
- * 模块状态卡：展示启用状态、模块版本（含构建类型徽标）与 Root/Xposed 运行时信息。
+ * 模块状态卡：展示启用状态（含行尾的构建类型徽标）、模块版本与 Root/Xposed 运行时信息。
  *
  * COUI 线没有语义容器阶，启用态只提亮标题与图标；Material 线启用态用 primaryContainer 底色。
  * 长按（`onLongClick` 非空时）转发给调用方。
@@ -258,23 +258,16 @@ private fun HomeStatusCard(state: HomeDashboardState, colors: HomeColors, onLong
                     modifier = Modifier.weight(1f).semantics { heading() },
                     style = statusStyle,
                 )
-            }
-            Spacer(Modifier.height(2.dp))
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                HomeText(
-                    "${stringResource(R.string.version)}: ${state.moduleVersion}",
-                    HomeTextRole.Body,
-                    secondary,
-                    modifier = Modifier.weight(1f),
-                    style = lineStyle,
-                )
-                // 版本号独占剩余宽度，构建类型做成行尾单行徽标，默认缩放下不会因拼接而换行。
+                // 状态标题独占剩余宽度，构建类型徽标排在标题行尾且保持单行，状态文案较短不与徽标争抢宽度。
                 state.buildType?.let { HomeBuildTypeBadge(it, colors) }
             }
+            Spacer(Modifier.height(2.dp))
+            HomeText(
+                "${stringResource(R.string.version)}: ${state.moduleVersion}",
+                HomeTextRole.Body,
+                secondary,
+                style = lineStyle,
+            )
             if (!state.moduleActive) {
                 Spacer(Modifier.height(2.dp))
                 HomeText(
@@ -303,9 +296,9 @@ private fun HomeStatusCard(state: HomeDashboardState, colors: HomeColors, onLong
 }
 
 /**
- * 状态卡版本行尾的构建类型徽标。
+ * 状态卡模块状态标题行尾的构建类型徽标。
  *
- * 单行胶囊、宽度随内容收缩；放在版本文字右侧，版本号过长时只压缩左侧文字，徽标不换行不截断。
+ * 单行胶囊、宽度随内容收缩；排在“模块已激活 / 模块未激活”文字之后，不换行不截断。
  */
 @Composable
 private fun HomeBuildTypeBadge(text: String, colors: HomeColors) {
