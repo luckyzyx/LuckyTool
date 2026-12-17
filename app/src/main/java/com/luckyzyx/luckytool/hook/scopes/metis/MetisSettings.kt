@@ -11,11 +11,17 @@ import com.luckyzyx.luckytool.utils.ModulePrefs
  * 所以这里的读取方法都要传入当前 hooker 实例（PackageParam），不要提前缓存成常量。
  */
 object MetisSettings {
+    /** 卡片点击重定向总开关的偏好键 */
     const val KEY_REDIRECT_ENABLED = "metis_redirect_enabled"
+    /** 目标浏览器包名的偏好键 */
     const val KEY_TARGET_BROWSER = "metis_target_browser"
+    /** 协议卡重定向规则的偏好键 */
     const val KEY_RULE_PROTOCOL = "metis_rule_protocol"
+    /** 文本搜索卡重定向规则的偏好键 */
     const val KEY_RULE_TEXT_SEARCH = "metis_rule_text_search"
+    /** 内置浏览器 http 卡片重定向规则的偏好键 */
     const val KEY_RULE_HEYTAP_HTTP = "metis_rule_heytap_http"
+    /** 其他浏览器卡片重定向规则的偏好键 */
     const val KEY_RULE_BROWSER_CARD = "metis_rule_browser_card"
 
     /** 卡片点击重定向总开关（装载开关） */
@@ -26,12 +32,15 @@ object MetisSettings {
     fun targetBrowser(param: PackageParam): String =
         param.preferences(ModulePrefs).getString(KEY_TARGET_BROWSER, "").orEmpty().trim()
 
+    /** 协议卡规则开关，默认开启。 */
     fun ruleProtocol(param: PackageParam): Boolean =
         param.preferences(ModulePrefs).getBoolean(KEY_RULE_PROTOCOL, true)
 
+    /** 文本搜索卡规则开关，默认开启。 */
     fun ruleTextSearch(param: PackageParam): Boolean =
         param.preferences(ModulePrefs).getBoolean(KEY_RULE_TEXT_SEARCH, true)
 
+    /** 内置浏览器 http 卡片规则开关，默认开启。 */
     fun ruleHeytapHttp(param: PackageParam): Boolean =
         param.preferences(ModulePrefs).getBoolean(KEY_RULE_HEYTAP_HTTP, true)
 

@@ -11,11 +11,13 @@ import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClassOrNull
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.highcapable.yukihookapi.hook.factory.injectModuleResources
+import com.highcapable.yukihookapi.hook.log.YLog
 import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.hook.scopes.smartsidebar.EnableRunInBackground.FALLBACK_TOOLS
 import com.luckyzyx.luckytool.hook.scopes.smartsidebar.EnableRunInBackground.TOOL_PACKAGE
 import com.luckyzyx.luckytool.hook.scopes.smartsidebar.EnableRunInBackground.isTarget
 import com.luckyzyx.luckytool.utils.DexkitUtils
+import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
 import com.luckyzyx.luckytool.utils.IntentUtils
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.getOSVersionCode
@@ -45,36 +47,52 @@ import org.luckypray.dexkit.DexKitBridge
  */
 object EnableRunInBackground : YukiBaseHooker() {
 
+    /** 侧边栏工具类的包名前缀，用于拼出被借工具的完整类名与过滤 dex 覆写统计结果 */
     private const val TOOL_PACKAGE =
         "com.oplus.smartsidebar.panelview.edgepanel.data.entrybeans.models.tools."
 
+    /** 用户选择被借工具的 prefs 键；值为工具简单类名，空串表示未指定 */
     private const val TOOL_PREF_KEY = "run_in_background_tool"
 
     /** 自带后台运行实现的两个类，图标与名称不用换，也不在 init 的工具表里 */
     private val LEGACY_TOOLS = arrayOf("BackgroundRunTool", "GTModelTool")
 
+    /** 用户未指定可用工具时的回退候选顺序，取第一个能加载的类作为被借工具 */
     private val FALLBACK_TOOLS = LEGACY_TOOLS + "CleanStorageTool"
 
     /** DexKit 统计不出唯一结果时的兜底：未混淆的老版本用这两个名字 */
     private val LEGACY_HANDLE_NAMES = arrayOf("handle")
+
+    /** 老版本未混淆的可用性判断方法名，仅在覆写统计失败时兜底 */
     private val LEGACY_AVAILABLE_NAMES = arrayOf("isToolAvailable")
 
+    /** 安装 hook：选出被借工具，拦截图标/名称、点击/可用性回调，并按版本处理工具表与模块资源注入 */
     override fun onHook() {
         val osCode = getOSVersionCode
         val tool = resolveTool() ?: return
         val legacy = tool.simpleName in LEGACY_TOOLS
+        // 工具的 Context 字段声明在父类上，onHook 时解析一次，运行期回调里复制后按实例绑定
+        val toolContextField = tool.resolve().firstFieldOrNull {
+            type = Context::class
+            superclass()
+        }
 
-        if (!legacy) hookIconAndName(tool)
+        if (!legacy) hookIconAndName(tool, toolContextField)
 
         val (handle, available) = pickCallbacks(tool)
 
         handle?.intercept {
             if (!isTarget(instance, handle, tool)) return@intercept proceed()
-            if (osCode >= 34) {
-                startMirageWindow(null)
-            } else {
-                contextOf(tool, instance)?.let { IntentUtils(it).startBackgroundRunServiceV14() }
-            }
+            // 点击后拉起后台运行；失败只记日志，不把异常抛给宿主，也不 proceed 打开被借走的工具页
+            runCatching {
+                if (osCode >= 34) {
+                    startMirageWindow(null)
+                } else {
+                    contextOf(instance, toolContextField)?.let {
+                        IntentUtils(it).startBackgroundRunServiceV14()
+                    }
+                }
+            }.onFailure { YLog.error("EnableRunInBackground 启动后台运行失败", it) }
             //不 proceed：宿主原来的点击动作会打开被借走位置的那个工具
             null
         }
@@ -92,14 +110,25 @@ object EnableRunInBackground : YukiBaseHooker() {
             val helper =
                 "com.oplus.smartsidebar.panelview.edgepanel.data.entrybeans.ToolEntryHelper"
                     .toClassOrNull()?.resolve()
-            helper?.firstMethodOrNull { name = "loadTools" }?.intercept {
-                proceed()
-                val context = helper.firstField { type = Context::class; superclass() }
-                    .of(instance).get<Context>() ?: return@intercept null
-                val targetTool = tool.createInstance(context, isPublic = false)
-                //put 只在有 loadTools 的版本里才有，取不到就说明这个版本的工具表不靠它
-                helper.firstMethodOrNull { name = "put" }?.of(instance)?.invoke(targetTool)
-                null
+            helper?.let { helperScope ->
+                helperScope.firstMethodOrNull { name = "loadTools" }?.intercept {
+                    proceed()
+                    // 运行期按实例取工具表 Context 与 put 方法，缺失时只记录日志，不再向宿主抛异常
+                    val context = runCatching {
+                        helperScope.firstFieldOrNull { type = Context::class; superclass() }
+                            ?.of(instance)?.get<Context>()
+                    }.onFailure { YLog.error("EnableRunInBackground 取工具表 Context 失败", it) }
+                        .getOrNull() ?: return@intercept null
+                    val targetTool = runCatching { tool.createInstance(context, isPublic = false) }
+                        .onFailure { YLog.error("EnableRunInBackground 创建工具实例失败", it) }
+                        .getOrNull() ?: return@intercept null
+                    //put 只在有 loadTools 的版本里才有，取不到就说明这个版本的工具表不靠它
+                    helperScope.firstMethodOrNull { name = "put" }?.let { put ->
+                        runCatching { put.of(instance).invoke(targetTool) }
+                            .onFailure { YLog.error("EnableRunInBackground 写入工具表失败", it) }
+                    }
+                    null
+                }
             }
         }
 
@@ -118,13 +147,15 @@ object EnableRunInBackground : YukiBaseHooker() {
         }
         if (attach != null || dialog != null) {
             attach?.intercept {
-                val context = firstArg() as? Context
-                context?.injectModuleResources()
+                runCatching {
+                    (firstArg() as? Context)?.injectModuleResources()
+                }.onFailure { YLog.error("EnableRunInBackground 注入模块资源失败", it) }
                 proceed()
             }
             dialog?.intercept {
                 val context = proceed() as? Context
-                context?.injectModuleResources()
+                runCatching { context?.injectModuleResources() }
+                    .onFailure { YLog.error("EnableRunInBackground 注入模块资源失败", it) }
                 context
             }
         } else {
@@ -132,10 +163,13 @@ object EnableRunInBackground : YukiBaseHooker() {
             "com.oplus.smartsidebar.panelview.edgepanel.data.viewdatahandlers.ImageDataHandleImpl"
                 .toClassOrNull()?.resolve()?.firstMethodOrNull { name = "getToolAppIcon" }
                 ?.intercept {
-                    app?.firstFieldOrNull {
-                        type = Context::class
-                        modifiers(Modifiers.STATIC)
-                    }?.get<Context>()?.injectModuleResources()
+                    // 运行期按类取 App 的静态 Context；取不到或注入失败都只记日志
+                    runCatching {
+                        app?.firstFieldOrNull {
+                            type = Context::class
+                            modifiers(Modifiers.STATIC)
+                        }?.get<Context>()?.injectModuleResources()
+                    }.onFailure { YLog.error("EnableRunInBackground 注入模块资源失败", it) }
                     proceed()
                 }
         }
@@ -155,22 +189,29 @@ object EnableRunInBackground : YukiBaseHooker() {
         }
     }
 
-    /** ()I 的任务是给出图标 / 名称的资源 id，换成模块自己的资源 */
-    private fun hookIconAndName(tool: Class<*>) {
+    /**
+     * 拦截返回 int 资源 id 的无参方法（图标与名称）。
+     * 命中目标工具时先取原返回值判断资源类型：drawable/mipmap 换成模块的后台运行图标，
+     * string 换成模块的后台运行文案；其他类型或取不到 Context 时保留原返回值。
+     */
+    private fun hookIconAndName(tool: Class<*>, contextField: FieldResolver<*>?) {
         levelMethods(tool, classOf<Int>()).forEach { method ->
             method.intercept {
                 if (!isTarget(instance, method, tool)) return@intercept proceed()
-                val origin = proceed<Int>()!!
-                val context = contextOf(tool, instance) ?: return@intercept origin
+                // 原方法返回 int 资源 id；proceed 异常返回 null 时退回 0，避免 int 解包崩溃
+                val origin = proceed<Int>() ?: return@intercept 0
+                val context = contextOf(instance, contextField) ?: return@intercept origin
                 //原返回值的资源类型决定换成什么，不需要知道具体是哪个方法
                 when (runCatching { context.resources.getResourceTypeName(origin) }.getOrNull()) {
                     "drawable", "mipmap" -> {
-                        context.injectModuleResources()
+                        runCatching { context.injectModuleResources() }
+                            .onFailure { YLog.error("EnableRunInBackground 注入模块资源失败", it) }
                         R.drawable.background_run
                     }
 
                     "string" -> {
-                        context.injectModuleResources()
+                        runCatching { context.injectModuleResources() }
+                            .onFailure { YLog.error("EnableRunInBackground 注入模块资源失败", it) }
                         R.string.run_in_background
                     }
 
@@ -185,6 +226,7 @@ object EnableRunInBackground : YukiBaseHooker() {
         var level: Class<*>? = owner
         while (level != null && level != classOf<Any>()) {
             val current = level
+            // 只取当前层自己声明的方法，命中即停，避免把父类同名助手也算进候选
             val matched = current.resolve().method { emptyParameters() }
                 .filter { it.self.returnType == returnType && !it.self.isSynthetic }
             if (matched.isNotEmpty()) return matched
@@ -203,19 +245,24 @@ object EnableRunInBackground : YukiBaseHooker() {
         var handleName: String? = null
         var availableName: String? = null
         if (handleCandidates.size > 1 || availableCandidates.size > 1) {
+            // DexKit 不可用或结构对不上时保持 null，由下面的历史名兜底
             runCatching {
                 DexkitUtils.create(appInfo.sourceDir) { dexKitBridge ->
                     if (handleCandidates.size > 1) {
-                        handleName = countOverrides(
-                            dexKitBridge, handleCandidates.first().self.declaringClass.name, Void.TYPE
-                        )
+                        handleCandidates.firstOrNull()?.let { candidate ->
+                            handleName = countOverrides(
+                                dexKitBridge, candidate.self.declaringClass.name, Void.TYPE
+                            )
+                        }
                     }
                     if (availableCandidates.size > 1) {
-                        availableName = countOverrides(
-                            dexKitBridge,
-                            availableCandidates.first().self.declaringClass.name,
-                            classOf<Boolean>()
-                        )
+                        availableCandidates.firstOrNull()?.let { candidate ->
+                            availableName = countOverrides(
+                                dexKitBridge,
+                                candidate.self.declaringClass.name,
+                                classOf<Boolean>()
+                            )
+                        }
                     }
                 }
             }
@@ -240,6 +287,9 @@ object EnableRunInBackground : YukiBaseHooker() {
                 paramCount(0)
                 returnType(returnType)
             }
+        }.apply {
+            // 需要遍历全部同签名方法按覆写次数排序，多结果属于正常预期
+            checkDataList("EnableRunInBackground countOverrides", onlyOne = false)
         }
             .filter { it.className.startsWith(TOOL_PACKAGE) }
             .filter { it.className != baseName && '$' !in it.className }
@@ -248,14 +298,16 @@ object EnableRunInBackground : YukiBaseHooker() {
             .entries
             .sortedByDescending { it.value }
         val top = ranked.firstOrNull()
+        // 只有第一名严格多于第二名时才采用，并列时返回 null 交给兜底，不猜
         return top?.key?.takeIf { top.value > 0 && top.value > (ranked.getOrNull(1)?.value ?: 0) }
     }
 
+    /** 从同层候选中选出目标回调：唯一候选直接返回；多个候选优先按统计名匹配，其次按老版本历史名兜底 */
     private fun List<MethodResolver<*>>.pick(
         name: String?,
         legacyNames: Array<String>
     ): MethodResolver<*>? {
-        if (size == 1) return first()
+        if (size == 1) return firstOrNull()
         return firstOrNull { it.self.name == name } ?: firstOrNull { it.self.name in legacyNames }
     }
 
@@ -264,15 +316,13 @@ object EnableRunInBackground : YukiBaseHooker() {
         return instance != null && (resolver.self.declaringClass == tool || instance.javaClass == tool)
     }
 
-    /** 工具持有的 Context 声明在 AbsTool 上，取不到就让原实现继续 */
-    private fun contextOf(tool: Class<*>, instance: Any?): Context? {
-        if (instance == null) return null
-        val field = tool.resolve().firstFieldOrNull { type = Context::class; superclass() }
-            ?: return null
+    /** 按实例取工具持有的 Context；字段来自 onHook 时的解析结果，每次回调都复制 resolver 再绑定新实例 */
+    private fun contextOf(instance: Any?, field: FieldResolver<*>?): Context? {
+        if (instance == null || field == null) return null
 
         @Suppress("UNCHECKED_CAST")
-        val resolver = field as FieldResolver<Any>
-        //每次回调都是不同的工具实例，同一个 resolver 只能绑定一次，所以这里现取现用
-        return resolver.of(instance).get() as? Context
+        val resolver = field.copy() as FieldResolver<Any>
+        //每次回调都是不同的工具实例，同一个 resolver 只能绑定一次，所以先复制再绑定
+        return runCatching { resolver.of(instance).get() as? Context }.getOrNull()
     }
 }
