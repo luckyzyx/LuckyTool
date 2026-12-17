@@ -14,20 +14,39 @@ import com.highcapable.yukihookapi.hook.log.YLog
 import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
 import org.luckypray.dexkit.DexKitBridge
 
+/**
+ * 隐藏最近任务界面底部的 Dock 应用图标。
+ * 在桌面进程加载，按可用方法名区分「方法名可读」和「R8 混淆」两种宿主形态：
+ * 前者直接拦截 DockView 的加载与显示方法，后者在 onHook 阶段用 DexKit 结构定位混淆方法并拦截。
+ * @property dexKitBridge 用于定位混淆方法的 DexKit 桥，只在 [onHook] 阶段使用。
+ */
 class RemoveBottomAppIconOfRecentTaskList(private val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
 
+    /** 定位与日志使用的宿主类名、日志标签等常量。 */
     companion object {
+        /** DockView 的固定类名，作为混淆模式的类定位锚点。 */
         private const val DOCK_VIEW = "com.oplus.quickstep.dock.DockView"
+
+        /** DockViewController 的固定类名（Android 14 起存在）。 */
         private const val DOCK_VIEW_CONTROLLER = "com.oplus.quickstep.dock.DockViewController"
+
+        /** DockViewController 日志标签，用于在混淆后定位其三参数 Animator 方法。 */
         private const val DOCK_VIEW_CONTROLLER_LOG = "DockViewController"
+
+        /** 日志输出使用的 hooker 标签。 */
         private const val TAG = "RemoveBottomAppIconOfRecentTaskList"
     }
 
+    /** 依次处理 DockView 与 DockViewController，并在方法名可读的堆叠模式下补充拦截。 */
     override fun onHook() {
         val readableStackedMode = hookDockView()
         hookDockViewController(readableStackedMode)
     }
 
+    /**
+     * 拦截 DockView 的显示与隐藏流程，并判断宿主属于哪种方法名形态。
+     * @return 方法名可读的堆叠模式返回 true，供 DockViewController 阶段追加拦截。
+     */
     private fun hookDockView(): Boolean {
         var readableStackedMode = false
         //Source DockView
@@ -65,6 +84,10 @@ class RemoveBottomAppIconOfRecentTaskList(private val dexKitBridge: DexKitBridge
         return readableStackedMode
     }
 
+    /**
+     * 拦截 DockViewController 的方向切换与任务显示模式切换，强制按隐藏底部图标的状态处理。
+     * @param readableStackedMode 方法名可读的堆叠模式；为 true 时额外跳过 gotoState 的动画返回值。
+     */
     private fun hookDockViewController(readableStackedMode: Boolean) {
         //Source DockViewController C14+
         DOCK_VIEW_CONTROLLER.toClassOrNull()?.resolve()?.apply {
@@ -127,6 +150,7 @@ class RemoveBottomAppIconOfRecentTaskList(private val dexKitBridge: DexKitBridge
 
     /**
      * 方法名被 R8 混淆的版本：按日志字符串与结构定位 DockView 和 DockViewController 方法。
+     * 任一查询缺失或出现多个候选时只记录日志并跳过对应 hook，不影响其余拦截。
      */
     private fun hookObfuscatedStackedMode() {
         runCatching {
@@ -136,7 +160,10 @@ class RemoveBottomAppIconOfRecentTaskList(private val dexKitBridge: DexKitBridge
                 }
             }.apply {
                 checkDataList("$TAG DockView")
-            }.single()
+            }.singleOrNull() ?: run {
+                YLog.warn("$TAG 未找到 DockView 类，跳过混淆模式拦截")
+                return@runCatching
+            }
 
             dockViewClass.findMethod {
                 matcher {
@@ -146,12 +173,14 @@ class RemoveBottomAppIconOfRecentTaskList(private val dexKitBridge: DexKitBridge
                 }
             }.apply {
                 checkDataList("$TAG applyLoadPlan")
-                single().className.toClass().resolve().apply {
-                    firstMethod {
-                        name = single().methodName
-                        parameters(ArrayList::class)
-                        returnType = Void.TYPE
-                    }.intercept { null }
+                singleOrNull()?.apply {
+                    className.toClass().resolve().apply {
+                        firstMethod {
+                            name = methodName
+                            parameters(ArrayList::class)
+                            returnType = Void.TYPE
+                        }.intercept { null }
+                    }
                 }
             }
 
@@ -163,14 +192,16 @@ class RemoveBottomAppIconOfRecentTaskList(private val dexKitBridge: DexKitBridge
                 }
             }.apply {
                 checkDataList("$TAG loadVisibleIconData")
-                single().className.toClass().resolve().apply {
-                    firstMethod {
-                        name = single().methodName
-                        emptyParameters()
-                        returnType = Void.TYPE
-                    }.intercept {
-                        instance<View>().isVisible = false
-                        null
+                singleOrNull()?.apply {
+                    className.toClass().resolve().apply {
+                        firstMethod {
+                            name = methodName
+                            emptyParameters()
+                            returnType = Void.TYPE
+                        }.intercept {
+                            instance<View>().isVisible = false
+                            null
+                        }
                     }
                 }
             }
@@ -183,14 +214,16 @@ class RemoveBottomAppIconOfRecentTaskList(private val dexKitBridge: DexKitBridge
                 }
             }.apply {
                 checkDataList("$TAG prepareEnterOrExitAnimation")
-                single().className.toClass().resolve().apply {
-                    firstMethod {
-                        name = single().methodName
-                        parameterCount = 7
-                        returnType = Void.TYPE
-                    }.intercept {
-                        instance<View>().isVisible = false
-                        null
+                singleOrNull()?.apply {
+                    className.toClass().resolve().apply {
+                        firstMethod {
+                            name = methodName
+                            parameterCount = 7
+                            returnType = Void.TYPE
+                        }.intercept {
+                            instance<View>().isVisible = false
+                            null
+                        }
                     }
                 }
             }
@@ -202,11 +235,13 @@ class RemoveBottomAppIconOfRecentTaskList(private val dexKitBridge: DexKitBridge
                 }
             }.apply {
                 checkDataList("$TAG updateCurrentPage")
-                single().className.toClass().resolve().apply {
-                    firstMethod {
-                        name = single().methodName
-                        parameterCount = 2
-                    }.intercept { false }
+                singleOrNull()?.apply {
+                    className.toClass().resolve().apply {
+                        firstMethod {
+                            name = methodName
+                            parameterCount = 2
+                        }.intercept { false }
+                    }
                 }
             }
 
@@ -218,6 +253,8 @@ class RemoveBottomAppIconOfRecentTaskList(private val dexKitBridge: DexKitBridge
                         paramCount(3)
                     }
                 }
+            }.apply {
+                checkDataList("$TAG DockViewController class")
             }.findMethod {
                 matcher {
                     usingStrings(DOCK_VIEW_CONTROLLER_LOG)
@@ -226,12 +263,14 @@ class RemoveBottomAppIconOfRecentTaskList(private val dexKitBridge: DexKitBridge
                 }
             }.apply {
                 checkDataList("$TAG DockViewController")
-                single().className.toClass().resolve().apply {
-                    firstMethod {
-                        name = single().methodName
-                        parameterCount = 3
-                        returnType = classOf<Animator>()
-                    }.intercept { null }
+                singleOrNull()?.apply {
+                    className.toClass().resolve().apply {
+                        firstMethod {
+                            name = methodName
+                            parameterCount = 3
+                            returnType = classOf<Animator>()
+                        }.intercept { null }
+                    }
                 }
             }
         }.onFailure {

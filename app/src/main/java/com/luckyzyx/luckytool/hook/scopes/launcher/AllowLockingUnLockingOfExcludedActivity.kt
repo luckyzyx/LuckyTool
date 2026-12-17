@@ -39,6 +39,11 @@ class AllowLockingUnLockingOfExcludedActivity(val dexKitBridge: DexKitBridge) : 
         private val LOCKABLE_METHOD_NAMES = arrayOf("isAppLockable", "isAppSupportLock")
     }
 
+    /**
+     * 先用 DexKit 按 (String, String, Intent) -> Boolean 签名定位锁定判断入口并限制在 applock 包内；
+     * 定位或宿主类解析失败时回退到旧版类名 + 方法名查找。两条路都是运行期缺失降级，不向宿主抛异常。
+     * `dexKitBridge` 仅在本次回调内有效。
+     */
     override fun onHook() {
         //DexKit 查的是 dex 文件，只给类名与方法名；可 hook 的 Method 要在宿主类加载器里查，链式三步省不掉
         val entry = dexKitBridge.findClass {
@@ -62,6 +67,7 @@ class AllowLockingUnLockingOfExcludedActivity(val dexKitBridge: DexKitBridge) : 
         }.singleOrNull { it.className.startsWith("$APP_LOCK_PACKAGE.") }
             ?: return hookByKnownClassNames()
 
+        // 宿主类里按方法名解析；解析不到说明命中类不对，同样回退旧版路径
         entry.className.toClass().resolve().firstMethodOrNull {
             name = entry.methodName
             parameters(String::class, String::class, Intent::class)
@@ -73,6 +79,7 @@ class AllowLockingUnLockingOfExcludedActivity(val dexKitBridge: DexKitBridge) : 
      * 按类名 + 方法名定位判断入口
      *
      * 用于类名未被混淆、但签名不是 (String, String, Intent) 的旧版本（如只带 Intent 的判断）。
+     * 类加载失败或两个方法名都不存在时只记日志并跳过。
      */
     private fun hookByKnownClassNames() {
         val lockManager =
@@ -90,6 +97,7 @@ class AllowLockingUnLockingOfExcludedActivity(val dexKitBridge: DexKitBridge) : 
 
     /** 判断前去掉 EXCLUDE_FROM_RECENTS：已排除活动的判断因此与普通活动一致 */
     private fun MethodResolver<*>.hookExcludeFromRecentsFlag() = intercept {
+        // 最后一个 Intent 参数缺省或类型不符时不动参数，直接走原实现
         (args.lastOrNull() as? Intent)?.let { intent ->
             if (intent.flags and Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS ==
                 Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS
