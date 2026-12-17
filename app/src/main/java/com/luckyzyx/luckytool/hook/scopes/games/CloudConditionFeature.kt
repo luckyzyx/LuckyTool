@@ -11,9 +11,19 @@ import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import org.luckypray.dexkit.DexKitBridge
 
+/**
+ * 游戏助手的特性开关与云控开关拦截，运行在游戏助手（com.coloros.gamespaceui 等）进程。
+ * 1) HookOplusFeature：拦截 OplusFeatureHelper 的本地特性判定，按模块偏好放行 GPU 控制、插帧、GT 模式等能力；
+ * 2) HookCloudCondition：拦截 CloudConditionUtil 的云控判定，覆盖帧率/功耗/超分/变声等云控键；
+ * 3) HookCloudApiImpl：新版本按 DexKit 定位 CloudApiImpl，覆盖云端函数开关查询。
+ * @param appVer 宿主版本信息，用于判断新版本才存在的 CloudApiImpl 路径；为空时按旧版本处理
+ * @param dexKitBridge 宿主 APK 的 DexKit 桥，仅在 [onHook] 内及加载的子 hooker 的 onHook 内有效
+ */
 class CloudConditionFeature(
     private val appVer: AppVerInfo?, val dexKitBridge: DexKitBridge
 ) : YukiBaseHooker() {
+
+    /** 读取宿主版本码，启动三个子 hooker；版本高于 80130000 时额外加载 CloudApiImpl 拦截。 */
     override fun onHook() {
         val versionCode = appVer?.versionCode?.takeIf { it > 80130000 } ?: 0
 
@@ -22,7 +32,10 @@ class CloudConditionFeature(
         if (versionCode > 80130000) loadHooker(HookCloudApiImpl(dexKitBridge))
     }
 
+    /** 本地特性开关（OplusFeatureHelper）的拦截，按 feature 名称与模块偏好决定是否放行。 */
     private object HookOplusFeature : YukiBaseHooker() {
+
+        /** 读取各功能偏好并拦截 OplusFeatureHelper 的 (String, Boolean) 判定方法，在结果上按特性名覆写为 true。 */
         override fun onHook() {
             //Source GpuSettingHelper
             val gpuControl = preferences(ModulePrefs).getBoolean("enable_adreno_gpu_controller", false)
@@ -39,6 +52,7 @@ class CloudConditionFeature(
             //Source CoolingBackClipHelper
             val xMode = preferences(ModulePrefs).getBoolean("enable_x_mode_feature", false)
 
+            //新版本可能已移除 Companion，缺失时改拦 OplusFeatureHelper 本体，两者只装一个
             val companion = "com.oplus.addon.OplusFeatureHelper\$Companion".toClassOrNull()
             if (companion == null) {
                 //Source OplusFeatureHelper
@@ -122,7 +136,10 @@ class CloudConditionFeature(
         }
     }
 
+    /** 云控条件工具（CloudConditionUtil）的拦截，按云控键与模块偏好改写判定结果。 */
     private object HookCloudCondition : YukiBaseHooker() {
+
+        /** 读取各云控对应偏好并拦截 CloudConditionUtil 的三个查询重载，命中配置键时强制返回 true。 */
         override fun onHook() {
             //Source GpuSettingHelper
             val gpuControl = preferences(ModulePrefs).getBoolean("enable_adreno_gpu_controller", false)
@@ -198,7 +215,13 @@ class CloudConditionFeature(
         }
     }
 
+    /**
+     * 新版本云端函数开关（CloudApiImpl）的拦截，仅在宿主版本高于 80130000 时加载。
+     * @param dexKitBridge 宿主 APK 的 DexKit 桥，仅在 [onHook] 内有效
+     */
     private class HookCloudApiImpl(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
+
+        /** 用云控字符串与结构特征定位 CloudApiImpl，拦截 isFunctionEnabledFromCloud 按函数名开启对应云控。 */
         override fun onHook() {
             //Source GpuSettingHelper
             val gpuControl = preferences(ModulePrefs).getBoolean("enable_adreno_gpu_controller", false)
@@ -219,9 +242,8 @@ class CloudConditionFeature(
                         add { paramCount(2);returnType(classOf<Boolean>()) }
                     }
                 }
-            }.apply {
-                checkDataList("HookCloudApiImpl")
-                single().name.toClass().resolve().apply {
+            }.checkDataList("HookCloudApiImpl").singleOrNull()?.let { classData ->
+                classData.name.toClass().resolve().apply {
                     firstMethod {
                         name = "isFunctionEnabledFromCloud"
                         parameterCount = 2

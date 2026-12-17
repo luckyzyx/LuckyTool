@@ -17,8 +17,21 @@ import com.luckyzyx.luckytool.utils.isZh
 import com.luckyzyx.luckytool.utils.safeOf
 import org.luckypray.dexkit.DexKitBridge
 
+/**
+ * 图库系统能力开关的集中拦截，运行在 com.coloros.gallery 进程。
+ * 在 onHook 时读取各水印/筛选/抠图等偏好，通过拦截宿主配置读取方法按配置键改写返回值：
+ * 1) OtherSystemStorage：水印、高级筛选、拇指线、GIF 合成、抠图等能力；
+ * 2) WatermarkDevice：哈苏设备判定字段强制为 true；
+ * 3) ConfigAbilityImpl：OnePlus 品牌判定强制为 false。
+ * 三组 hook 彼此独立，某一组类或方法缺失时只记日志并跳过，保留宿主原逻辑。
+ * @param dexKitBridge 宿主 APK 的 DexKit 桥，仅在 [onHook] 内有效
+ */
 class HookSystemStorage(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
 
+    /**
+     * 读取模块偏好并依次安装三组 hook：先拦 OtherSystemStorage 的布尔配置查询，
+     * 再按需改写哈苏设备标记，最后拦 ConfigAbilityImpl 处理 OnePlus 品牌能力。
+     */
     override fun onHook() {
         val osCode = getOSVersionCode
 
@@ -53,7 +66,7 @@ class HookSystemStorage(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
 
         //Source OtherSystemStorage
         //配置键已由 String 改为 vab 对象, 类内字符串随版本变动不可作锚点, 改为纯结构特征定位
-        dexKitBridge.findClass {
+        val storageClass = dexKitBridge.findClass {
             matcher {
                 fields {
                     addForType(classOf<Context>())
@@ -69,16 +82,24 @@ class HookSystemStorage(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
                 }
                 usingStrings("OtherSystemStorage")
             }
-        }.apply {
-            checkDataList("HookSystemStorage")
-            single().name.toClass().resolve().apply {
-                firstMethod {
+        }.checkDataList("HookSystemStorage").singleOrNull()
+
+        if (storageClass == null) {
+            YLog.debug("HookSystemStorage -> OtherSystemStorage not found, skip")
+        } else {
+            storageClass.name.toClass().resolve().apply {
+                firstMethodOrNull {
                     parameters(VagueType, Boolean::class)
                     returnType = classOf<Boolean>(primitiveType = false)
-                }.hook {
+                }?.hook {
                     after {
-                        val context = firstField { type = Context::class }.of(instance)
-                            .get<Context>() ?: return@after
+                        //Context 保存在宿主字段里，每次回调按当前实例取；取不到时保留宿主原结果
+                        val context = firstFieldOrNull { type = Context::class }
+                            ?.of(instance)?.get<Context>()
+                        if (context == null) {
+                            YLog.error("HookSystemStorage -> Context field not found")
+                            return@after
+                        }
                         val configNode = firstArg().get().toString()
                         when {
                             //com.oplus.camera.support.custom.hasselblad.watermark
@@ -138,7 +159,7 @@ class HookSystemStorage(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
                             }
                         }
                     }
-                }
+                } ?: YLog.debug("HookSystemStorage -> checkConfig method not found, skip")
             }
         }
 
@@ -158,7 +179,11 @@ class HookSystemStorage(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
                         firstFieldOrNull { type = Boolean::class }?.let {
                             constructor { }.hookAll {
                                 after {
-                                    it.copy().of(instance).set(true)
+                                    //字段 resolver 复用于多个实例，每次按当前实例 copy 后写入
+                                    runCatching { it.copy().of(instance).set(true) }
+                                        .onFailure { error ->
+                                            YLog.error("HookSystemStorage -> set hassel device failed", error)
+                                        }
                                 }
                             }
                         } ?: run {
@@ -170,7 +195,7 @@ class HookSystemStorage(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
         }
 
         //Source ConfigAbilityImpl
-        dexKitBridge.findClass {
+        val configClasses = dexKitBridge.findClass {
             matcher {
 //                fields {
 //                    addForType(Context::class.java)
@@ -201,15 +226,17 @@ class HookSystemStorage(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
                 }
                 usingStrings("ConfigAbilityImpl")
             }
-        }.apply {
-            checkDataList("HookConfigAbility")
-            single().name.toClass().resolve().apply {
-                firstMethod {
+        }.checkDataList("HookConfigAbility")
+
+        configClasses.singleOrNull()?.let { classData ->
+            classData.name.toClass().resolve().apply {
+                firstMethodOrNull {
                     parameters(String::class, Boolean::class)
                     returnType = classOf<Boolean>(primitiveType = false)
-                }.hook {
+                }?.hook {
                     after {
                         when (firstArg().get<String>() ?: "") {
+                            //OnePlus 品牌能力：开启替换机型水印时让宿主按非 OnePlus 设备处理
                             "is_oneplus_brand" -> if (notOplus) result = false
 //                            "feature_is_support_watermark" -> if (waterMark) result = true
 //                            "feature_is_support_hassel_watermark" -> if (hasselWaterMark) result = true
@@ -232,11 +259,16 @@ class HookSystemStorage(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
 //                            "is_support_dolby_encode_accelerate" -> if (gifSynthesis) result = true
                         }
                     }
-                }
+                } ?: YLog.debug("HookSystemStorage -> checkConfig boolean method not found, skip")
             }
-        }
+        } ?: YLog.debug("HookSystemStorage -> ConfigAbilityImpl not found, skip")
     }
 
+    /**
+     * 判断当前地区是否为中国大陆：中文环境直接为真，否则读取宿主 property_domestic 布尔资源。
+     * 资源名或读取过程异常时由 safeOf 兜底返回 false，不向宿主回调抛异常。
+     * @param context 宿主传入的上下文，用于读取本地资源
+     */
     @SuppressLint("DiscouragedApi")
     fun isRegionCN(context: Context): Boolean {
         return safeOf(isZh(context)) {

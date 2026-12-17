@@ -10,7 +10,15 @@ import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import org.luckypray.dexkit.DexKitBridge
 
+/**
+ * 替换图库/相机水印中的 OnePlus 机型名，运行在 com.coloros.gallery 进程。
+ * 拦截 WatermarkContent 的 getMake 返回空串，并拦截 MarketNameInfo 的无参字符串读取方法，
+ * 在用户配置了非空且非 None 的自定义机型水印时返回设置值。
+ * @param dexKitBridge 宿主 APK 的 DexKit 桥，仅在 [onHook] 内有效
+ */
 class ReplaceOnePlusModelWatermark(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
+
+    /** 读取自定义机型水印偏好并依次拦截 WatermarkContent 与 MarketNameInfo 的机型名读取。 */
     override fun onHook() {
         val waterMark = preferences(ModulePrefs).getString("custom_model_watermark", "None")
 
@@ -31,14 +39,14 @@ class ReplaceOnePlusModelWatermark(val dexKitBridge: DexKitBridge) : YukiBaseHoo
                     "ro.vendor.oplus.market.enname"
                 )
             }
-        }.apply {
-            checkDataList("ReplaceOnePlusModelWatermark MarketNameInfo")
-            single().name.toClass().resolve().apply {
+        }.checkDataList("ReplaceOnePlusModelWatermark MarketNameInfo").singleOrNull()?.let { classData ->
+            classData.name.toClass().resolve().apply {
                 method {
                     emptyParameters()
                     returnType = String::class
                 }.hookAll {
                     before {
+                        //未配置或配置为 None 时保留宿主读取到的机型名
                         if (waterMark.isBlank() || waterMark == "None") return@before
                         result = waterMark
                     }

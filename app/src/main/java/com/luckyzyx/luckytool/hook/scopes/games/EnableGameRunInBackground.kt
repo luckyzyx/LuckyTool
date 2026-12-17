@@ -14,9 +14,19 @@ import com.luckyzyx.luckytool.utils.getOSVersionCode
 import com.luckyzyx.luckytool.utils.startMirageWindow
 import org.luckypray.dexkit.DexKitBridge
 
+/**
+ * 启用游戏后台挂机能力，运行在游戏助手（com.coloros.gamespaceui 等）进程。
+ * 1) 把后台挂机面板项的支持标记字段置 true，避免面板项被隐藏；
+ * 2) 拦截多用途挂机 Runnable 的开始挂机分支，改为拉起后台运行服务或小窗。
+ * 类结构或字段缺失时只记日志并跳过，保留宿主原行为。
+ * @param appVer 宿主版本信息，用于判断开始挂机动作值是否为新版分支
+ * @param dexKitBridge 宿主 APK 的 DexKit 桥，仅在 [onHook] 内有效
+ */
 class EnableGameRunInBackground(
     private val appVer: AppVerInfo?, val dexKitBridge: DexKitBridge
 ) : YukiBaseHooker() {
+
+    /** 按宿主版本确定动作值，依次安装面板项支持标记 hook 与开始挂机 Runnable hook。 */
     override fun onHook() {
         val osCode = getOSVersionCode
         //开始挂机在 Runnable 里的动作值：V10.44.6 起 switch 前面多了一支，从 6 挪到 5
@@ -36,10 +46,11 @@ class EnableGameRunInBackground(
         }.checkDataList("EnableGameRunInBackground GameHungUpItemState", onlyOne = false)
             .map { it.name }
         val supportClassList = supportNameList.filter { itemNameList.contains(it) }
-        if (supportClassList.size != 1) {
+        val supportClassName = supportClassList.singleOrNull()
+        if (supportClassName == null) {
             YLog.error("EnableGameRunInBackground Support Class -> $supportClassList")
         } else {
-            val clazz = supportClassList.first().toClass()
+            val clazz = supportClassName.toClass()
             val supportField = clazz.resolve().firstFieldOrNull {
                 type = classOf<Boolean>()
             }
@@ -55,34 +66,35 @@ class EnableGameRunInBackground(
 
         //Source HangUpUtil.startBackgroundHangUp
         //开始挂机被内联进一个多用途 Runnable，靠 byte 动作值选分支，这里只接管开始挂机那一支
-        dexKitBridge.findClass {
+        val hangUpClass = dexKitBridge.findClass {
             matcher { usingStrings("startBackgroundHangUp") }
-        }.apply {
-            checkDataList("EnableGameRunInBackground HangUp Runnable")
-            val clazz = single().name.toClass()
-            val actionField = clazz.resolve().firstFieldOrNull {
-                type = classOf<Byte>()
-            }
-            val contextField = clazz.resolve().firstFieldOrNull {
-                type { Context::class.java.isAssignableFrom(it) }
-            }
-            clazz.resolve().firstMethod { name = "run";emptyParameters() }.hook {
-                before {
-                    val self = instance
-                    val action = runCatching {
-                        actionField?.let { it.copy().of(self).get() } as? Byte
-                    }.getOrNull()
-                    if (action != startAction) return@before
-                    if (osCode >= 34) {
-                        startMirageWindow(null)
-                    } else {
-                        val context = runCatching {
-                            contextField?.let { it.copy().of(self).get() } as? Context
-                        }.getOrNull() ?: return@before
-                        IntentUtils(context).startBackgroundRunServiceV14()
-                    }
-                    result = null
+        }.checkDataList("EnableGameRunInBackground HangUp Runnable")
+            .singleOrNull()?.name?.toClass() ?: return
+        val actionField = hangUpClass.resolve().firstFieldOrNull {
+            type = classOf<Byte>()
+        }
+        val contextField = hangUpClass.resolve().firstFieldOrNull {
+            type { Context::class.java.isAssignableFrom(it) }
+        }
+        hangUpClass.resolve().firstMethod { name = "run";emptyParameters() }.hook {
+            before {
+                val self = instance
+                //动作值与 Context 都按当前实例从预解析字段读取，读取失败时走宿主原实现
+                val action = runCatching {
+                    actionField?.let { it.copy().of(self).get() } as? Byte
+                }.getOrNull()
+                if (action != startAction) return@before
+                if (osCode >= 34) {
+                    runCatching { startMirageWindow(null) }
+                        .onFailure { YLog.error("EnableGameRunInBackground -> startMirageWindow failed", it) }
+                } else {
+                    val context = runCatching {
+                        contextField?.let { it.copy().of(self).get() } as? Context
+                    }.getOrNull() ?: return@before
+                    runCatching { IntentUtils(context).startBackgroundRunServiceV14() }
+                        .onFailure { YLog.error("EnableGameRunInBackground -> start service failed", it) }
                 }
+                result = null
             }
         }
     }

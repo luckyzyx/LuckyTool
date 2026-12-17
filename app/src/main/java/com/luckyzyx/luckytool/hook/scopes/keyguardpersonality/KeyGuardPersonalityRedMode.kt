@@ -6,7 +6,17 @@ import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.ModulePrefs
 
+/**
+ * 锁屏个性化时钟红色模式：拦截时钟视图的 `setRedOneEnable` 开关，按模块设置把参数强制为 true/false，
+ * 或跟随系统放行原值。运行在锁屏个性化宿主进程；经典/文字/画廊时钟共用基类视图，
+ * 数字时钟覆写了同名方法且不走父类实现，所以两个类都要挂拦截。
+ */
 object KeyGuardPersonalityRedMode : YukiBaseHooker() {
+
+    /**
+     * 读取红一模式并监听 dataChannel 更新，再对两个时钟视图的 `setRedOneEnable` 挂链式拦截。
+     * 回调每次执行时读取最新的 redMode；模式为 "0" 或未知时按原参数放行宿主实现。
+     */
     override fun onHook() {
         var redMode = preferences(ModulePrefs).getString("lock_screen_clock_redone_mode", "0")
         dataChannel.wait<String>("lock_screen_clock_redone_mode") { redMode = it }
