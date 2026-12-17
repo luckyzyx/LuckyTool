@@ -32,8 +32,10 @@ import kotlin.time.Duration.Companion.milliseconds
  */
 object XposedServiceBridge {
 
+    /** 日志标签 */
     private const val TAG = "YukiHook Service Bridge"
 
+    /** 是否已订阅框架 service 状态，防止重复注册监听 */
     @Volatile
     private var initialized = false
 
@@ -45,6 +47,7 @@ object XposedServiceBridge {
     var isAvailable = false
         private set
 
+    /** 激活态的可变源，只由 [updateActiveState] 写入 */
     private val _isModuleActive = MutableStateFlow(false)
 
     /**
@@ -53,20 +56,26 @@ object XposedServiceBridge {
      */
     val isModuleActive: StateFlow<Boolean> = _isModuleActive.asStateFlow()
 
+    /** 按 prefs 名缓存的 remote prefs 适配实例，保证同一名字共享监听器与数据源身份 */
     private val remotePreferences = mutableMapOf<String, SharedPreferences>()
 
+    /** 幂等订阅框架 service 绑定状态；可用性变化时同步更新激活态并记录日志，回调异常不外抛。 */
     fun init() {
         if (initialized) return
         initialized = true
         YukiHook.Status.observeFrameworkService { available ->
-            isAvailable = available
-            updateActiveState()
-            LogUtils.d(
-                TAG,
-                if (available) "onServiceBind" else "onServiceDied",
-                "framework ${YukiHook.Status.Executor.name} API ${YukiHook.Status.Executor.apiVersion}",
-                true
-            )
+            runCatching {
+                isAvailable = available
+                updateActiveState()
+                LogUtils.d(
+                    TAG,
+                    if (available) "onServiceBind" else "onServiceDied",
+                    "framework ${YukiHook.Status.Executor.name} API ${YukiHook.Status.Executor.apiVersion}",
+                    true
+                )
+            }.onFailure {
+                LogUtils.e(TAG, "observeFrameworkService", "handle service state failed: $it", true)
+            }
         }
     }
 
@@ -107,40 +116,55 @@ object XposedServiceBridge {
  * 实例由 [XposedServiceBridge.preferences] 按名字缓存，所以「同一份 prefs 的不同调用点共享
  * 监听器」这一行为必须保留。
  */
-private class RemotePreferences(private val prefs: YukiHookPreferences) : SharedPreferences {
+private class RemotePreferences(
+    /** YukiHook 提供的 remote prefs 门面，读写都经它转发 */
+    private val prefs: YukiHookPreferences
+) : SharedPreferences {
 
+    /** 弱引用监听器集合：键为监听器实例，值仅占位；访问需加锁 */
     private val listeners =
         Collections.synchronizedMap(WeakHashMap<OnSharedPreferenceChangeListener, Any>())
 
+    /** 返回全部键值（直接透传框架侧结果） */
     override fun getAll(): MutableMap<String, *> = prefs.all()
 
+    /** 读取字符串；无默认值时仅在键存在时返回，避免把缺省空串当成已配置值 */
     override fun getString(key: String, defValue: String?): String? =
         if (defValue != null) prefs.getString(key, defValue)
         else prefs.getString(key).takeIf { prefs.contains(key) }
 
+    /** 读取字符串集合并复制为可变集合；无默认值时缺键返回 null */
     override fun getStringSet(key: String, defValues: MutableSet<String>?): MutableSet<String>? =
         if (defValues != null) prefs.getStringSet(key, defValues).toMutableSet()
         else prefs.getStringSet(key).takeIf { prefs.contains(key) }?.toMutableSet()
 
+    /** 读取整型值，缺失返回给定默认值 */
     override fun getInt(key: String, defValue: Int): Int = prefs.getInt(key, defValue)
 
+    /** 读取长整型值，缺失返回给定默认值 */
     override fun getLong(key: String, defValue: Long): Long = prefs.getLong(key, defValue)
 
+    /** 读取浮点值，缺失返回给定默认值 */
     override fun getFloat(key: String, defValue: Float): Float = prefs.getFloat(key, defValue)
 
+    /** 读取布尔值，缺失返回给定默认值 */
     override fun getBoolean(key: String, defValue: Boolean): Boolean =
         prefs.getBoolean(key, defValue)
 
+    /** 判断键是否存在 */
     override fun contains(key: String): Boolean = prefs.contains(key)
 
+    /** 返回带变更通知的编辑器 */
     override fun edit(): SharedPreferences.Editor = NotifyingEditor(prefs.edit())
 
+    /** 注册变更监听器（弱引用持有，不阻止监听器被回收） */
     override fun registerOnSharedPreferenceChangeListener(
         listener: OnSharedPreferenceChangeListener?
     ) {
         if (listener != null) listeners[listener] = Unit
     }
 
+    /** 注销变更监听器 */
     override fun unregisterOnSharedPreferenceChangeListener(
         listener: OnSharedPreferenceChangeListener?
     ) {
@@ -166,12 +190,16 @@ private class RemotePreferences(private val prefs: YukiHookPreferences) : Shared
         private val delegate: SharedPreferences.Editor
     ) : SharedPreferences.Editor {
 
+        /** 本次编辑累积改动过的键，commit/apply 时逐个通知 */
         private val changedKeys = linkedSetOf<String>()
+        /** 本次编辑是否执行过 clear()，为真时先通知一次 key == null */
         private var cleared = false
 
+        /** 写入字符串；null 等价于删除该键 */
         override fun putString(key: String, value: String?): SharedPreferences.Editor =
             if (value == null) remove(key) else track(key) { delegate.putString(key, value) }
 
+        /** 写入字符串集合；null 等价于删除，非 null 复制为 java.util.HashSet 再交给框架反序列化 */
         override fun putStringSet(
             key: String, values: MutableSet<String>?
         ): SharedPreferences.Editor = if (values == null) remove(key) else track(key) {
@@ -179,28 +207,35 @@ private class RemotePreferences(private val prefs: YukiHookPreferences) : Shared
             delegate.putStringSet(key, HashSet(values))
         }
 
+        /** 写入整型值并记录改动键 */
         override fun putInt(key: String, value: Int): SharedPreferences.Editor =
             track(key) { delegate.putInt(key, value) }
 
+        /** 写入长整型值并记录改动键 */
         override fun putLong(key: String, value: Long): SharedPreferences.Editor =
             track(key) { delegate.putLong(key, value) }
 
+        /** 写入浮点值并记录改动键 */
         override fun putFloat(key: String, value: Float): SharedPreferences.Editor =
             track(key) { delegate.putFloat(key, value) }
 
+        /** 写入布尔值并记录改动键 */
         override fun putBoolean(key: String, value: Boolean): SharedPreferences.Editor =
             track(key) { delegate.putBoolean(key, value) }
 
+        /** 删除键并记录到本次改动集合 */
         override fun remove(key: String): SharedPreferences.Editor = track(key) {
             delegate.remove(key)
         }
 
+        /** 标记整份清空并透传框架编辑器 */
         override fun clear(): SharedPreferences.Editor {
             cleared = true
             delegate.clear()
             return this
         }
 
+        /** 先同步提交到框架，再按改动键通知本实例监听器，返回值沿用框架提交结果 */
         override fun commit(): Boolean {
             val committed = delegate.commit()
             // 顺序固定：先向框架提交（上一行的 delegate.commit()），再按改动通知本实例的监听器
@@ -208,11 +243,13 @@ private class RemotePreferences(private val prefs: YukiHookPreferences) : Shared
             return committed
         }
 
+        /** 异步提交到框架后立即通知本实例监听器 */
         override fun apply() {
             delegate.apply()
             notifyChanged(cleared, changedKeys)
         }
 
+        /** 记录改动键、执行实际写操作并返回当前编辑器以支持链式调用 */
         private fun track(key: String, block: () -> Unit): SharedPreferences.Editor {
             changedKeys.add(key)
             block()
