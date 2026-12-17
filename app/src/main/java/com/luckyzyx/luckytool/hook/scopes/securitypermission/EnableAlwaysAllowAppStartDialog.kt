@@ -10,16 +10,34 @@ import com.highcapable.kavaref.extension.classOf
 import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
+import com.highcapable.yukihookapi.hook.log.YLog
 import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
 import org.luckypray.dexkit.DexKitBridge
 
+/**
+ * 应用启动确认弹窗始终允许“始终允许”与不限时长。
+ * 组合两个子 hooker：一个把“允许 30 天”按钮换成“始终允许”，一个移除白名单有效期参数。
+ * @property dexKitBridge DexKit 检索桥，仅在 onHook 执行期间可用（由宿主在桥的 use 块内驱动本 hooker）。
+ */
 class EnableAlwaysAllowAppStartDialog(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
+
+    /**
+     * 依次加载按钮替换与有效期清理两个子 hooker，二者都依赖同一个 DexKit 桥。
+     */
     override fun onHook() {
         loadHooker(HookAlwaysAllowButton(dexKitBridge))
         loadHooker(HookValidTime(dexKitBridge))
     }
 
+    /**
+     * 把启动确认弹窗上的“允许 30 天”按钮改指向“始终允许”文案。
+     * @property dexKitBridge 与父 hooker 共享的 DexKit 检索桥，仅在 onHook 执行期间有效。
+     */
     class HookAlwaysAllowButton(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
+
+        /**
+         * 定位 COUIAlertDialogBuilder 的 setButton 方法，在点击监听器持用弹窗时替换按钮文案资源 id。
+         */
         override fun onHook() {
             //Source COUIAlertDialogBuilder
             dexKitBridge.findClass {
@@ -49,9 +67,11 @@ class EnableAlwaysAllowAppStartDialog(val dexKitBridge: DexKitBridge) : YukiBase
                 }.apply {
                     checkDataList("setButton")
 
-                    single().className.toClass().resolve().apply {
+                    // 方法搜索结果为空时放弃该 hook
+                    val method = singleOrNull() ?: return@apply
+                    method.className.toClass().resolve().apply {
                         firstMethod {
-                            name = single().methodName
+                            name = method.methodName
                             parameters(
                                 Int::class,
                                 DialogInterface.OnClickListener::class,
@@ -61,9 +81,15 @@ class EnableAlwaysAllowAppStartDialog(val dexKitBridge: DexKitBridge) : YukiBase
                             before {
                                 val resId = firstArg().get<Int>() ?: 0
                                 val listener = arg(1).get() ?: return@before
+                                // 从监听器持有字段取 Activity 以解析宿主字符串资源；取不到则保留原按钮
                                 val activity =
-                                    listener.asResolver().firstField { type = Activity::class }
-                                        .get<Activity>() ?: return@before
+                                    listener.asResolver().firstFieldOrNull { type = Activity::class }
+                                        ?.get<Activity>()
+                                if (activity == null) {
+                                    YLog.debug("HookAlwaysAllowButton -> 未找到 Activity 字段，保留原按钮")
+                                    return@before
+                                }
+                                // 任一字符串资源缺失时放弃替换，不写非法资源 id
                                 val allow30Id = activity.resources.getIdentifier(
                                     "app_start_dialog_allow_30", "string",
                                     this@HookAlwaysAllowButton.packageName
@@ -72,6 +98,7 @@ class EnableAlwaysAllowAppStartDialog(val dexKitBridge: DexKitBridge) : YukiBase
                                     "app_start_dialog_always_allow", "string",
                                     this@HookAlwaysAllowButton.packageName
                                 ).takeIf { it > 0 } ?: return@before
+                                // 仅当按钮是“允许 30 天”时替换为“始终允许”
                                 if (resId == allow30Id) firstArg().set(alwaysAllowId)
                             }
                         }
@@ -81,7 +108,15 @@ class EnableAlwaysAllowAppStartDialog(val dexKitBridge: DexKitBridge) : YukiBase
         }
     }
 
+    /**
+     * 清除写入白名单 Bundle 的有效期字段，使“始终允许”不再受时间限制。
+     * @property dexKitBridge 与父 hooker 共享的 DexKit 检索桥，仅在 onHook 执行期间有效。
+     */
     class HookValidTime(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
+
+        /**
+         * 定位 OplusPermissionManager 的 putActivityStartWhiteList(Bundle)，执行前移除 valid_time 键。
+         */
         override fun onHook() {
             //Source OplusPermissionManager
             dexKitBridge.findClass {
@@ -102,13 +137,16 @@ class EnableAlwaysAllowAppStartDialog(val dexKitBridge: DexKitBridge) : YukiBase
                 }.apply {
                     checkDataList("putActivityStartWhiteList")
 
-                    single().className.toClass().resolve().apply {
+                    // 方法搜索结果为空时放弃该 hook
+                    val method = singleOrNull() ?: return@apply
+                    method.className.toClass().resolve().apply {
                         firstMethod {
-                            name = single().methodName
+                            name = method.methodName
                             parameters(Bundle::class)
                         }.hook {
                             before {
                                 val bundle = firstArg().get<Bundle>() ?: return@before
+                                // 去掉有效时间后宿主按长期白名单处理
                                 bundle.remove("valid_time")
                             }
                         }

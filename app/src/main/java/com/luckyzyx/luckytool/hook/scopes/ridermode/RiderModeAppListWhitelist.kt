@@ -18,9 +18,13 @@ import org.luckypray.dexkit.DexKitBridge
  * - 新版 17.x workbench 选应用页的名单来自 AppOpenModeUtils 的配置 Map 解析，
  *   这里保留官方名单条目（含原分区），把不在名单内的可启动应用追加到「其他」分区。
  * 混淆目标全部用 DexKit 按类内唯一字符串运行时定位，不写死混淆后的类名/方法名。
+ * @property dexKitBridge DexKit 检索桥，仅在 onHook 执行期间可用（由宿主在桥的 use 块内驱动本 hooker）。
  */
 class RiderModeAppListWhitelist(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
 
+    /**
+     * 依次 hook 旧版名单读取与新版配置解析两条路径，覆盖不同版本的高能户外模式选应用页。
+     */
     override fun onHook() {
         hookSupportAppHelper()
         hookWorkbenchConfigParser()
@@ -41,12 +45,15 @@ class RiderModeAppListWhitelist(val dexKitBridge: DexKitBridge) : YukiBaseHooker
                 }
             }.apply {
                 checkDataList("RiderModeAppListWhitelist SupportAppHelper")
-                single().className.toClass().resolve().apply {
+                // 方法搜索结果为空时跳过该路径
+                val method = singleOrNull() ?: return@apply
+                method.className.toClass().resolve().apply {
                     firstMethod {
-                        name = single().methodName
+                        name = method.methodName
                         parameters(Context::class)
                         returnType = ArrayClass(classOf<String>())
                     }.intercept {
+                        // 参数异常时走原实现兜底
                         val context = firstArg<Context>() ?: return@intercept proceed()
                         buildSupportApps(context)
                     }
@@ -74,15 +81,22 @@ class RiderModeAppListWhitelist(val dexKitBridge: DexKitBridge) : YukiBaseHooker
                 }
             }.apply {
                 checkDataList("RiderModeAppListWhitelist AppOpenModeUtils.parseAppConfigList")
-                single().className.toClass().resolve().apply {
+                // 方法搜索结果为空时跳过该路径
+                val method = singleOrNull() ?: return@apply
+                method.className.toClass().resolve().apply {
                     firstMethod {
-                        name = single().methodName
+                        name = method.methodName
                         parameters(Map::class)
                         returnType = List::class
                     }.intercept {
+                        // 入参缺失或宿主上下文不可用时走原实现兜底
                         val configMap = firstArg<Map<*, *>>() ?: return@intercept proceed()
                         val merged = LinkedHashMap<String, Any?>()
-                        configMap.forEach { (key, value) -> merged[key as String] = value }
+                        // 键不是字符串的条目无法对应包名，直接忽略，避免运行期强转异常
+                        configMap.forEach { (key, value) ->
+                            (key as? String)?.let { merged[it] = value }
+                        }
+                        // 配置键可能带 # 后缀分区标记，按 '#' 前的主体包名判重
                         val existing = merged.keys.map { it.substringBefore('#') }.toHashSet()
                         val context = hostApplication ?: return@intercept proceed()
                         queryLaunchablePackages(context).forEach { pkg ->
@@ -95,7 +109,7 @@ class RiderModeAppListWhitelist(val dexKitBridge: DexKitBridge) : YukiBaseHooker
         }
     }
 
-    /** 查询全部可启动应用的包名。 */
+    /** 查询全部可启动应用的包名，查询失败时返回空列表。 */
     private fun queryLaunchablePackages(context: Context): List<String> {
         val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         return runCatching {
@@ -115,6 +129,7 @@ class RiderModeAppListWhitelist(val dexKitBridge: DexKitBridge) : YukiBaseHooker
                     val activity = resolve.activityInfo ?: return@mapNotNull null
                     val appInfo = activity.applicationInfo ?: return@mapNotNull null
                     val pkg = appInfo.packageName ?: return@mapNotNull null
+                    // 逗号会破坏条目分隔格式，替换为空格
                     val label = activity.loadLabel(pm)
                         .toString().replace(",", " ")
                     pkg to label
