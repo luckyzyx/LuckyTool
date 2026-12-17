@@ -8,7 +8,15 @@ import com.luckyzyx.luckytool.hook.scopes.market.RemoveMarketUpdateDownloadPageA
 import com.luckyzyx.luckytool.utils.DexkitUtils
 import com.luckyzyx.luckytool.utils.ModulePrefs
 
+/**
+ * 软件商店（com.heytap.market）进程的 Hook 装载入口。
+ *
+ * 按模块偏好开关分别装载启动页、更新下载页、我的页面的应用推荐移除 hooker 与默认展开更新列表 hooker；
+ * 各子 hooker 都依赖 DexKit 定位宿主类，因此统一在同一个桥回调内创建并加载。
+ */
 object HookMarket : YukiBaseHooker() {
+
+    /** 创建 DexKit 桥并按开关装载商店页面的各子 hooker；桥只在回调内有效，回调返回后自动关闭。 */
     override fun onHook() {
         DexkitUtils.create(appInfo.sourceDir) { dexKitBridge ->
             //移除商店启动页应用推荐

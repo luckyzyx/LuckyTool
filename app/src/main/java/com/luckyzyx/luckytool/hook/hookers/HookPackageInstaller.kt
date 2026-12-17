@@ -10,9 +10,21 @@ import com.luckyzyx.luckytool.hook.scopes.packageinstaller.HookOplusPackageInsta
 import com.luckyzyx.luckytool.hook.scopes.packageinstaller.HookUninstallerActivity
 import com.luckyzyx.luckytool.hook.scopes.packageinstaller.ShowMoreApkPackageInformation
 import com.luckyzyx.luckytool.utils.DexkitUtils
+import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
 import com.luckyzyx.luckytool.utils.ModulePrefs
 
+/**
+ * 系统安装器（com.android.packageinstaller）进程的 Hook 装载入口。
+ *
+ * 以宿主中的 FeatureOption 类作为所有子 hooker 的门禁：先定位到它再装载安装/卸载页面相关 hooker，
+ * 安装器被 zygisk 模块替换或类结构不符时只记录日志并整体跳过，避免后续子 hooker 解析失败的误报。
+ */
 object HookPackageInstaller : YukiBaseHooker() {
+
+    /** 日志前缀，用于 DexKit 自检与门禁失败日志的归属标识。 */
+    private const val TAG = "HookPackageInstaller"
+
+    /** 定位 FeatureOption 门禁类，随后装载各安装器页面 hooker 并按开关追加可选功能。 */
     override fun onHook() {
 
         DexkitUtils.create(appInfo.sourceDir) { dexKitBridge ->
@@ -26,7 +38,8 @@ object HookPackageInstaller : YukiBaseHooker() {
                         "com.oplus.unknown_source_app_install"
                     )
                 }
-            }
+            }.checkDataList("$TAG FeatureOption", onlyOne = false)
+            // 门禁类缺失时所有依赖它的子 hooker 都无法工作，直接结束本次回调
             if (featureOptions.isEmpty()) {
                 YLog.error(
                     "HookPackageInstaller: FeatureOption not found, matched ${featureOptions.size} class(es), " +

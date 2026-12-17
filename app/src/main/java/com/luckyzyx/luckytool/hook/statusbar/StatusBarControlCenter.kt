@@ -15,7 +15,11 @@ import com.luckyzyx.luckytool.hook.scopes.systemui.RemoveStatusBarBottomNetworkW
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.getOSVersionCode
 
+/**
+ * 控制中心与通知面板功能入口：在 SystemUI 进程内按系统版本与模块开关加载样式、透明度和按钮相关 hooker。
+ */
 object StatusBarControlCenter : YukiBaseHooker() {
+    /** 读取系统版本与模块开关，逐项加载控制中心及通知面板相关 hooker。 */
     override fun onHook() {
         val osCode = getOSVersionCode
 

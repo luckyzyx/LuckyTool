@@ -8,6 +8,8 @@ import com.luckyzyx.luckytool.hook.globals.HookGlobalSystemProperties
  * `ro.vendor.oplus.regionmark` 只覆盖本进程读到的系统属性，所以 mcs 进程必须单独加载一次。
  */
 object HookMcs : YukiBaseHooker() {
+
+    /** 在系统消息进程装载系统属性覆盖 hooker，使本进程读到的区域标记等属性同样被改写。 */
     override fun onHook() {
         loadHooker(HookGlobalSystemProperties)
     }

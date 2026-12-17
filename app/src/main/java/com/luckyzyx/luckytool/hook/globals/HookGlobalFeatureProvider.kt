@@ -6,9 +6,18 @@ import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.getOSVersionCode
 import org.luckypray.dexkit.DexKitBridge
 
+/**
+ * 全局应用特性开关的 hook 入口：按模块设置收集 SystemUI、Settings、Launcher、电池等功能
+ * 需要覆写的特性名与取值，再交给 [HookAppFeatureProvider] 在宿主进程里用 DexKit 定位并拦截。
+ * @property dexKitBridge 仅在 onHook 内有效的 DexKit 桥，透传给 [HookAppFeatureProvider]
+ */
 class HookGlobalFeatureProvider(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
+
+    /** 读取宿主版本与各设置项，组装特性覆写映射并加载 [HookAppFeatureProvider]。 */
     override fun onHook() {
+        //宿主版本号，用于区分特定版本才提供的特性开关
         val osCode = getOSVersionCode
+        //特性名到覆写值的映射，值类型随特性而定（布尔、字符串或整数）
         val list = ArrayMap<String, Any>().apply {
             //Source SystemUI SystemPromptController updateDeveloperMode 移除状态栏开发者选项警告
             if (preferences(ModulePrefs).getBoolean("remove_statusbar_devmode", false)) {

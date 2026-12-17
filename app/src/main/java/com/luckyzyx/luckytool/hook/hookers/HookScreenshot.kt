@@ -8,7 +8,14 @@ import com.luckyzyx.luckytool.hook.utils.getAppVerInfo
 import com.luckyzyx.luckytool.utils.DexkitUtils
 import com.luckyzyx.luckytool.utils.ModulePrefs
 
+/**
+ * 截屏（com.oplus.screenshot）进程的 Hook 装载入口。
+ *
+ * 按宿主版本与模块开关移除长截图页数限制、启用 PNG 保存格式、禁用截图包名 MD5 加密。
+ */
 object HookScreenshot : YukiBaseHooker() {
+
+    /** 读取宿主版本信息，并在 DexKit 桥回调内按版本与开关装配各截屏增强 hooker。 */
     override fun onHook() {
         val appVer = preferences(ModulePrefs).getAppVerInfo(packageName)
 

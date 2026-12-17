@@ -75,6 +75,12 @@ import com.luckyzyx.luckytool.hook.scopes.otherapp.HookFakeGpsJoyStick
 import com.luckyzyx.luckytool.hook.scopes.otherapp.HookKsWeb
 import java.io.File
 
+/**
+ * 模块的 Xposed 入口与 hooker 调度中心。
+ *
+ * 声明模块生效的宿主包名清单；模块加载时先初始化日志配置，再在 [onHook] 中按当前宿主包名
+ * 从 [encase] 内只加载对应的 hooker，避免切换到无关的业务代码。
+ */
 @YukiHookLibXposedEntry(
     entryClassName = "Entry",
     minApiVersion = 102,
@@ -161,6 +167,7 @@ import java.io.File
 )
 class MainHook : YukiHookXposedModule {
 
+    /** 初始化模块日志：日志标签使用 [TAG]、模块日志级别保持 DEBUG，并把 KavaRef 降低到 INFO 以过滤成员解析调试输出。 */
     override fun onInit() {
         configure {
             logging {
@@ -174,20 +181,34 @@ class MainHook : YukiHookXposedModule {
         KavaRef.logLevel = KavaRefRuntime.LogLevel.INFO
     }
 
+    /** 模块级常量与总开关检查。 */
     companion object {
+        /** 模块日志与宿主定位使用的统一标签。 */
         const val TAG = "LuckyTool"
 
+        /**
+         * 检查禁用标记文件 `/sdcard/disable_lt` 是否存在。
+         * 存在时视为模块被临时停用（返回 true），[onHook] 会跳过全部 hook；读取异常时返回 false。
+         */
         @SuppressLint("SdCardPath")
         fun isMasterEnabled(): Boolean {
             return try {
                 File("/sdcard/disable_lt").exists()
             } catch (_: Throwable) {
+                // 无法访问该路径时按模块未禁用处理，保证 hook 仍会尝试加载
                 false
             }
         }
     }
 
+    /**
+     * 按宿主进程加载对应的 hooker。
+     *
+     * 先检查禁用标记，再通过 `loadSystem` / `loadApp(包名, hooker)` 只为当前进程命中的
+     * 包名安装 hooker；同一 hooker 可能对应多个包名（如新旧桌面包名）。
+     */
     override fun onHook() = encase {
+        // 存在禁用标记时直接结束本次加载，不安装任何 hook
         if (isMasterEnabled()) return@encase
 
         //系统框架

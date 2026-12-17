@@ -10,7 +10,11 @@ import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.SDK
 import com.luckyzyx.luckytool.utils.getOSVersionCode
 
+/**
+ * UI 引擎（息屏显示）功能入口：在对应宿主进程内加载通知图标白名单、息屏样式与字体等 hooker。
+ */
 object HookUIEngine : YukiBaseHooker() {
+    /** 按系统版本与模块开关加载息屏显示相关 hooker。 */
     override fun onHook() {
         val osCode = getOSVersionCode
 

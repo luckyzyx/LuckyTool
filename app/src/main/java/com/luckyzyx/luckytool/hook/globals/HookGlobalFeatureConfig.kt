@@ -11,9 +11,18 @@ import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.SDK
 import com.luckyzyx.luckytool.utils.getOSVersionCode
 
+/**
+ * 全局特性开关覆写的 hook 入口：按模块设置把需要强制开启/关闭的宿主特性收集到布尔映射，
+ * 再交给 [HookFeatureConfigManager] 在目标进程里覆写 OplusFeatureConfigManager 的查询结果。
+ * 每个特性项只在对应设置开启时写入；带版本条件的项还需宿主版本满足，未开启的设置不改变宿主默认特性。
+ */
 object HookGlobalFeatureConfig : YukiBaseHooker() {
+
+    /** 读取宿主版本与各设置项，组装特性覆写映射并加载 [HookFeatureConfigManager]。 */
     override fun onHook() {
+        //宿主版本号，用于区分只在特定 ColorOS 版本上存在的特性
         val osCode = getOSVersionCode
+        //特性名到强制开关值的映射，只收集已开启设置对应的项
         val list = ArrayMap<String, Boolean>().apply {
             //Android
 //            put("oplus.software.audio.alert_slider", false)

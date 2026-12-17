@@ -5,9 +5,18 @@ import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.getOSVersionCode
 
+/**
+ * 全局系统属性覆写的 hook 入口：按模块设置收集需要修改的系统属性名与取值，
+ * 再交给 [HookSystemProperties] 在宿主进程里覆写 SystemProperties 的读取结果。
+ * 每个属性项只在对应设置开启且满足版本/进程条件时写入。
+ */
 object HookGlobalSystemProperties : YukiBaseHooker() {
+
+    /** 读取宿主版本与各设置项，组装系统属性覆写映射并加载 [HookSystemProperties]。 */
     override fun onHook() {
+        //宿主版本号，用于区分特定版本才支持的属性项
         val osCode = getOSVersionCode
+        //系统属性名到覆写值的映射，只收集已开启设置对应的项
         val list = ArrayMap<String, Any>().apply {
             //Source Android OplusPackageManagerHelper allowInstall32BitApp
             if (preferences(ModulePrefs).getBoolean("force_enable_32_bit_support", false)) {

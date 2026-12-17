@@ -15,10 +15,17 @@ import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.SDK
 import com.luckyzyx.luckytool.utils.getOSVersionCode
 
+/**
+ * 相册进程的装载入口。
+ * 先按 oplus OS 版本做整体门槛，再加载系统属性与相机配置覆盖；存储、功能管理、水印与 AIGC 消除限制等
+ * 需要按混淆结果定位的子 hooker 统一在 DexKit 桥内按偏好开关与版本条件加载。
+ */
 object HookGallery : YukiBaseHooker() {
+    /** 读取版本并按开关装配相册相关 hooker；osCode 低于 27 时整体跳过 */
     override fun onHook() {
         val osCode = getOSVersionCode
 
+        //版本门槛：osCode 低于 27 时这些功能均不加载
         if (osCode < 27) return
 
         //飞牛云 NAS 选项：本进程要读的 ro.oplus.feiniunas.support 由这里覆盖

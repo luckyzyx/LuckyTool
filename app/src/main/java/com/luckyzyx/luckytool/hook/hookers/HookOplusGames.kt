@@ -24,19 +24,29 @@ import com.luckyzyx.luckytool.utils.DexkitUtils
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.getOSVersionCode
 
+/**
+ * 游戏助手（com.oplus.games）进程的 Hook 装载入口。
+ *
+ * 先按安装来源与版本号区分新旧两套宿主结构，再装载全局特性配置，
+ * 最后按模块开关把各游戏增强 hooker 挂到宿主；依赖 DexKit 的子 hooker 统一在桥回调内加载。
+ * 新版宿主已不存在的页面在装载阶段直接跳过对应 hooker。
+ */
 object HookOplusGames : YukiBaseHooker() {
+
+    /** 校验安装来源与版本，装载全局特性配置、DexKit 子 hooker 及不依赖 DexKit 的子 hooker。 */
     override fun onHook() {
         val osCode = getOSVersionCode
 
         val appVer = preferences(ModulePrefs).getAppVerInfo(packageName)
         //非ColorOS官方安装器直接返回
         if (appVer?.versionCommit == "0") return
+        // 主版本号 ≥ 10 视为新版宿主；取不到版本号时按新版处理
         val isNew = (appVer?.versionName?.substringBefore(".")?.toIntOrNull() ?: 10) >= 10
 
         loadHooker(HookGlobalFeatureConfig)
 
         DexkitUtils.create(appInfo.sourceDir) { dexKitBridge ->
-            //HookCloudConditionFeature
+            // 仅旧版宿主需要装载条件特性 hook
             if (!isNew) loadHooker(CloudConditionFeature(appVer, dexKitBridge))
             //游戏滤镜-->Root检测
             if (preferences(ModulePrefs).getBoolean("remove_root_check", false)) {
@@ -63,6 +73,7 @@ object HookOplusGames : YukiBaseHooker() {
                 if (osCode >= 27) loadHooker(EnableGameRunInBackground(appVer, dexKitBridge))
             }
             //自定义媒体播放器支持
+            // 与模块开关无关，始终装载
             loadHooker(CustomMediaPlayerSupport(dexKitBridge))
         }
 
@@ -86,6 +97,7 @@ object HookOplusGames : YukiBaseHooker() {
         loadHooker(CustomBarrageNotificationWhitelist)
         //移除游戏助手工具推荐卡片
         if (!isNew && preferences(ModulePrefs).getBoolean("remove_tool_recommendation_card")) {
+            // 推荐卡片只存在于旧版宿主，且需要宿主版本号达到阈值
             if ((appVer?.versionCode ?: 0) >= 90000000) loadHooker(RemoveToolRecommendationCard)
         }
         //禁用游戏助手音量条接管

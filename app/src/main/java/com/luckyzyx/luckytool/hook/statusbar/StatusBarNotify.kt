@@ -16,7 +16,11 @@ import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.SDK
 import com.luckyzyx.luckytool.utils.getOSVersionCode
 
+/**
+ * 状态栏通知功能入口：在 SystemUI 进程内按模块开关与系统版本加载通知屏蔽、清理与横幅样式 hooker。
+ */
 object StatusBarNotify : YukiBaseHooker() {
+    /** 读取系统版本与模块开关，逐项加载通知相关 hooker。 */
     override fun onHook() {
         val osCode = getOSVersionCode
 

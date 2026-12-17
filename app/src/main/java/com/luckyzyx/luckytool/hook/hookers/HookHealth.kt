@@ -5,8 +5,13 @@ import com.luckyzyx.luckytool.hook.scopes.health.RemoveHealthRootCheck
 import com.luckyzyx.luckytool.utils.DexkitUtils
 import com.luckyzyx.luckytool.utils.ModulePrefs
 
+/**
+ * 健康（com.heytap.health）进程的装载入口。
+ * 开启移除 Root 检测对话框开关时，仅在主进程（进程名读取失败时按可继续处理）创建 DexKit 桥并加载 RemoveHealthRootCheck。
+ */
 object HookHealth : YukiBaseHooker() {
 
+    /** 判断开关与进程名，条件满足或进程名不可读时在 DexKit 桥内加载 Root 检测对话框移除 hooker */
     override fun onHook() {
 
         //移除Root检测对话框

@@ -10,6 +10,7 @@ import com.luckyzyx.luckytool.hook.globals.HookGlobalFeatureConfig
  * 否则 `OplusNetworkModule` 查询 `oplus.software.radio.vpn_monitor` 得到的仍是原值。
  */
 object HookSubsys : YukiBaseHooker() {
+    /** 在 com.oplus.subsys 进程内安装全局特性表覆盖，使子系统读到模块下发的配置值。 */
     override fun onHook() {
         loadHooker(HookGlobalFeatureConfig)
     }

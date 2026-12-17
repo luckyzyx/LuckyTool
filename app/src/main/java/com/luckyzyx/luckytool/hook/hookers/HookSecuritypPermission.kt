@@ -7,7 +7,14 @@ import com.luckyzyx.luckytool.hook.scopes.securitypermission.EnableAlwaysAllowAp
 import com.luckyzyx.luckytool.utils.DexkitUtils
 import com.luckyzyx.luckytool.utils.ModulePrefs
 
+/**
+ * 权限管理（com.oplus.securitypermission）进程的 Hook 装载入口。
+ *
+ * 按开关启用始终允许启动应用对话框，使用旧版跳转应用对话框，并自动解锁应用权限管理授权限制。
+ */
 object HookSecuritypPermission : YukiBaseHooker() {
+
+    /** 在 DexKit 桥回调内按开关装载始终允许启动对话框 hooker，随后装载两个不依赖 DexKit 的 hooker。 */
     override fun onHook() {
 
         DexkitUtils.create(appInfo.sourceDir) { dexKitBridge ->
@@ -18,6 +25,7 @@ object HookSecuritypPermission : YukiBaseHooker() {
         }
 
         //使用旧版跳转应用对话框
+        // 该 hooker 不依赖 DexKit，放在桥回调外加载
         if (preferences(ModulePrefs).getBoolean("app_start_dialog_use_old_version", false)) {
             loadHooker(AppStartDialogUseOldVersion)
         }

@@ -9,6 +9,7 @@ import com.luckyzyx.luckytool.hook.globals.HookGlobalFeatureConfig
  * 否则开关打开也不会出现对应设置项。
  */
 object HookEyeProtect : YukiBaseHooker() {
+    /** 加载全局特性表覆盖，让纸张纹理调节等护眼特性位在本进程生效 */
     override fun onHook() {
         loadHooker(HookGlobalFeatureConfig)
     }

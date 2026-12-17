@@ -24,6 +24,7 @@ fun View.drawVolumeBarPercent(
     barRect: Rect?,
     color: String,
 ) {
+    //最大值或视图尺寸无效时没有可绘制区域，直接跳过避免除零与越界
     if (max <= 0 || width <= 0 || height <= 0) return
     val percentage = (progress * 100) / max
     val textPaint = TextPaint().apply {
@@ -33,11 +34,12 @@ fun View.drawVolumeBarPercent(
         textAlign = Paint.Align.CENTER
         typeface = Typeface.DEFAULT_BOLD
     }
-    //横屏行高与竖屏差异大，只按视图高度取比例会把字写到条外
+    //横屏行高与竖屏差异大，只按视图高度取比例会把字写到条外；优先用条体矩形定位
     val x = barRect?.exactCenterX() ?: (width / 2.0F)
     val barTop = barRect?.top?.toFloat() ?: 0F
     val barHeight = barRect?.height()?.toFloat() ?: height.toFloat()
     val y = (barTop + (barHeight * 0.25F)) - (resources.displayMetrics.density * 10)
+    //限制纵向基线范围，保证文字不会顶出视图或落后于条体下沿
     val minY = textPaint.textSize
     val maxY = (height - (textPaint.textSize * 0.25F)).coerceAtLeast(minY)
     canvas.drawText("$percentage%", x, y.coerceIn(minY, maxY), textPaint)
