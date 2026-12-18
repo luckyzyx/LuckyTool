@@ -27,36 +27,7 @@ class EnableCameraDebugUIOption(val dexKitBridge: DexKitBridge) : YukiBaseHooker
     /** 分别拦截配置开关、网络认证校验，并写入调试界面的认证标记 */
     override fun onHook() {
         //Source ConfigSetUtils
-        dexKitBridge.findClass {
-            matcher {
-                addFieldForType(classOf<ExecutorService>())
-                addMethod {
-                    paramCount(0)
-                    returnType(classOf<Boolean>())
-                }
-                usingStrings("iq_config_set", "hal_config_set")
-            }
-        }.apply {
-            checkDataList("EnableCameraDebugUIOption ConfigSet class")
-            findMethod {
-                matcher {
-                    paramCount(0)
-                    returnType(classOf<Boolean>())
-                    usingStrings("iq_config_set", "hal_config_set")
-                }
-            }.apply {
-                checkDataList("EnableCameraDebugUIOption ConfigSet")
-                singleOrNull()?.let { data ->
-                    data.className.toClass().resolve().apply {
-                        firstMethod {
-                            name = data.methodName
-                            emptyParameters()
-                            returnType = Boolean::class
-                        }.intercept { true }
-                    }
-                }
-            }
-        }
+        hookConfigSet()
 
         //Source NetworkAuthenticationUtils
         dexKitBridge.findClass {
@@ -115,5 +86,54 @@ class EnableCameraDebugUIOption(val dexKitBridge: DexKitBridge) : YukiBaseHooker
                 }
             }
         }
+    }
+
+    /**
+     * 定位 ConfigSet 的布尔配置开关并拦截为 true。
+     *
+     * 配置标记文件路径在不同版本中可能是带目录的完整路径或短文件名，按顺序尝试；
+     * 命中后立即挂载并返回，全部未命中时记录错误。
+     */
+    private fun hookConfigSet() {
+        //新版使用带目录的完整路径，旧版只使用短文件名；两套字符串分别用于类与方法匹配
+        val configSetStrings = listOf(
+            "/data/vendor/camera_debug_ui/iq_config_set" to
+                "/data/vendor/camera_debug_ui/hal_config_set",
+            "iq_config_set" to "hal_config_set",
+        )
+        for ((iqConfigSet, halConfigSet) in configSetStrings) {
+            val classes = dexKitBridge.findClass {
+                matcher {
+                    addFieldForType(classOf<ExecutorService>())
+                    addMethod {
+                        paramCount(0)
+                        returnType(classOf<Boolean>())
+                    }
+                    usingStrings(iqConfigSet, halConfigSet)
+                }
+            }
+            if (classes.isEmpty()) continue
+            classes.checkDataList("EnableCameraDebugUIOption ConfigSet class")
+            val methods = classes.findMethod {
+                matcher {
+                    paramCount(0)
+                    returnType(classOf<Boolean>())
+                    usingStrings(iqConfigSet, halConfigSet)
+                }
+            }
+            if (methods.isEmpty()) continue
+            methods.checkDataList("EnableCameraDebugUIOption ConfigSet")
+            methods.singleOrNull()?.let { data ->
+                data.className.toClass().resolve().apply {
+                    firstMethod {
+                        name = data.methodName
+                        emptyParameters()
+                        returnType = Boolean::class
+                    }.intercept { true }
+                }
+                return
+            }
+        }
+        YLog.error("EnableCameraDebugUIOption -> 未找到 ConfigSet 配置开关")
     }
 }

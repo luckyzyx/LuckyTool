@@ -1,6 +1,7 @@
 package com.luckyzyx.luckytool.hook.scopes.camera
 
 import android.content.Context
+import com.highcapable.kavaref.KavaRef.Companion.asResolver
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.condition.type.VagueType
 import com.highcapable.kavaref.extension.classOf
@@ -47,11 +48,6 @@ class CustomModelWaterMark(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
                 checkDataList("CustomModelWaterMark Shot")
                 singleOrNull()?.let { data ->
                     data.className.toClass().resolve().apply {
-                        //水印文案存放在 ArrayList 字段中，安装期解析一次；运行期按对象 copy() 后绑定实例
-                        val arrayListField = firstFieldOrNull { type = ArrayList::class }
-                        if (arrayListField == null) {
-                            YLog.error("CustomModelWaterMark -> 未找到 ArrayList 水印字段")
-                        }
                         firstMethod {
                             name(data.methodName)
                             parameters(Context::class, Float::class, VagueType, VagueType)
@@ -59,16 +55,12 @@ class CustomModelWaterMark(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
                         }.hook {
                             after {
                                 val hashMap = result<HashMap<String, Any>>() ?: return@after
-                                //两行水印各自持有列表，只替换其中包含 OnePlus 默认识别串的条目
-                                hashMap["key_watermark_part_a_line"]?.let { watermark ->
-                                    arrayListField?.copy()?.of(watermark)?.get<ArrayList<String>>()?.apply {
-                                        replaceAll { if (it.contains("Shot on OnePlus")) waterMark else it }
-                                    }
+                                //两行水印各自持有文案容器，只替换其中包含 OnePlus 默认识别串的条目
+                                hashMap["key_watermark_part_a_line"]?.let {
+                                    replaceWatermarkSlogan(it, waterMark)
                                 }
-                                hashMap["key_watermark_part_b_line"]?.let { watermark ->
-                                    arrayListField?.copy()?.of(watermark)?.get<ArrayList<String>>()?.apply {
-                                        replaceAll { if (it.contains("Shot on OnePlus")) waterMark else it }
-                                    }
+                                hashMap["key_watermark_part_b_line"]?.let {
+                                    replaceWatermarkSlogan(it, waterMark)
                                 }
                             }
                         }
@@ -134,5 +126,24 @@ class CustomModelWaterMark(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
                 }
             }
         }
+    }
+
+    /**
+     * 替换水印文案容器内部 ArrayList 中的 OnePlus 默认识别串。
+     *
+     * 容器的实际类型随宿主版本变化，运行期按值对象查找 ArrayList 字段；
+     * 字段缺失时记录错误并保留宿主原数据。
+     *
+     * @param holder 水印文案容器对象
+     * @param waterMark 要替换成的自定义水印文案
+     */
+    private fun replaceWatermarkSlogan(holder: Any, waterMark: String) {
+        val list = holder.asResolver().firstFieldOrNull { type = ArrayList::class }
+            ?.get<ArrayList<String>>()
+        if (list == null) {
+            YLog.error("CustomModelWaterMark -> 未找到 ArrayList 水印字段")
+            return
+        }
+        list.replaceAll { if (it.contains("Shot on OnePlus")) waterMark else it }
     }
 }

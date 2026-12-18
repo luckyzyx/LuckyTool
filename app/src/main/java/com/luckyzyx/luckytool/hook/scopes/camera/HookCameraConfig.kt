@@ -229,23 +229,25 @@ object HookCameraConfig : YukiBaseHooker() {
             }
         }
 
-        /** 分别拦截 CameraAdapterUtils 与 ApsUtils 的配置读取入口 */
+        /** 拦截各版本宿主与外部 SDK 的配置读取入口，按配置表覆盖返回值 */
         override fun onHook() {
-            //Source CameraAdapterUtils
-            "com.oplus.ocs.camera.appinterface.adapter.CameraAdapterUtils".toClassOrNull()
-                ?.resolve()?.apply {
-                    //方法缺失只记录日志，不能中断后面 ApsUtils 的挂载
-                    firstMethodOrNull { name = "getVendorTagConfig";parameterCount = 1 }?.hook {
+            //Source CameraAdapterUtils / CameraUnitUtils / ApsUtils / VendorConfigure / BaseProcessUnitSDK
+            //CameraUnitUtils 与 CameraAdapterUtils 为同一条读取链，VendorConfigure 与 BaseProcessUnitSDK 为新版读取链；
+            //ApsUtils 仅旧版本存在，逐个解析并在缺失时记录 debug 日志，避免单个入口缺失中断其余挂载
+            val classNames = listOf(
+                "com.oplus.ocs.camera.appinterface.adapter.CameraAdapterUtils",
+                "com.oplus.ocs.camera.appinterface.adapter.CameraUnitUtils",
+                "com.oplus.ocs.camera.consumer.apsAdapter.adapter.ApsUtils",
+                "com.oplus.ocs.camera.ipuapi.process.watermark.config.VendorConfigure",
+                "com.oplus.ocs.camera.ipusdk.processunit.BaseProcessUnitSDK",
+            )
+            classNames.forEach { className ->
+                className.toClassOrNull()?.resolve()?.apply {
+                    firstMethodOrNull { name = "getVendorTagConfig"; parameterCount = 1 }?.hook {
                         hookVendorTag(tags)
-                    } ?: YLog.debug("HookCameraConfig -> CameraAdapterUtils.getVendorTagConfig 未找到")
+                    } ?: YLog.debug("HookCameraConfig -> $className.getVendorTagConfig 未找到")
                 }
-            //Source ApsUtils
-            "com.oplus.ocs.camera.consumer.apsAdapter.adapter.ApsUtils".toClassOrNull()?.resolve()
-                ?.apply {
-                    firstMethodOrNull { name = "getVendorTagConfig";parameterCount = 1 }?.hook {
-                        hookVendorTag(tags)
-                    } ?: YLog.debug("HookCameraConfig -> ApsUtils.getVendorTagConfig 未找到")
-                }
+            }
         }
     }
 }
