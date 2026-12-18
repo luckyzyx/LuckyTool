@@ -1,0 +1,24 @@
+package com.luckyzyx.luckytool.hook.hookers
+
+import com.highcapable.kavaref.KavaRef.Companion.resolve
+import com.highcapable.yukihookapi.extension.kavaref.hook
+import com.highcapable.yukihookapi.extension.kavaref.toClassOrNull
+import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
+import com.highcapable.yukihookapi.hook.log.YLog
+import com.luckyzyx.luckytool.utils.ModulePrefs
+
+object HookBluetooth : YukiBaseHooker() {
+    override fun onHook() {
+        //原生 AirPods 支持：启用系统自带的 AirPods 连接（默认仅国内版开启）
+        if (!preferences(ModulePrefs).getBoolean("enable_native_airpods_support", false)) return
+        //Source OplusBtFeatureConfigHelper hasAirpodsFeature (persist.bluetooth.airpods_support)
+        "com.oplus.bluetooth.utils.OplusBtFeatureConfigHelper".toClassOrNull()
+            ?.resolve()?.optional(silent = true)
+            ?.firstMethodOrNull {
+                name = "hasAirpodsFeature"
+                emptyParameters()
+            }?.hook {
+                before { result = true }
+            } ?: YLog.warn("LuckyTool: OplusBtFeatureConfigHelper.hasAirpodsFeature not found")
+    }
+}
