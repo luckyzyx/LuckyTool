@@ -70,7 +70,7 @@ object HookOplusGames : YukiBaseHooker() {
             }
             //启用游戏助手后台挂机
             if (preferences(ModulePrefs).getBoolean("enable_game_run_in_background", false)) {
-                if (osCode >= 27) loadHooker(EnableGameRunInBackground(appVer, dexKitBridge))
+                if (osCode >= 27) loadHooker(EnableGameRunInBackground(dexKitBridge))
             }
             //自定义媒体播放器支持
             // 与模块开关无关，始终装载
