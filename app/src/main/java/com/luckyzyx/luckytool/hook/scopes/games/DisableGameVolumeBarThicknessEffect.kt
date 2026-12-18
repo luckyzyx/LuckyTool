@@ -3,24 +3,36 @@ package com.luckyzyx.luckytool.hook.scopes.games
 import android.graphics.Canvas
 import android.view.View
 import com.highcapable.kavaref.KavaRef.Companion.resolve
+import com.highcapable.kavaref.extension.VariousClass
 import com.highcapable.kavaref.resolver.FieldResolver
 import com.highcapable.yukihookapi.extension.kavaref.hook
-import com.highcapable.yukihookapi.extension.kavaref.toClass
+import com.highcapable.yukihookapi.extension.kavaref.toClassOrNull
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
+import com.highcapable.yukihookapi.hook.log.YLog
 
 /**
- * 关闭游戏音量条变细动画，运行在 com.coloros.gamespaceui 进程。
+ * 关闭游戏音量条变细动画，运行在 com.oplus.games 进程。
  * 宿主音量条静置时会缩成细条、按键时才放大；这里在每次绘制前把几何量压到较宽的一侧并清零形变量，
  * 无论宿主动画或复位怎么调整，最终画出的都是粗形态。
  */
 object DisableGameVolumeBarThicknessEffect : YukiBaseHooker() {
 
-    /** 拦截 GameVolumeSeekBar 的 draw(Canvas)，绘制前修正实例上的背景/进度几何字段。 */
+    /** 拦截游戏音量条控件的 draw(Canvas)，绘制前修正实例上的背景/进度几何字段。 */
     override fun onHook() {
         //Source GameVolumeSeekBar
         //游戏内音量条的细条是它的静置形态，按键动作才把条放大，所以只堵动画入口没用（复位会重新变细）：
         //每次绘制前把几何量压到较宽的一侧，动画与复位怎么变，画出来的都是粗形态
-        "business.module.volume.appearance.widget.GameVolumeSeekBar".toClass().resolve().apply {
+        //com.oplus.games 11.2.2 起控件类改名为 OplusVolumeSeekBar，旧版本仍叫 GameVolumeSeekBar，按新到旧取第一个存在的类
+        val seekBarClass = VariousClass(
+            "business.module.volume.appearance.widget.OplusVolumeSeekBar",
+            "business.module.volume.appearance.widget.GameVolumeSeekBar"
+        ).toClassOrNull()
+        //两个候选类名都不存在时只跳过本功能，避免抛出 ClassNotFoundException 中断整个 HookOplusGames 的装载
+        if (seekBarClass == null) {
+            YLog.error("DisableGameVolumeBarThicknessEffect -> GameVolumeSeekBar class not found, skip")
+            return
+        }
+        seekBarClass.resolve().apply {
             firstMethod {
                 name = "draw"
                 parameters(Canvas::class)

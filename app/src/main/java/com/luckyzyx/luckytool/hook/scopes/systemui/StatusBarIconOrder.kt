@@ -10,9 +10,10 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.condition.type.Modifiers
+import com.highcapable.kavaref.extension.VariousClass
 import com.highcapable.kavaref.resolver.MethodResolver
 import com.highcapable.yukihookapi.extension.kavaref.hook
-import com.highcapable.yukihookapi.extension.kavaref.toClassOrNull
+import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.highcapable.yukihookapi.hook.log.YLog
 import com.luckyzyx.luckytool.utils.ModulePrefs
@@ -895,7 +896,7 @@ object StatusBarIconOrder : YukiBaseHooker() {
 
     /** 按候选类名顺序尝试加载第一个存在的宿主类；全部不可用返回 null */
     private fun classOrNull(vararg names: String): Class<*>? =
-        names.firstNotNullOfOrNull { runCatching { it.toClassOrNull() }.getOrNull() }
+        runCatching { VariousClass(*names).toClass() }.getOrNull()
 
     /** 逗号分隔的顺序字符串解析为去空白、去重后的图标名列表；null 或空串返回空列表 */
     private fun parseOrder(value: String?): List<String> =

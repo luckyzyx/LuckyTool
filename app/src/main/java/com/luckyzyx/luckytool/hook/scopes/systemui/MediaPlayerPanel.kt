@@ -112,12 +112,12 @@ object MediaPlayerPanel : YukiBaseHooker() {
             }
 
             //容器侧的最终开关，只改参数不接管实现
-            /** 在候选类中找第一个存在的并拦截 [methodName]：按期望状态改写第一个布尔参数，取不到期望状态就原样放行。 */
-            fun hookMediaPanelShown(classNames: List<String>, methodName: String) {
-                val resolver = classNames.firstNotNullOfOrNull { it.toClassOrNull() }?.resolve()
+            /** 在候选类中按顺序找第一个存在的并拦截 [methodName]：按期望状态改写第一个布尔参数，取不到期望状态就原样放行。 */
+            fun hookMediaPanelShown(vararg classNames: String, methodName: String) {
+                val resolver = VariousClass(*classNames).toClassOrNull()?.resolve()
                     ?.firstMethodOrNull { name = methodName }
                 if (resolver == null) {
-                    YLog.error("$TAG: $methodName not found in $classNames, skip")
+                    YLog.error("$TAG: $methodName not found in ${classNames.toList()}, skip")
                     return
                 }
                 resolver.intercept {
@@ -129,24 +129,21 @@ object MediaPlayerPanel : YukiBaseHooker() {
 
             //Source OplusQSContainerImpl（C13~C16 兜底，C17 已忽略参数）
             hookMediaPanelShown(
-                listOf(
-                    "com.oplusos.systemui.qs.OplusQSContainerImpl", //C13.1
-                    "com.oplus.systemui.qs.OplusQSContainerImpl" //C14
-                ), "setQsMediaPanelShown"
+                "com.oplusos.systemui.qs.OplusQSContainerImpl", //C13.1
+                "com.oplus.systemui.qs.OplusQSContainerImpl", //C14
+                methodName = "setQsMediaPanelShown"
             )
             //Source OplusQSTileMediaContainerController
             hookMediaPanelShown(
-                listOf(
-                    "com.oplusos.systemui.qs.OplusQSTileMediaContainerController", //C13.1
-                    "com.oplus.systemui.qs.OplusQSTileMediaContainerController" //C14+
-                ), "setQsMediaPanelShown"
+                "com.oplusos.systemui.qs.OplusQSTileMediaContainerController", //C13.1
+                "com.oplus.systemui.qs.OplusQSTileMediaContainerController", //C14+
+                methodName = "setQsMediaPanelShown"
             )
             //Source OplusQSTileMediaContainer
             hookMediaPanelShown(
-                listOf(
-                    "com.oplusos.systemui.qs.OplusQSTileMediaContainer", //C13.1
-                    "com.oplus.systemui.qs.OplusQSTileMediaContainer" //C14+
-                ), "setMediaMode"
+                "com.oplusos.systemui.qs.OplusQSTileMediaContainer", //C13.1
+                "com.oplus.systemui.qs.OplusQSTileMediaContainer", //C14+
+                methodName = "setMediaMode"
             )
         }
     }
