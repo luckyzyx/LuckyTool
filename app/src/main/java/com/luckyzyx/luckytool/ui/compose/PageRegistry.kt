@@ -110,6 +110,7 @@ import com.luckyzyx.luckytool.ui.compose.special.ZoomWindowPage
 import com.luckyzyx.luckytool.utils.LogUtils
 import com.luckyzyx.luckytool.utils.PrefState
 import com.luckyzyx.luckytool.utils.checkPackName
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
@@ -233,24 +234,40 @@ interface PageContentScope {
     suspend fun refresh()
 }
 
-/** [PageContentScope] 的唯一委托体：两条主题线的实现类都委托到它，行为单点、不复制共享层逻辑。 */
+/**
+ * [PageContentScope] 的唯一委托体：两条主题线的实现类都委托到这里，行为单点、不复制共享层逻辑。
+ * 高亮槽位与滚动目标以 lambda 传入，每次读取都取宿主当前值，避免持有过期快照。
+ */
 private class PageContentScopeImpl(
     override val context: Context,
     override val state: PrefState,
     override val listState: LazyListState,
+    /** 读取当前高亮槽位 */
     private val highlighted: () -> Int?,
+    /** 读取当前搜索定位目标 */
     private val target: () -> ScrollTarget?,
+    /** 写值回调：落盘并通知宿主 */
     private val onSendValue: (key: String, value: Any) -> Unit,
+    /** 页面跳转回调；无宿主回调时为空 */
     private val onNavigate: ((target: String, title: String?) -> Unit)?,
+    /** 下拉刷新回调；页面未提供时为 null */
     private val onRefresh: (suspend () -> Unit)?,
 ) : PageContentScope {
+    /** 读取当前搜索命中高亮的槽位（无命中为 null） */
     override val highlightedSlot: Int? get() = highlighted()
+
+    /** 读取搜索跳转目标（只读） */
     override val scrollTarget: ScrollTarget? get() = target()
+
+    /** 写值：交由宿主落盘并通知目标进程 */
     override fun sendValue(key: String, value: Any) = onSendValue(key, value)
+
+    /** 页面跳转：目标映射与打开由宿主处理；无宿主回调时为空操作 */
     override fun navigate(target: String, title: String?) {
         onNavigate?.invoke(target, title)
     }
 
+    /** 执行页面提供的下拉刷新回调；未提供时为空操作 */
     override suspend fun refresh() {
         onRefresh?.invoke()
     }
@@ -349,7 +366,12 @@ internal fun PageContent(
             refreshScope.launch {
                 refreshing = true
                 try {
-                    onRefresh()
+                    // 页面刷新失败只记日志，不让异常逃逸到主线程导致崩溃
+                    runCatching { onRefresh() }.onFailure {
+                        // 协程取消来自页面销毁，按正常取消向上传递
+                        if (it is CancellationException) throw it
+                        LogUtils.e("PageContent", "refresh", it.toString(), true)
+                    }
                 } finally {
                     refreshing = false
                 }
@@ -370,24 +392,43 @@ internal fun PageContent(
     }
 }
 
-/** 页面级加载器：首次进入与回到前台各跑一次；[onLoad] 为空时不挂任何观察者 */
+/**
+ * 页面级加载器：首次进入与回到前台各跑一次；[onLoad] 为空时不挂任何观察者。
+ * 加载异常只记日志，不抛给 Composable 作用域或生命周期回调，页面保持可用。
+ */
 @Composable
 private fun PageLoadEffect(onLoad: (suspend (Context) -> Unit)?) {
     if (onLoad == null) return
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
-    LaunchedEffect(onLoad) { onLoad(context) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { scope.launch { onLoad(context) } }
+    LaunchedEffect(onLoad) {
+        runCatching { onLoad(context) }.onFailure {
+            // 协程取消来自页面销毁，按正常取消向上传递
+            if (it is CancellationException) throw it
+            LogUtils.e("PageLoadEffect", "onLoad", it.toString(), true)
+        }
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        scope.launch {
+            runCatching { onLoad(context) }.onFailure {
+                if (it is CancellationException) throw it
+                LogUtils.e("PageLoadEffect", "onLoad onResume", it.toString(), true)
+            }
+        }
+    }
 }
 
-/** Compose 页注册表：二级页宿主与主界面按 pageKey 查表渲染 */
+/** Compose 页注册表：二级页宿主与主界面按 pageKey 查表渲染，只保存页面声明与静态映射。 */
 object PageRegistry {
+    /** 已注册页面表：key 为 pageKey，init 块一次性注册全部页面 */
     private val pages = LinkedHashMap<String, PageSpec>()
 
+    /** 注册（或覆盖）一个页面声明；同一 pageKey 后注册者生效。 */
     fun register(spec: PageSpec) {
         pages[spec.pageKey] = spec
     }
 
+    /** 按 pageKey 取页面声明，未注册返回 null。 */
     operator fun get(key: String): PageSpec? = pages[key]
 
     /** 全部已注册页（搜索索引用） */
@@ -615,6 +656,7 @@ object PageRegistry {
     )
 
     init {
+        // 一次性注册全部功能页；功能树展示顺序与跳转映射分别由 treeOrder / pageTargetMap 决定
         register(StatusBarClockPage.spec)
         register(StatusBarRelatedPage.spec)
         // P3 apps 批

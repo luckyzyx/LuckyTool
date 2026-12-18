@@ -16,7 +16,11 @@ import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.SDK
 import com.luckyzyx.luckytool.utils.getOSVersionCode
 
+/**
+ * 状态栏图标功能入口：在 SystemUI 进程内按系统版本与模块开关加载信号、蓝牙、隐私提示等图标相关 hooker。
+ */
 object StatusBarIcon : YukiBaseHooker() {
+    /** 加载常驻图标 hooker，并按模块开关逐项加载可选的图标隐藏/样式 hooker。 */
     override fun onHook() {
         val osCode = getOSVersionCode
 

@@ -14,7 +14,11 @@ import com.luckyzyx.luckytool.hook.scopes.systemui.VolumeDialogBackground
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.getOSVersionCode
 
+/**
+ * 系统对话框功能入口：在 SystemUI 进程内按模块开关加载音量条、警告弹窗与浮窗相关 hooker。
+ */
 object HookSystemUIDialog : YukiBaseHooker() {
+    /** 逐项读取模块开关与系统版本，加载对应的对话框/音量条 hooker。 */
     override fun onHook() {
 
         val osCode = getOSVersionCode

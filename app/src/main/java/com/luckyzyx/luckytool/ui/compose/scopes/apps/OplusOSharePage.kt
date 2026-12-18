@@ -9,6 +9,7 @@ import com.luckyzyx.luckytool.utils.ModulePrefs
  */
 object OplusOSharePage {
 
+    /** OShare 页配置：宿主包 com.coloros.oshare 及单包作用域，声明去掉互传关闭倒计时开关。 */
     val spec = PageSpec(
         pageKey = "oplus_oshare",
         prefsName = ModulePrefs,

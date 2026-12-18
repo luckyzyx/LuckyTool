@@ -34,6 +34,9 @@ internal interface DialogStyle {
      * 展示型弹层，只能靠返回键或点击外部离开（[dismissible] 照旧管着这一点）。只有次级操作时，
      * COUI 线把它放进必填的确认位、仍按次级样式渲染，material 线照常落在取消位。
      * [confirmEnabled] / [secondaryEnabled] 分别管两个操作位的可用态（例如加载中禁用）。
+     *
+     * [confirmAnchor] 非空时把确认按钮变成菜单触点：点击时记录触点，供不画触发器的菜单按点击位置
+     * 展开；不传时菜单没有触点，退回默认位置。
      */
     @Composable
     fun Alert(
@@ -49,6 +52,7 @@ internal interface DialogStyle {
         secondaryEnabled: Boolean = true,
         dismissible: Boolean = true,
         bodyScrollable: Boolean = true,
+        confirmAnchor: MenuAnchor? = null,
         content: (@Composable ColumnScope.() -> Unit)? = null,
     )
 
@@ -74,7 +78,8 @@ internal interface DialogStyle {
      *
      * [maxLines] > 1 时两条线都换成可换行的多行输入框；COUI 库自带的输入弹窗只有单行，
      * 多行由通用弹窗外壳承载，因此多行下没有清空键。
-     * [clearContentDescription] 是 COUI 线单行输入框清空键的无障碍描述，material 线与多行用不上。
+     * [clearContentDescription] 是 COUI 线单行输入框清空键的无障碍描述，material 线与多行用不上；
+     * 省略时用通用的「清除」，不需要每处调用都传。
      */
     @Composable
     fun Input(

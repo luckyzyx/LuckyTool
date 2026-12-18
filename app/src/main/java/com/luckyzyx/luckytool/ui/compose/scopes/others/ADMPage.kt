@@ -9,6 +9,7 @@ import com.luckyzyx.luckytool.utils.ModulePrefs
  */
 object ADMPage {
 
+    /** 页面声明：注册键 adm，宿主与作用域为 com.dv.adm，开启重启作用域菜单；内容为 Pro 解锁与线程数档位（0/32/64/128）。 */
     val spec = PageSpec(
         pageKey = "adm",
         prefsName = ModulePrefs,

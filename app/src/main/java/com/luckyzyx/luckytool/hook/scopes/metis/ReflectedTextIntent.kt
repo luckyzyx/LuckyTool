@@ -14,11 +14,15 @@ import com.highcapable.kavaref.resolver.MethodResolver
  * 缓存里只放解析结果：解析器绑定实例后不能复用，每次取值都用 `copy()` 重新绑定。
  */
 class ReflectedTextIntent private constructor(
+    /** 被包装的宿主卡片实例，所有读写都作用于该对象 */
     private val bean: Any,
+    /** 该卡片类型对应的访问器集合，从类级缓存取得 */
     private val accessors: Accessors
 ) {
 
+    /** 按宿主类缓存访问器，并负责首次构造访问器集合。 */
     companion object {
+        /** 宿主类到访问器集合的缓存；访问器本身不绑定实例，每次使用前复制 */
         private val ACCESSORS = java.util.concurrent.ConcurrentHashMap<Class<*>, Accessors>()
 
         /** 包装任意 bean；bean 为 null 时返回 null */
@@ -29,6 +33,7 @@ class ReflectedTextIntent private constructor(
             return ReflectedTextIntent(target, cached)
         }
 
+        /** 为指定宿主类查找各 getter/setter 与包名字段，构造访问器集合。 */
         private fun build(type: Class<Any>): Accessors = Accessors(
             getPackageName = findMethod(type, "getPackageName"),
             setPackageName = findMethod(type, "setPackageName", String::class.java),
@@ -60,6 +65,15 @@ class ReflectedTextIntent private constructor(
             }
     }
 
+    /**
+     * 单个宿主类的反射访问器集合，成员可为空表示宿主不存在该访问器。
+     *
+     * @property getPackageName 读取包名的无参方法
+     * @property setPackageName 写入包名的单参方法
+     * @property packageNameField setter 缺失时回落的包名字段
+     * @property getIntent 读取卡片 Intent 的无参方法
+     * @property getTextType 读取卡片文本类型的方法
+     */
     private class Accessors(
         val getPackageName: MethodResolver<Any>?,
         val setPackageName: MethodResolver<Any>?,

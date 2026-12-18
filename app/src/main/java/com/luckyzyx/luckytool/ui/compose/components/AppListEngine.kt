@@ -49,12 +49,21 @@ import com.luckyzyx.luckytool.data.AppInfo
  * 枚举顺序就是排序片的展示顺序，[labelRes] 就是片上的文字；页面不再各自持有一份标签数组，
  * 也就不会出现「加了排序方式但某页标签没跟上」的情况。
  */
-enum class AppSortMode(@StringRes val labelRes: Int) {
+enum class AppSortMode(
+    /** 排序片标签字符串资源 */
+    @StringRes val labelRes: Int,
+) {
+    /** 按应用名称排序 */
     Name(R.string.appinfo_app_name),
+    /** 按包名排序 */
     Package(R.string.appinfo_package_name),
+    /** 按应用大小排序 */
     Size(R.string.appinfo_app_size),
+    /** 按安装时间排序 */
     InstallTime(R.string.appinfo_install_time),
+    /** 按最后更新时间排序 */
     LastInstallTime(R.string.appinfo_last_updated_time),
+    /** 按 targetSdk 版本排序 */
     Target(R.string.appinfo_target_sdk),
 }
 
@@ -67,10 +76,13 @@ enum class AppSortMode(@StringRes val labelRes: Int) {
 @Stable
 internal class AppListState {
 
+    /** 搜索框原文，逐行匹配前经 normalizeSearchQuery 归一 */
     var query by mutableStateOf("")
 
+    /** 当前排序维度 */
     var sortMode by mutableStateOf(AppSortMode.Name)
 
+    /** 是否反向排序 */
     var reverse by mutableStateOf(false)
 
     /** 排序筛选面板是否展开：入口是搜索条行尾的漏斗按钮 */
@@ -188,9 +200,13 @@ internal fun AppFilterChips(
 
 /** 一片筛选片：标签 + 选中态 + 是否可点 + 点击回调 */
 internal class AppFilterChip(
+    /** 片上文字 */
     val label: String,
+    /** 是否处于选中态 */
     val selected: Boolean,
+    /** 点击回调 */
     val onClick: () -> Unit,
+    /** 是否可点击 */
     val enabled: Boolean = true,
 )
 

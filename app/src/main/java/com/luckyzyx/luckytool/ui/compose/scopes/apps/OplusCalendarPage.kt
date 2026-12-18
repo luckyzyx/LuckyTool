@@ -9,6 +9,7 @@ import com.luckyzyx.luckytool.utils.ModulePrefs
  */
 object OplusCalendarPage {
 
+    /** 日历页配置：宿主包 com.coloros.calendar 及单包作用域，声明节日、黄历、星座三个信息流开关。 */
     val spec = PageSpec(
         pageKey = "oplus_calendar",
         prefsName = ModulePrefs,

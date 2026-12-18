@@ -70,14 +70,18 @@ import kotlinx.serialization.json.Json
  */
 object DarkModePage {
 
+    /** 总开关的 prefs 键（ModulePrefs）：关闭时 hook 侧跳过整份暗色模式应用列表 */
     internal const val ENABLE_KEY = "dark_mode_list_enable"
+    /** 应用级配置的 prefs 键（ModulePrefs）：存 JSON 编码的 DarkModeInfo 集合，hook 侧读取 */
     internal const val SUPPORT_KEY = "dark_mode_support_list"
 
     /** 顶栏动作 key：打开暗色模式设置（旧菜单 id 2） */
     internal const val ACTION_OPEN = "open"
 
+    /** onRefresh 的加载器，由内容组合时注册；离开组合后置空 */
     internal var refresh: (suspend () -> Unit)? = null
 
+    /** 页面规格：整页由 [DarkModeContent] 自渲染，作用域为设置页，支持重启作用域 */
     val spec = PageSpec(
         pageKey = "dark_mode",
         prefsName = ModulePrefs,
@@ -99,6 +103,7 @@ object DarkModePage {
     ) { }
 }
 
+/** 暗色模式页渲染体：持有加载/过滤/写值状态，组合开关卡、列表头与逐应用行。 */
 @Composable
 internal fun LazyItemScope.DarkModeContent(builder: PrefPageBuilder) {
     val context = LocalContext.current
@@ -131,6 +136,7 @@ internal fun LazyItemScope.DarkModeContent(builder: PrefPageBuilder) {
         )
     }
 
+    /** 把已启用应用编码为 JSON 集合落盘，并通知 system/settings 两侧刷新配置 */
     fun saveEnableList() {
         val data = allEnabledInfos.mapNotNull { (_, v) ->
             safeOfNull { Json.encodeToString(v) }
@@ -143,6 +149,7 @@ internal fun LazyItemScope.DarkModeContent(builder: PrefPageBuilder) {
     // 写值一律「先拷贝、再改、最后整体赋值」：就地改 state 当前持有的 map 后再赋一个
     // 内容相等的副本，MutableState 的结构相等策略会认定"值没变"而丢弃写入，
     // 界面不重组（表现为点了没反应、重开页面才刷新）。
+    /** 切换应用启用态：拷贝后整体替换 map 并落盘 */
     fun setEnabled(packName: String, enable: Boolean) {
         val next: ArrayMap<String, DarkModeInfo> = ArrayMap(allEnabledInfos)
         if (enable) next[packName] = DarkModeInfo(packName) else next.remove(packName)
@@ -150,6 +157,7 @@ internal fun LazyItemScope.DarkModeContent(builder: PrefPageBuilder) {
         saveEnableList()
     }
 
+    /** 修改应用暗色模式类型：换新 data class 实例并落盘 */
     fun setType(packName: String, type: Int) {
         // DarkModeInfo 的 curType 是 var：就地改字段会连旧值一起变，
         // 必须换成一个新的 data class 实例，新 map 才与旧值不相等。
@@ -159,6 +167,7 @@ internal fun LazyItemScope.DarkModeContent(builder: PrefPageBuilder) {
         saveEnableList()
     }
 
+    /** 从 prefs 读取已启用配置、枚举已安装应用并重建列表基线 */
     suspend fun reload() {
         loading = true
         listState.query = ""

@@ -13,12 +13,22 @@ import com.highcapable.yukihookapi.hook.param.PackageParam
  * 改写只动目标包名、action、data 与组件字段，宿主原方法一律照常放行 —— 这里只是把「点开哪个 App」换掉。
  */
 object MetisEngine {
+    /** 规则 1：heytapbrowser:// 协议卡，拆出内嵌地址后交给目标浏览器打开 */
     const val RULE_PROTOCOL = "rule1_protocol"
+    /** 规则 2：文本搜索卡，仅替换目标包名，由目标浏览器承接搜索 */
     const val RULE_TEXT_SEARCH = "rule2_text_search"
+    /** 规则 3：目标是内置浏览器且 data 为合法 http(s) 地址 */
     const val RULE_HEYTAP_HTTP = "rule3_heytap_http"
+    /** 规则 4（实验性）：其他浏览器卡片，替换为目标浏览器并保留 http(s) 地址 */
     const val RULE_BROWSER_CARD = "rule4_browser_card"
 
-    /** 一次命中的结果：url 非空表示要把卡片改成打开这个地址，为空则只换目标包名 */
+    /**
+     * 一次命中的重定向判定结果。
+     *
+     * @property rule 命中的规则标识，取对应 RULE_* 常量
+     * @property targetPackage 要改写成的目标浏览器包名
+     * @property url 非空表示要把卡片改成打开这个地址，为空则只换目标包名
+     */
     data class Decision(
         val rule: String,
         val targetPackage: String,

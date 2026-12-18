@@ -23,10 +23,13 @@ import java.util.concurrent.CopyOnWriteArrayList
 class PrefState private constructor(
     /** 数据源归属的 Application；[ofProvider] 注入的来源没有归属，为 null */
     private val owner: Context?,
+    /** 取当前生效的 prefs；每次访问都重新解析，以跟随 service 绑定状态切换数据源 */
     private val provider: () -> SharedPreferences,
 ) {
 
+    /** 实例缓存与按 Application 失效的创建入口。 */
     companion object {
+        /** 按 prefs 文件名缓存的实例表，随进程存活；归属 Application 变化或显式 [invalidate] 时替换 */
         private val cache = ConcurrentHashMap<String, PrefState>()
 
         /**
@@ -44,6 +47,7 @@ class PrefState private constructor(
         /** 测试/过渡用：直接注入 prefs 来源 */
         internal fun ofProvider(provider: () -> SharedPreferences): PrefState = PrefState(null, provider)
 
+        /** 移除指定文件的缓存实例，下次 [of] 会按当前 Application 重新创建 */
         fun invalidate(prefsName: String) {
             cache.remove(prefsName)
         }
@@ -57,27 +61,38 @@ class PrefState private constructor(
 
     /** 键 -> 该键所有类型化刷新器；值变化后各自按自己的读法重读（读失败即回落默认值） */
     private val refreshers = ConcurrentHashMap<String, MutableList<() -> Unit>>()
+    /** 当前已注册监听的 prefs 实例；数据源切换时据此解绑旧监听并注册新监听 */
     private var registered: SharedPreferences? = null
 
     /** 每次落盘/外部写入递增；PageScreen 订阅它以在“条件可见性”依赖的键变化时重建条目 */
     val revision = MutableStateFlow(0L)
 
+    /** 递增 [revision]，通知订阅者重新评估依赖可见性的页面条目 */
     private fun bump() {
         revision.value++
     }
 
+    /**
+     * 数据源变更监听：按键刷新对应的类型化槽，key 为 null（整表清空）时刷新所有槽，随后递增 [revision]。
+     * 回调由 SharedPreferences 在任意线程触发，异常不能外抛，统一捕获记日志。
+     */
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == null) {
-            // clear() 会以 key == null 回调（SPUtils.clearPrefs / clearAllPrefs 即此路径）：
-            // 整份数据已清空，所有键都要按自己的读法重读一遍，不能拿 null 去查 refreshers
-            refreshers.values.forEach { list -> list.toList().forEach { it() } }
-        } else {
-            // 不把原始值直接塞进槽：值可能是错误类型，交给各类型自己的读法（带回落）处理
-            refreshers[key]?.toList()?.forEach { it() }
+        runCatching {
+            if (key == null) {
+                // clear() 会以 key == null 回调（SPUtils.clearPrefs / clearAllPrefs 即此路径）：
+                // 整份数据已清空，所有键都要按自己的读法重读一遍，不能拿 null 去查 refreshers
+                refreshers.values.forEach { list -> list.toList().forEach { it() } }
+            } else {
+                // 不把原始值直接塞进槽：值可能是错误类型，交给各类型自己的读法（带回落）处理
+                refreshers[key]?.toList()?.forEach { it() }
+            }
+            bump()
+        }.onFailure {
+            LogUtils.e("PrefState", "onSharedPreferenceChanged", "$it", true)
         }
-        bump()
     }
 
+    /** 取当前数据源；数据源实例变化时重绑监听并全量刷新所有类型化槽 */
     @Synchronized
     private fun current(): SharedPreferences {
         val prefs = provider()
@@ -94,41 +109,53 @@ class PrefState private constructor(
 
     // ---------------- 响应式读（Compose collectAsStateWithLifecycle 用） ----------------
 
+    /** 读取字符串的可观察状态；按 string 类型分槽，读失败或值为 null 时回落 [default] */
     fun stringFlow(key: String, default: String = ""): StateFlow<String> =
         typedFlow(key, default, "string") { it.getString(key, default) ?: default }
 
+    /** 读取布尔值的可观察状态；按 boolean 类型分槽，读失败时回落 [default] */
     fun booleanFlow(key: String, default: Boolean = false): StateFlow<Boolean> =
         typedFlow(key, default, "boolean") { it.getBoolean(key, default) }
 
+    /** 读取整数的可观察状态；按 int 类型分槽，读失败时回落 [default] */
     fun intFlow(key: String, default: Int): StateFlow<Int> =
         typedFlow(key, default, "int") { it.getInt(key, default) }
 
+    /** 读取长整数的可观察状态；按 long 类型分槽，读失败时回落 [default] */
     fun longFlow(key: String, default: Long): StateFlow<Long> =
         typedFlow(key, default, "long") { it.getLong(key, default) }
 
+    /** 读取浮点数的可观察状态；按 float 类型分槽，读失败时回落 [default] */
     fun floatFlow(key: String, default: Float): StateFlow<Float> =
         typedFlow(key, default, "float") { it.getFloat(key, default) }
 
+    /** 读取字符串集合的可观察状态；按 set 类型分槽，返回副本，读失败时回落 [default] */
     fun stringSetFlow(key: String, default: Set<String> = emptySet()): StateFlow<Set<String>> =
         typedFlow(key, default, "set") { it.getStringSet(key, default)?.toSet() ?: default }
 
     // ---------------- 同步读（DSL 条件判断 / 非 Compose 代码兼容） ----------------
 
+    /** 同步读取字符串；类型不匹配或读取失败时回落 [default]，不抛异常 */
     fun getString(key: String, default: String? = null): String? =
         try { current().getString(key, default) } catch (t: Throwable) { default }
 
+    /** 同步读取布尔值；类型不匹配或读取失败时回落 [default]，不抛异常 */
     fun getBoolean(key: String, default: Boolean = false): Boolean =
         try { current().getBoolean(key, default) } catch (t: Throwable) { default }
 
+    /** 同步读取整数；类型不匹配或读取失败时回落 [default]，不抛异常 */
     fun getInt(key: String, default: Int): Int =
         try { current().getInt(key, default) } catch (t: Throwable) { default }
 
+    /** 同步读取长整数；类型不匹配或读取失败时回落 [default]，不抛异常 */
     fun getLong(key: String, default: Long): Long =
         try { current().getLong(key, default) } catch (t: Throwable) { default }
 
+    /** 同步读取浮点数；类型不匹配或读取失败时回落 [default]，不抛异常 */
     fun getFloat(key: String, default: Float): Float =
         try { current().getFloat(key, default) } catch (t: Throwable) { default }
 
+    /** 同步读取字符串集合；返回副本，类型不匹配或读取失败时回落 [default] */
     fun getStringSet(key: String, default: Set<String> = emptySet()): Set<String> =
         try { current().getStringSet(key, default)?.toSet() ?: default } catch (t: Throwable) { default }
 

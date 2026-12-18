@@ -30,8 +30,10 @@ import com.luckyzyx.luckytool.utils.isZh
  */
 object StatusBarControlCenterPage {
 
+    /** 控制中心进度百分比文字颜色在偏好中的键，值为 #AARRGGBB 字符串 */
     private const val PROGRESS_COLOR_KEY = "custom_control_center_progress_percent_color"
 
+    /** 页面配置：页面键、偏好文件、SystemUI 作用域及重启入口。 */
     val spec = PageSpec(
         pageKey = "statusbar_control_center",
         prefsName = ModulePrefs,
@@ -63,6 +65,7 @@ object StatusBarControlCenterPage {
                 notify = true,
             )
             if (SDK >= A13) {
+                // Android 13 起提供时钟冒号样式配置
                 list(
                     key = "statusbar_control_center_clock_colon_style",
                     title = c.getString(R.string.statusbar_control_center_clock_colon_style),
@@ -79,6 +82,7 @@ object StatusBarControlCenterPage {
                 notify = true,
             )
             if (isZh(c)) {
+                // 中文区域设置下才展示农历与日期滚动相关选项
                 switch(
                     key = "statusbar_control_center_date_show_lunar",
                     title = c.getString(R.string.statusbar_control_center_date_show_lunar),
@@ -86,6 +90,7 @@ object StatusBarControlCenterPage {
                 )
             }
             if (SDK >= A13 && isZh(c)) {
+                // 中文且 Android 13 起可关闭日期文字滚动
                 switch(
                     key = "statusbar_control_center_date_disable_text_scroll",
                     title = c.getString(R.string.statusbar_control_center_date_disable_text_scroll),
@@ -97,6 +102,7 @@ object StatusBarControlCenterPage {
                     false
                 )
             ) {
+                // 开启农历显示后才提供水平排列修正模式
                 list(
                     key = "statusbar_control_center_date_set_display_mode_horizontal",
                     title = c.getString(R.string.statusbar_control_center_date_set_display_mode_horizontal),
@@ -129,6 +135,7 @@ object StatusBarControlCenterPage {
                 )
             }
             if (state.getBoolean("enable_notification_side_spacing", false)) {
+                // 开启通知侧边间距后才显示垂直与水平间距滑条
                 if (osCode >= 23) {
                     slider(
                         key = "custom_notification_side_spacing_vertical",
@@ -153,6 +160,7 @@ object StatusBarControlCenterPage {
                 )
             }
             if (osCode in 30..33) {
+                // 仅该版本区间提供通知背景透明度与背景模糊开关
                 slider(
                     key = "custom_notification_background_transparency",
                     title = c.getString(R.string.custom_notification_background_transparency),
@@ -204,6 +212,7 @@ object StatusBarControlCenterPage {
                 title = c.getString(R.string.enable_control_center_progress_percent_display),
             )
             if (state.getBoolean("enable_control_center_progress_percent_display", false)) {
+                // 百分比显示开启后才允许配置文字颜色
                 custom(
                     key = PROGRESS_COLOR_KEY,
                     title = c.getString(R.string.custom_control_center_progress_percent_color),
@@ -214,6 +223,7 @@ object StatusBarControlCenterPage {
                         try {
                             Color(hex.toColorInt())
                         } catch (_: Throwable) {
+                            // 历史颜色值解析失败时用透明色兜底，避免组合崩溃
                             Color.Transparent
                         }
                     }
@@ -271,12 +281,14 @@ object StatusBarControlCenterPage {
                 summary = c.getString(R.string.current_mode) + ": %s",
             )
             if (SDK < A13) {
+                // 旧版系统提供移除多用户切换按钮的开关
                 switch(
                     key = "remove_control_center_user_switcher",
                     title = c.getString(R.string.remove_control_center_user_switcher),
                 )
             }
             if (SDK >= A13) {
+                // Android 13 起改为移除“我的设备”入口
                 switch(
                     key = "remove_control_center_mydevice",
                     title = c.getString(R.string.remove_control_center_mydevice),

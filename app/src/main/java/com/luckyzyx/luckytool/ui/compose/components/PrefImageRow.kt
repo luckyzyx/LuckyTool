@@ -32,6 +32,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.R as LucideR
+import com.itos.coui.icon.Icon as CouiIcon
 import com.luckyzyx.luckytool.ui.theme.LocalUiMode
 import com.luckyzyx.luckytool.ui.theme.UiMode
 import kotlinx.coroutines.Dispatchers
@@ -115,9 +116,8 @@ private val previewCache = LruCache<String, ImageBitmap>(24)
  * 缩略图的解码状态。
  *
  * 命中缓存时首帧就拿到位图；未命中时在 [Dispatchers.IO] 上解码，主线程只做一次 map 查询。
- * 原先用 remember { decodePreviewImage(...) } 在组合期同步解码（一次 bounds 读 + 一次整图解码，
- * PNG 还是整张解出来再降采样），行第一次进入视口的那一帧被这段读盘+解码占住 ——
- * 快速滑动滑到自定义 OTA 卡片时的那一下停顿就来自这里。
+ * 若在组合期同步解码（一次 bounds 读 + 一次整图解码，PNG 还是整张解出来再降采样），
+ * 行首次进入视口的那一帧会被读盘与解码占住，快速滑到自定义 OTA 卡片时就会出现停顿。
  */
 @Composable
 private fun previewImage(path: String, targetPx: Int): State<ImageBitmap?> {
@@ -191,7 +191,7 @@ fun PrefVideoPreview(
             // 叠在遮罩上的播放标记：前景恒为白色、尺寸跟缩略图走；
             // COUI 线用 Lucide play，Material 线保留 M3 PlayArrow。
             if (LocalUiMode.current == UiMode.Coui) {
-                Icon(
+                CouiIcon(
                     painter = painterResource(LucideR.drawable.lucide_ic_play),
                     contentDescription = null,
                     tint = Color.White,

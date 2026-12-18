@@ -8,7 +8,12 @@ import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.utils.getOSVersionCode
 import java.util.concurrent.atomic.AtomicBoolean
 
+/**
+ * 强制显示设备控制器磁贴：拦截 ControlsModule 的功能总开关、C14+ 磁贴的 isAvailable 判定
+ * 与 DeviceControlsTile.getHasControlsApps，使设备控制磁贴始终可用且不被判为灰磁贴。
+ */
 object ForceDisplayOfDeviceControlsTiles : YukiBaseHooker() {
+    /** 按版本安装总开关、磁贴可用性与「存在控制应用」三处恒真拦截 */
     override fun onHook() {
         //Source ControlsModule
         //设备控制器磁贴的总开关是 ControlsComponent.featureEnabled，由 Dagger 在这里注入，

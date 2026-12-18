@@ -24,18 +24,27 @@ import com.luckyzyx.luckytool.utils.getOSVersionCode
 import com.luckyzyx.luckytool.utils.isSystem
 import com.luckyzyx.luckytool.utils.safeOf
 
+/**
+ * 应用详情页的增强信息与快捷菜单，运行在设置进程。
+ * 由两个独立 hooker 组成：AppInfos 在应用信息文本中追加包名、SDK、版本与安装/更新时间等；
+ * AppInfoDashboard 在详情页选项菜单中加入打开应用市场和快速进入应用分身的入口。
+ */
 object HookAppDetails : YukiBaseHooker() {
 
+    /** 安装 hook：分别加载应用信息文本增强与详情页菜单增强 */
     override fun onHook() {
         loadHooker(HookAppInfos)
 
         loadHooker(HookAppInfoDashboard)
     }
 
+    /** 应用信息页文本增强：在宿主设置完标签与图标后，按模块开关拼装并替换版本信息文本 */
     object HookAppInfos : YukiBaseHooker() {
 
+        /** 读取各展示开关，拦截 AppInfoFeature.setAppLabelAndIcon 并在原实现后改写文本 */
         @SuppressLint("DiscouragedApi")
         override fun onHook() {
+            // 以下开关在 onHook 时读取，构建展示文本时决定追加哪些信息
             val isPackName =
                 preferences(ModulePrefs).getBoolean("show_package_name_in_app_details", false)
             val isSdk = preferences(ModulePrefs).getBoolean("show_sdk_in_app_details", false)
@@ -55,14 +64,25 @@ object HookAppDetails : YukiBaseHooker() {
                     parameterCount = 1
                 }.hook {
                     after {
-                        val mRootView = firstField { name = "mRootView" }.of(instance).get<View>()
-                            ?: return@after
+                        // 运行期按实例查找视图、Fragment 与 PackageInfo，缺失时记录日志并保留宿主文本
+                        val mRootView = firstFieldOrNull { name = "mRootView" }?.of(instance)
+                            ?.get<View>() ?: run {
+                            YLog.error("HookAppDetails 未找到 mRootView 字段")
+                            return@after
+                        }
                         val appButtonsPreferenceController = firstArg().get() ?: return@after
                         val instrumentedPreferenceFragment = appButtonsPreferenceController
-                            .asResolver().firstField { name = "mFragment" }.get() ?: return@after
-                        val packageInfo = instrumentedPreferenceFragment.asResolver().firstField {
-                            type = PackageInfo::class
-                        }.get<PackageInfo>() ?: return@after
+                            .asResolver().firstFieldOrNull { name = "mFragment" }?.get()
+                            ?: run {
+                                YLog.error("HookAppDetails 未找到 mFragment 字段")
+                                return@after
+                            }
+                        val packageInfo = instrumentedPreferenceFragment.asResolver()
+                            .firstFieldOrNull { type = PackageInfo::class }
+                            ?.get<PackageInfo>() ?: run {
+                            YLog.error("HookAppDetails 未找到 PackageInfo 字段")
+                            return@after
+                        }
                         val appInfo = packageInfo.applicationInfo
 
                         val context = mRootView.context
@@ -73,6 +93,7 @@ object HookAppDetails : YukiBaseHooker() {
                             )
                         )
                         val packName = packageInfo.packageName
+                        // 取不到版本信息时不改写宿主文本，避免显示残缺内容
                         val appVerInfo = AppUtils(context).getAppVerInfo(packName, false)
                             ?: return@after
                         var version = "${appVerInfo.versionName}(${appVerInfo.versionCode})"
@@ -85,6 +106,7 @@ object HookAppDetails : YukiBaseHooker() {
 
                         val list = ArrayList<String>()
 
+                        // 按用户开关依次拼接展示行，顺序固定为包名、SDK、版本、安装时间、更新时间、安装来源
                         if (isPackName) list.add(packName)
 
                         if (isSdk && appInfo != null) {
@@ -120,10 +142,12 @@ object HookAppDetails : YukiBaseHooker() {
                                 PackageUtils(context.packageManager).getInstallSourceInfo(packName)
                             val sourcePackName = sourceInfo?.installingPackageName ?: ""
                             val sourceAppName = AppUtils(context).getAppLabel(sourcePackName)
+                            // 安装来源应用名能取到才追加，取不到时跳过该行
                             if (sourceAppName.isNotBlank()) list.add("$installSourceStr $sourceAppName")
                         }
 
                         appSize?.apply {
+                            // 开启长按复制后允许选中文本；内容按系统语言自动换行格式拼接
                             if (isEnableCopy) setTextIsSelectable(true)
                             text = formatStringAuto(list, "\n")
                         }
@@ -133,7 +157,9 @@ object HookAppDetails : YukiBaseHooker() {
         }
     }
 
+    /** 应用详情页快捷菜单：添加打开应用市场与应用分身入口，并在点击时执行对应跳转 */
     object HookAppInfoDashboard : YukiBaseHooker() {
+        /** 读取版本与开关，拦截 onCreateOptionsMenu 与 onOptionsItemSelected */
         @SuppressLint("DiscouragedApi")
         override fun onHook() {
             val osCode = getOSVersionCode
@@ -147,13 +173,20 @@ object HookAppDetails : YukiBaseHooker() {
                         after {
                             val menu = firstArg().get<Menu>() ?: return@after
 //                        val menuInflater = lastArg().get<MenuInflater>() ?: return@after
-                            val context = firstMethod {
+                            // 运行期按实例取 Context 与 PackageInfo，缺失时记录日志并跳过菜单项添加
+                            val context = firstMethodOrNull {
                                 name = "getContext"
                                 superclass()
-                            }.of(instance).invoke<Context>() ?: return@after
+                            }?.of(instance)?.invoke<Context>() ?: run {
+                                YLog.error("HookAppDetails 未找到 getContext 方法")
+                                return@after
+                            }
 
-                            val packageInfo = firstField { type = PackageInfo::class }.of(instance)
-                                .get<PackageInfo>() ?: return@after
+                            val packageInfo = firstFieldOrNull { type = PackageInfo::class }
+                                ?.of(instance)?.get<PackageInfo>() ?: run {
+                                YLog.error("HookAppDetails 未找到 PackageInfo 字段")
+                                return@after
+                            }
 
                             if (quickMarket) {
                                 val openMarketLabel = safeOf("Open Market") {
@@ -163,6 +196,7 @@ object HookAppDetails : YukiBaseHooker() {
                                     .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
                             }
 
+                            // 分身入口仅对 Android 8.1 以上且非系统应用显示
                             if (osCode >= 27 && quickClone && !packageInfo.isSystem()) {
                                 val multiAppLabel =
                                     AppUtils(context).getAppLabel("com.oplus.multiapp")
@@ -173,15 +207,23 @@ object HookAppDetails : YukiBaseHooker() {
                     }
                     firstMethod { name = "onOptionsItemSelected" }.intercept {
                         val menuItem = firstArg<MenuItem>() ?: return@intercept proceed()
-                        val context = firstMethod {
+                        // 运行期按实例取上下文与包信息，缺失时退回宿主原菜单处理
+                        val context = firstMethodOrNull {
                             name = "getContext"
                             superclass()
-                        }.of(instance).invoke<Context>() ?: return@intercept proceed()
-                        val packageInfo = firstField { type = PackageInfo::class }.of(instance)
-                            .get<PackageInfo>() ?: return@intercept proceed()
+                        }?.of(instance)?.invoke<Context>() ?: run {
+                            YLog.error("HookAppDetails 未找到 getContext 方法")
+                            return@intercept proceed()
+                        }
+                        val packageInfo = firstFieldOrNull { type = PackageInfo::class }
+                            ?.of(instance)?.get<PackageInfo>() ?: run {
+                            YLog.error("HookAppDetails 未找到 PackageInfo 字段")
+                            return@intercept proceed()
+                        }
                         val packName = packageInfo.packageName
 
                         when (menuItem.itemId) {
+                            // 900 = 打开应用市场，999 = 快速跳转应用分身
                             900 -> if (quickMarket) AppUtils(context).openMarketIntent(packName)
                             999 -> if (osCode >= 27 && quickClone && !packageInfo.isSystem()) {
                                 val appLabel = AppUtils(context).getAppLabel(packName)

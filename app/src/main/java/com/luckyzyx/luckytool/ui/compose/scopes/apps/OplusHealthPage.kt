@@ -9,6 +9,7 @@ import com.luckyzyx.luckytool.utils.ModulePrefs
  */
 object OplusHealthPage {
 
+    /** 健康页配置：宿主包 com.heytap.health 及单包作用域，声明去掉 Root 检测对话框开关。 */
     val spec = PageSpec(
         pageKey = "oplus_health",
         prefsName = ModulePrefs,

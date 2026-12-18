@@ -5,7 +5,14 @@ import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 
+/**
+ * 解除游戏助手部分会员功能的限制，运行在 com.coloros.gamespaceui 进程。
+ * 分别拦截 VipInfoBean、VipAccelearateResponse、VIPStateBean 与 UserInfo 的会员状态读取方法，
+ * 恒返回已开通/未过期/有资格的值，使网络加速、游戏变声等会员能力可用。
+ */
 object RemoveSomeVipLimit : YukiBaseHooker() {
+
+    /** 逐组拦截四个宿主类的会员状态 getter，用固定返回值覆盖宿主的会员校验结果。 */
     override fun onHook() {
         //network_speed_vip -> oppo_acc
 

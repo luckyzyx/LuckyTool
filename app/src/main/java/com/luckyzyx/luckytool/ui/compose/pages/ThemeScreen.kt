@@ -42,7 +42,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuOpen
-import androidx.compose.material.icons.filled.Brightness1
 import androidx.compose.material.icons.filled.Brightness3
 import androidx.compose.material.icons.filled.Brightness4
 import androidx.compose.material.icons.filled.Brightness7
@@ -52,12 +51,14 @@ import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.CallToAction
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Colorize
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DesignServices
 import androidx.compose.material.icons.rounded.Flare
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -89,6 +90,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.itos.coui.icon.Icon as CouiIcon
 import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.theme.CouiTheme
@@ -154,7 +156,7 @@ import com.itos.coui.text.Text as CouiText
  * 只有预览卡、取色横滑、模式选择与缩放滑条用 [PrefPageBuilder.custom] 的 `raw = true` 原样排版。
  *
  * 偏好键沿用 LuckyTool 既有约定（SettingsPrefs）：
- * dark_theme（0 跟随系统 / 1 深色 / 2 浅色 / 3 深色 AMOLED）、key_color、
+ * dark_theme（0 跟随系统 / 1 深色 / 2 浅色，3 / 7 为存量的 AMOLED 取值）、dark_theme_amoled、key_color、
  * palette_style、color_spec、use_dynamic_color、coui_dynamic_color 与
  * coui_contour_glow（COUI 线专用）、
  * enable_predictive_back、enable_swipe_dismiss。
@@ -170,6 +172,7 @@ fun ThemeScreen(onBack: () -> Unit) {
     val text = themeScreenText()
     val appSettings = AppSettings(
         colorMode = state.colorMode,
+        amoled = state.amoled,
         keyColor = state.keyColor,
         paletteStyle = state.paletteStyle,
         colorSpec = state.colorSpec,
@@ -188,7 +191,7 @@ fun ThemeScreen(onBack: () -> Unit) {
     ) { padding ->
         val layoutDirection = LocalLayoutDirection.current
         // 外壳没含的底部系统栏高度经 [LocalShellBottomInset] 交给 PageScreen，末尾留白与其余页面
-        // 同一口径（PageScreen 收 8dp + 该值）：本页原来的 16dp + 未含系统栏高度因此保持不变
+        // 同一口径（PageScreen 收 8dp + 该值）：底部留白总量为 16dp 加外壳未含的系统栏高度
         val systemBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
             WindowInsets.captionBar.asPaddingValues().calculateBottomPadding()
         val leftoverBottom = 8.dp + (systemBarBottom - padding.calculateBottomPadding())
@@ -221,12 +224,17 @@ fun ThemeScreen(onBack: () -> Unit) {
     }
 }
 
-/** 外壳（模糊 / 悬浮底栏 / 分页手势）相关偏好键 */
+/** 模糊效果开关的偏好键（仅 Material 线生效） */
 private const val KeyEnableBlur = "enable_blur"
+/** 悬浮底栏开关的偏好键（仅 Material 线生效） */
 private const val KeyEnableFloatingBottomBar = "enable_floating_bottom_bar"
+/** 调色风格下拉的偏好键，值为 PaletteStyle 的枚举名 */
 private const val KeyPaletteStyle = "palette_style"
+/** 色彩规格下拉的偏好键，值为 ColorSpec.SpecVersion 的枚举名 */
 private const val KeyColorSpec = "color_spec"
+/** 种子色（主题色）的偏好键，0 表示未选固定色 */
 private const val KeyKeyColor = "key_color"
+/** 明暗模式的偏好键（0 跟随系统 / 1 深色 / 2 浅色，3 / 7 为存量 AMOLED 编码） */
 private const val KeyDarkTheme = "dark_theme"
 
 /**
@@ -238,18 +246,31 @@ private const val KeyDarkTheme = "dark_theme"
  */
 private class ThemeScreenState(context: Context) {
 
-    var colorMode by mutableStateOf(
-        ColorMode.fromValue(
-            context.getString(
-                SettingsPrefs,
-                "dark_theme",
-                "0"
-            ).toIntOrNull() ?: 0
+    /** 存量 dark_theme 取值：旧版把 AMOLED 编码在 3 / 7 里，纯黑开关缺省时按它回落 */
+    private val storedColorMode = ColorMode.fromValue(
+        context.getString(
+            SettingsPrefs,
+            "dark_theme",
+            "0"
+        ).toIntOrNull() ?: 0
+    )
+
+    /** 当前明暗模式（页内状态，选择后立即写偏好并重算主题） */
+    var colorMode by mutableStateOf(storedColorMode)
+
+    /** 深色是否用纯黑；与明暗分开存，跟随系统时同样生效 */
+    var amoled by mutableStateOf(
+        context.getBoolean(
+            SettingsPrefs,
+            ThemeController.KEY_DARK_AMOLED,
+            storedColorMode.isAmoled
         )
     )
 
+    /** 当前固定种子色（ARGB Int，0 表示跟随动态取色） */
     var keyColor by mutableIntStateOf(context.getInt(SettingsPrefs, "key_color", 0))
 
+    /** 是否使用动态取色（Monet），仅 API 31+ 的 Material 线有意义 */
     var dynamicColor by mutableStateOf(
         context.getBoolean(
             SettingsPrefs,
@@ -276,6 +297,7 @@ private class ThemeScreenState(context: Context) {
         )
     )
 
+    /** 调色风格，按名称匹配持久化的值，无法识别时回落 TonalSpot */
     var paletteStyle by mutableStateOf(
         PaletteStyle.entries.firstOrNull {
             it.name == context.getString(
@@ -286,6 +308,7 @@ private class ThemeScreenState(context: Context) {
         } ?: PaletteStyle.TonalSpot
     )
 
+    /** 色彩规格，按名称匹配持久化的值，无法识别时回落 SPEC_2025 */
     var colorSpec by mutableStateOf(
         ColorSpec.SpecVersion.entries.firstOrNull {
             it.name == context.getString(
@@ -296,12 +319,15 @@ private class ThemeScreenState(context: Context) {
         } ?: ColorSpec.SpecVersion.SPEC_2025
     )
 
+    /** Material 线是否启用背景模糊（需设备支持 RenderEffect） */
     var enableBlur by mutableStateOf(context.getBoolean(SettingsPrefs, KeyEnableBlur, false))
 
+    /** Material 线是否启用悬浮底栏 */
     var enableFloatingBottomBar by mutableStateOf(
         context.getBoolean(SettingsPrefs, KeyEnableFloatingBottomBar, false)
     )
 
+    /** 悬浮底栏形态，初值取外壳当前生效值，选择后写偏好并通知外壳重算 */
     var floatingBottomBarStyle by mutableStateOf(
         ShellSettingsController.get(context).floatingBottomBarStyle
     )
@@ -311,6 +337,7 @@ private class ThemeScreenState(context: Context) {
         context.getBoolean(SettingsPrefs, ShellSettingsController.KEY_PREDICTIVE_BACK, true)
     )
 
+    /** COUI 线是否使用多彩分类徽标（Material 线固定用主题色单色徽标） */
     var categoryBadgeColors by mutableStateOf(
         context.getBoolean(
             SettingsPrefs,
@@ -319,6 +346,7 @@ private class ThemeScreenState(context: Context) {
         )
     )
 
+    /** 页面缩放比例，读取时夹到 PageScaleMin..PageScaleMax，滑条松手后才提交 */
     var pageScale by mutableFloatStateOf(
         context.getFloat(SettingsPrefs, ShellSettingsController.KEY_PAGE_SCALE, 1.0f)
             .coerceIn(PageScaleMin, PageScaleMax)
@@ -339,33 +367,61 @@ private fun rememberThemeScreenState(): ThemeScreenState {
  * 一次取好，再按字段传给各个行。
  */
 private class ThemeScreenText(
+    /** 调色风格行标题 */
     val paletteStyle: String,
+    /** 色彩规格行标题 */
     val colorSpec: String,
+    /** 纯黑（AMOLED）开关标题 */
+    val darkAmoled: String,
+    /** 纯黑开关的说明文案 */
+    val darkAmoledSummary: String,
+    /** COUI 线「跟随 Material 配色」开关标题 */
     val couiFollowMaterial: String,
+    /** COUI 线「跟随 Material 配色」开关说明 */
     val couiFollowMaterialSummary: String,
+    /** COUI 轮廓光开关标题 */
     val couiContourGlow: String,
+    /** COUI 轮廓光开关说明 */
     val couiContourGlowSummary: String,
+    /** 动态取色开关标题 */
     val useDynamicColor: String,
+    /** 动态取色开关说明 */
     val useDynamicColorSummary: String,
+    /** 背景模糊开关标题 */
     val enableBlur: String,
+    /** 背景模糊开关说明 */
     val enableBlurSummary: String,
+    /** 悬浮底栏开关标题 */
     val floatingBottomBar: String,
+    /** 悬浮底栏开关说明 */
     val floatingBottomBarSummary: String,
+    /** 悬浮底栏形态行标题 */
     val floatingBottomBarStyle: String,
+    /** 悬浮底栏形态：经典样式 */
     val floatingStyleClassic: String,
+    /** 悬浮底栏形态：液态玻璃 */
     val floatingStyleLiquidGlass: String,
+    /** 多彩分类徽标开关标题 */
     val categoryBadgeColors: String,
+    /** 多彩分类徽标开关说明 */
     val categoryBadgeColorsSummary: String,
+    /** 预测性返回开关标题 */
     val predictiveBack: String,
+    /** 预测性返回开关说明 */
     val predictiveBackSummary: String,
+    /** 页面缩放滑条标题 */
     val pageScale: String,
+    /** 页面缩放滑条说明 */
     val pageScaleSummary: String,
 )
 
+/** 取出主题页全部静态文案并封装为 [ThemeScreenText]，供非 Composable 的行构建 lambda 使用。 */
 @Composable
 private fun themeScreenText(): ThemeScreenText = ThemeScreenText(
     paletteStyle = stringResource(R.string.palette_style_title),
     colorSpec = stringResource(R.string.color_spec_title),
+    darkAmoled = stringResource(R.string.dark_theme_deep_black),
+    darkAmoledSummary = stringResource(R.string.dark_theme_deep_black_summary),
     couiFollowMaterial = stringResource(R.string.coui_follow_material_color),
     couiFollowMaterialSummary = stringResource(R.string.coui_follow_material_color_summary),
     couiContourGlow = stringResource(R.string.coui_contour_glow),
@@ -455,6 +511,26 @@ private fun PrefPageBuilder.themeScreenRows(
     }
 
     custom(raw = true) { ThemeModeSelector(state = state) }
+
+    // 纯黑与明暗分开：跟随系统时也要能选纯黑，不能只靠旧版的「深色 AMOLED」这一档
+    group {
+        switch(
+            key = ThemeController.KEY_DARK_AMOLED,
+            title = text.darkAmoled,
+            summary = text.darkAmoledSummary,
+            default = state.amoled,
+            leading = {
+                PrefIcon(
+                    icon = Icons.Rounded.DarkMode,
+                    painter = painterResource(LucideR.drawable.lucide_ic_moon),
+                )
+            },
+            onChange = {
+                state.amoled = it
+                ThemePrefs.notifyChanged()
+            },
+        )
+    }
 
     // 调色风格 / 色彩规格两条外观线共用；COUI 未开启「跟随 Material 配色」时整组隐藏。
     if (!isCouiLine || state.couiDynamicColor) {
@@ -668,10 +744,11 @@ private fun PrefPageBuilder.themeScreenRows(
 }
 
 /**
- * 主题模式选择。
+ * 明暗选择。
  *
- * 两条线统一用 Material 连体图标按钮组：四个模式固定一屏排开，
- * 选中态由按钮的 checked 表达；COUI 线复用同一控件，不再单独用分段条。
+ * 两条线统一用 Material 连体图标按钮组：三档（跟随系统 / 浅色 / 深色）固定一屏排开，
+ * 选中态由按钮的 checked 表达；纯黑不占一档，另由同页的 [ThemeController.KEY_DARK_AMOLED] 开关控制。
+ * 存量取值 3 / 7（旧版的「深色 AMOLED」）在明暗轴上就是深色，因此选中项按 [ColorMode.modeAxis] 折算。
  */
 @Composable
 private fun ThemeModeSelector(state: ThemeScreenState) {
@@ -681,8 +758,8 @@ private fun ThemeModeSelector(state: ThemeScreenState) {
         ColorMode.SYSTEM to R.string.dark_theme_follow_system,
         ColorMode.LIGHT to R.string.dark_theme_off,
         ColorMode.DARK to R.string.dark_theme_on,
-        ColorMode.DARK_AMOLED to R.string.dark_theme_on_amoled,
     )
+    val selected = state.colorMode.modeAxis
     // 选中即写偏好并重算主题；两条线共用这一份落盘逻辑
     val select: (ColorMode) -> Unit = { mode ->
         haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
@@ -691,6 +768,12 @@ private fun ThemeModeSelector(state: ThemeScreenState) {
             SettingsPrefs,
             KeyDarkTheme,
             mode.value.toString()
+        )
+        // 纯黑与明暗一起写：旧版的 3 / 7 只留作存量的回落值，改过明暗后不再参与解析
+        context.putBoolean(
+            SettingsPrefs,
+            ThemeController.KEY_DARK_AMOLED,
+            state.amoled
         )
         ThemePrefs.notifyChanged()
         // 同步平台 DayNight 主题：否则矢量图 ?attr/colorControlNormal
@@ -704,49 +787,45 @@ private fun ThemeModeSelector(state: ThemeScreenState) {
             .pageInset(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        modes.chunked(4).forEach { rowModes ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-            ) {
-                rowModes.forEachIndexed { index, (mode, labelRes) ->
-                    val label = stringResource(labelRes)
-                    MaterialToggleButton(
-                        checked = state.colorMode == mode,
-                        onCheckedChange = { if (it) select(mode) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .semantics { role = Role.RadioButton },
-                        shapes = when (index) {
-                            0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                            rowModes.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                        },
-                    ) {
-                        if (LocalUiMode.current == UiMode.Coui) {
-                            Icon(
-                                painter = painterResource(
-                                    when (mode) {
-                                        ColorMode.SYSTEM -> LucideR.drawable.lucide_ic_sun_moon
-                                        ColorMode.LIGHT -> LucideR.drawable.lucide_ic_sun
-                                        ColorMode.DARK -> LucideR.drawable.lucide_ic_moon
-                                        // AMOLED 是纯黑底，比普通深色更暗；太阳系图标只留给系统/亮色，这里用带星月亮区分
-                                        else -> LucideR.drawable.lucide_ic_moon_star
-                                    }
-                                ),
-                                contentDescription = label,
-                            )
-                        } else {
-                            Icon(
-                                imageVector = when (mode) {
-                                    ColorMode.SYSTEM -> Icons.Filled.Brightness4
-                                    ColorMode.LIGHT -> Icons.Filled.Brightness7
-                                    ColorMode.DARK -> Icons.Filled.Brightness3
-                                    else -> Icons.Filled.Brightness1
-                                },
-                                contentDescription = label,
-                            )
-                        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+        ) {
+            modes.forEachIndexed { index, (mode, labelRes) ->
+                val label = stringResource(labelRes)
+                MaterialToggleButton(
+                    checked = selected == mode,
+                    onCheckedChange = { if (it) select(mode) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .semantics { role = Role.RadioButton },
+                    shapes = when (index) {
+                        0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                        modes.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                    },
+                ) {
+                    if (LocalUiMode.current == UiMode.Coui) {
+                        CouiIcon(
+                            painter = painterResource(
+                                when (mode) {
+                                    ColorMode.SYSTEM -> LucideR.drawable.lucide_ic_sun_moon
+                                    ColorMode.LIGHT -> LucideR.drawable.lucide_ic_sun
+                                    else -> LucideR.drawable.lucide_ic_moon
+                                }
+                            ),
+                            contentDescription = label,
+                            tint = LocalContentColor.current,
+                        )
+                    } else {
+                        Icon(
+                            imageVector = when (mode) {
+                                ColorMode.SYSTEM -> Icons.Filled.Brightness4
+                                ColorMode.LIGHT -> Icons.Filled.Brightness7
+                                else -> Icons.Filled.Brightness3
+                            },
+                            contentDescription = label,
+                        )
                     }
                 }
             }
@@ -857,7 +936,7 @@ private fun MaterialPreviewCard(
     val colorScheme = rememberAppColorScheme(
         seedColor = rememberSeedColor(appSettings = appSettings, isDark = isDark),
         isDark = isDark,
-        isAmoled = appSettings.colorMode.isAmoled,
+        isAmoled = appSettings.amoled && isDark,
         style = appSettings.paletteStyle,
         specVersion = appSettings.colorSpec,
     )
@@ -1024,7 +1103,7 @@ private fun CouiPreviewCard(isDark: Boolean) {
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
+                CouiIcon(
                     painter = painterResource(LucideR.drawable.lucide_ic_house),
                     contentDescription = null,
                     tint = colors.accent,
@@ -1047,7 +1126,7 @@ private fun ColorButtonMaterial(
     val colorScheme = rememberAppColorScheme(
         seedColor = color,
         isDark = isDark,
-        isAmoled = appSettings.colorMode.isAmoled,
+        isAmoled = appSettings.amoled && isDark,
         style = appSettings.paletteStyle,
         specVersion = appSettings.colorSpec,
     )

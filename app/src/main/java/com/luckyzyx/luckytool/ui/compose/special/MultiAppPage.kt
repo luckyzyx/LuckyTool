@@ -48,13 +48,16 @@ import kotlinx.coroutines.withContext
  */
 object MultiAppPage {
 
+    /** 应用分身自定义列表的 prefs 键（ModulePrefs）：存用户勾选的包名集合，hook 侧读取 */
     internal const val SUPPORT_KEY = "multi_app_custom_list"
 
     /** 顶栏动作 key：打开应用分身（旧菜单 id 1） */
     internal const val ACTION_OPEN = "open"
 
+    /** onRefresh 的加载器，由内容组合时注册；离开组合后置空 */
     internal var refresh: (suspend () -> Unit)? = null
 
+    /** 页面规格：整页由 [MultiAppContent] 自渲染，顶栏带「打开应用分身」动作 */
     val spec = PageSpec(
         pageKey = "multi_app",
         prefsName = ModulePrefs,
@@ -76,6 +79,7 @@ object MultiAppPage {
     ) { }
 }
 
+/** 应用分身列表渲染体：持有加载/过滤/写值状态，组合搜索头与逐应用开关行。 */
 @Composable
 internal fun LazyItemScope.MultiAppContent(builder: PrefPageBuilder) {
     val context = LocalContext.current
@@ -101,11 +105,13 @@ internal fun LazyItemScope.MultiAppContent(builder: PrefPageBuilder) {
         )
     }
 
+    /** 把启用集合写入 ModulePrefs 并通知 android 侧刷新 */
     fun saveEnableList() {
         context.putStringSet(ModulePrefs, MultiAppPage.SUPPORT_KEY, allEnabledInfos.toSet())
         context.sendPrefsKey("android", MultiAppPage.SUPPORT_KEY)
     }
 
+    /** 拷贝集合后切换包名启用态、整体替换状态并落盘 */
     fun toggle(info: AppInfo, enable: Boolean) {
         // 先拷贝再改、再整体赋值：就地改 state 当前持有的集合后赋一个内容相等的副本，
         // MutableState 的结构相等策略会认定"值没变"而丢弃这次写入，界面不重组
@@ -116,6 +122,7 @@ internal fun LazyItemScope.MultiAppContent(builder: PrefPageBuilder) {
         saveEnableList()
     }
 
+    /** 从 prefs 读取启用集合、枚举已安装应用并重建列表基线 */
     suspend fun reload() {
         loading = true
         listState.query = ""

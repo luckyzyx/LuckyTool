@@ -10,6 +10,7 @@ import com.luckyzyx.luckytool.utils.ModulePrefs
  */
 object OplusScreenshotPage {
 
+    /** 页面声明：注册键 oplus_screenshot，宿主与作用域为 com.oplus.screenshot，内容为长截图页数、PNG 保存格式与包名 MD5 开关。 */
     val spec = PageSpec(
         pageKey = "oplus_screenshot",
         prefsName = ModulePrefs,

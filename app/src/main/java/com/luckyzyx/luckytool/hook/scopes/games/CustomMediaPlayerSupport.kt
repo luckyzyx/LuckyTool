@@ -11,7 +11,15 @@ import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import org.luckypray.dexkit.DexKitBridge
 
+/**
+ * 自定义媒体播放器支持列表注入，运行在游戏助手（com.coloros.gamespaceui 等）进程。
+ * 拦截 MediaSessionHelper 返回支持列表的无参方法，在宿主结果后追加用户配置的应用包名；
+ * 宿主类名在高版本被混淆，优先用 DexKit 字符串特征定位，未命中时回落历史类名。
+ * @param dexKitBridge 宿主 APK 的 DexKit 桥，仅在 [onHook] 内有效
+ */
 class CustomMediaPlayerSupport(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
+
+    /** 读取自定义支持列表；非空时定位 MediaSessionHelper 并拦截其支持列表读取方法追加配置项。 */
     override fun onHook() {
         val set = preferences(ModulePrefs).getStringSet("custom_media_player_support_list", ArraySet())
         if (set.isEmpty()) return
@@ -29,8 +37,9 @@ class CustomMediaPlayerSupport(val dexKitBridge: DexKitBridge) : YukiBaseHooker(
         }.checkDataList("CustomMediaPlayerSupport isOpenedNotification", onlyOne = false)
             .map { it.name }
         val mediaSessionHelperList = configClassList.filter { tagClassList.contains(it) }
-        val clazz = if (mediaSessionHelperList.size == 1) {
-            mediaSessionHelperList.first().toClass()
+        val helperName = mediaSessionHelperList.singleOrNull()
+        val clazz = if (helperName != null) {
+            helperName.toClass()
         } else {
             YLog.error("CustomMediaPlayerSupport -> $mediaSessionHelperList")
             //DexKit 没命中时回落到历史类名

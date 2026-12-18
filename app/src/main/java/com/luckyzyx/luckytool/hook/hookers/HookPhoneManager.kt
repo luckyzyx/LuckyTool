@@ -7,7 +7,14 @@ import com.luckyzyx.luckytool.hook.scopes.phonemanager.RemoveVirusRiskNotificati
 import com.luckyzyx.luckytool.utils.DexkitUtils
 import com.luckyzyx.luckytool.utils.ModulePrefs
 
+/**
+ * 手机管家（com.coloros.phonemanager）进程的 Hook 装载入口。
+ *
+ * 装载全局特性配置覆盖，并在 DexKit 回调内按开关移除病毒风险通知与添加白名单倒计时。
+ */
 object HookPhoneManager : YukiBaseHooker() {
+
+    /** 装载全局特性配置，并在 DexKit 桥回调内按开关装载病毒风险通知、白名单倒计时移除 hooker。 */
     override fun onHook() {
         loadHooker(HookGlobalFeatureConfig)
 

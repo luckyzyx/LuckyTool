@@ -79,7 +79,9 @@ internal fun couiColorScheme(
  * 同一屏因此不会出现两种强调色。
  */
 internal fun couiMaterialColorScheme(colors: CouiColorScheme, dark: Boolean): ColorScheme {
+    // 强调容器由卡片表面向强调色混合：深色混 24%、浅色混 12%，保证容器与卡片仍可区分
     val accentContainer = lerp(colors.surface, colors.accent, if (dark) 0.24f else 0.12f)
+    // 深色容器偏亮，前景直接用 onSurface 保证可读；浅色容器偏浅，前景用强调色保持强调
     val onAccentContainer = if (dark) colors.onSurface else colors.accent
     val base = if (dark) darkColorScheme() else lightColorScheme()
     return base.copy(

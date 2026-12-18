@@ -9,6 +9,7 @@ import com.luckyzyx.luckytool.utils.ModulePrefs
  */
 object OplusWirelessSettingsPage {
 
+    /** 页面声明：注册键 oplus_wireless_settings，宿主与作用域为 com.oplus.wirelesssettings；内容为 WiFi 详情页显示网关开关。 */
     val spec = PageSpec(
         pageKey = "oplus_wireless_settings",
         prefsName = ModulePrefs,

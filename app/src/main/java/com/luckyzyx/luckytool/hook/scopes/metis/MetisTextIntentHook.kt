@@ -22,11 +22,16 @@ import com.highcapable.yukihookapi.extension.kavaref.toClass
  */
 object MetisTextIntentHook : YukiBaseHooker() {
 
+    /** 卡片解析 bean 的类名，主路径拦截其 invoke(Context) */
     private const val TEXT_INTENT = "com.oplus.textintent.distribution.bean.TextIntent"
+    /** 协议卡数据 bean 的类名，冗余路径拦截 parseIntent(Context) */
     private const val SCHEME_DATA = "com.oplus.textintent.distribution.bean.SchemeData"
+    /** 网页卡数据 bean 的类名，冗余路径拦截 parseIntent(Context) */
     private const val WEB_DATA = "com.oplus.textintent.distribution.bean.WebData"
+    /** ContextImpl 类名，兜底路径拦截两个 startActivity 重载 */
     private const val CONTEXT_IMPL = "android.app.ContextImpl"
 
+    /** 依次安装主路径、两个 parseIntent 冗余路径与 ContextImpl 兜底路径；单个入口失败只记日志。 */
     override fun onHook() {
         //hooker 自身就是 PackageParam，拦到之后再取会影响判定的时效性，这里先捕获下来
         val param = this

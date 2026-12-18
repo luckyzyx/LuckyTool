@@ -66,9 +66,13 @@ private enum class ChoiceIndicator {
  * @param actions 行尾自定义动作槽（多选 Pin 之类），与勾选框同处行尾。
  */
 private class ChoiceRowModel(
+    /** 行数据。 */
     val item: ChoiceItem,
+    /** 当前是否选中。 */
     val checked: Boolean,
+    /** 行首指示器形态，同时决定整行的交互语义。 */
     val indicator: ChoiceIndicator,
+    /** 行尾自定义动作槽（多选 Pin 之类），与勾选框同处行尾。 */
     val actions: (@Composable () -> Unit)? = null,
 )
 
@@ -78,9 +82,13 @@ private class ChoiceRowModel(
  * showCancel = false 时连「取消」也不画，供「不可关闭」的调用方去掉整行动作区。
  */
 private class ChoiceButtons(
+    /** 取消回调，点击取消、返回键或点击外部时触发。 */
     val onCancel: () -> Unit,
+    /** 确认回调；null 时不画确认位（动作列表形态）。 */
     val onConfirm: (() -> Unit)?,
+    /** 确认按钮是否可用；false 时仍占位但置灰。 */
     val confirmEnabled: Boolean = true,
+    /** 是否显示取消位；false 时整行动作区不画。 */
     val showCancel: Boolean = true,
 )
 

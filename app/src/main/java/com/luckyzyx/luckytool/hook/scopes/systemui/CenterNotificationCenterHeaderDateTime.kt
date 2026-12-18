@@ -7,6 +7,7 @@ import com.highcapable.kavaref.extension.VariousClass
 import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
+import com.highcapable.yukihookapi.hook.log.YLog
 import com.luckyzyx.luckytool.utils.ModulePrefs
 
 /** ConstraintLayout#PARENT_ID，写死 0 以免依赖 constraintlayout 编译期依赖 */
@@ -15,8 +16,10 @@ private const val CONSTRAINT_PARENT_ID = 0
 /** 分离式（新版）通知中心头部：把顶部的日期与时钟改为居中显示 */
 object CenterNotificationCenterHeaderDateTime : YukiBaseHooker() {
 
+    /** 设置项键名：是否启用分离式通知中心头部日期时间居中 */
     private const val CENTER_DATETIME_KEY = "center_notification_center_header_datetime"
 
+    /** 读取开关，开启后 hook 头部初始化方法，在初始化结束后把日期、时钟两个视图设为水平居中 */
     override fun onHook() {
         if (!preferences(ModulePrefs).getBoolean(CENTER_DATETIME_KEY, false)) return
 
@@ -25,12 +28,21 @@ object CenterNotificationCenterHeaderDateTime : YukiBaseHooker() {
             "com.oplusos.systemui.separate.OplusQSSimpleHeader",
             "com.oplus.systemui.separate.OplusQSSimpleHeader"
         ).toClass().resolve().apply {
-            firstMethodOrNull { name = "onInit"; emptyParameters() }?.hook {
+            val onInitMethod = firstMethodOrNull { name = "onInit"; emptyParameters() }
+            if (onInitMethod == null) {
+                YLog.error("CenterNotificationCenterHeaderDateTime onInit method not found")
+                return@apply
+            }
+            onInitMethod.hook {
                 after {
                     //不写死控件 id：直接取头部持有的日期、时钟字段，取不到就跳过
                     listOf("dateView", "clockView").forEach { fieldName ->
-                        val view = firstFieldOrNull { name = fieldName }?.of(instance)
-                            ?.get<View>() ?: return@forEach
+                        val field = firstFieldOrNull { name = fieldName }
+                        if (field == null) {
+                            YLog.error("CenterNotificationCenterHeaderDateTime $fieldName field not found")
+                            return@forEach
+                        }
+                        val view = field.of(instance).get<View>() ?: return@forEach
                         centerHorizontally(view)
                     }
                 }

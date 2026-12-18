@@ -120,6 +120,7 @@ internal fun CouiPageScaffold(
                 settleTarget = null
             }
 
+            /** 上推时把库顶栏折叠网络消费的位移换算回应用侧 58dp 行程的比例，并回写 logicalFraction。 */
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 syncSettledFraction()
                 val remaining = (1f - logicalFraction) * rangePx
@@ -132,6 +133,7 @@ internal fun CouiPageScaffold(
                 return consumed
             }
 
+            /** 下拉时把库顶栏展开网络消费的位移换算回应用侧行程比例，并回写 logicalFraction。 */
             override fun onPostScroll(
                 consumed: Offset,
                 available: Offset,
@@ -148,6 +150,7 @@ internal fun CouiPageScaffold(
                 return next
             }
 
+            /** 松手吸附：按应用侧行程决定收起或展开目标，再把库的逻辑位置同步过去，不采用库自身 116dp 范围的吸附结果。 */
             override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
                 syncSettledFraction()
                 // 不调库的 onPostFling：它会按自己的 116dp 范围吸附，全折叠时吸到 116，
@@ -258,9 +261,13 @@ internal fun CouiPageScaffold(
         }
         val contentPadding = remember(topPaddingState, bottomPaddingState) {
             object : PaddingValues {
+                /** 顶部留白跟随顶栏高度状态。 */
                 override fun calculateTopPadding() = topPaddingState.value
+                /** 水平方向不留白，由页面内容自行控制。 */
                 override fun calculateLeftPadding(layoutDirection: LayoutDirection) = 0.dp
+                /** 水平方向不留白，由页面内容自行控制。 */
                 override fun calculateRightPadding(layoutDirection: LayoutDirection) = 0.dp
+                /** 底部留白跟随内边距状态。 */
                 override fun calculateBottomPadding() = bottomPaddingState.value
             }
         }
@@ -439,13 +446,17 @@ private fun CouiCollapsingTitleBar(
 
 /** 只改顶部留白，其余边沿继续走原 [PaddingValues]。 */
 private fun PaddingValues.withTop(top: Dp): PaddingValues = object : PaddingValues {
+    /** 左侧留白沿用原内边距。 */
     override fun calculateLeftPadding(layoutDirection: LayoutDirection) =
         this@withTop.calculateLeftPadding(layoutDirection)
 
+    /** 右侧留白沿用原内边距。 */
     override fun calculateRightPadding(layoutDirection: LayoutDirection) =
         this@withTop.calculateRightPadding(layoutDirection)
 
+    /** 顶部留白替换为指定值。 */
     override fun calculateTopPadding() = top
 
+    /** 底部留白沿用原内边距。 */
     override fun calculateBottomPadding() = this@withTop.calculateBottomPadding()
 }

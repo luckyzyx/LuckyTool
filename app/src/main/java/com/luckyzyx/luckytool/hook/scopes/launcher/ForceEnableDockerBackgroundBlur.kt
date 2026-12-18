@@ -12,13 +12,22 @@ import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import org.luckypray.dexkit.DexKitBridge
 
+/**
+ * 强制启用 Docker 栏背景模糊：模块开关打开时，在宿主 `setDockerBackground` 调用栈内用 ThreadLocal 标记，
+ * 把该调用栈里的模糊支持性判定（旧版 `OplusBlurProperties`/`ScreenUtils`，C17 改用 `Companion` +
+ * 混淆后的 ScreenUtils）强制为 true，栈外调用照常走宿主原判定。运行在桌面宿主进程。
+ */
 class ForceEnableDockerBackgroundBlur(private val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
 
     companion object {
+        /** 旧版桌面里判定大屏特性的工具类，存在时走旧版模糊闸门 */
         private const val SCREEN_UTILS = "com.android.common.util.ScreenUtils"
+        /** 承载 dock 背景的热座类，用它定位背景生成调用栈 */
         private const val HOTSEAT = "com.android.launcher3.OplusHotseat"
+        /** 旧版负责模糊支持性判定的类，实现在实例方法 isSupportNewBlur */
         private const val BLUR_PROPERTIES =
             "com.android.launcher3.uioverrides.states.blurdrawable.OplusBlurProperties"
+        /** C17 起模糊支持性判定移到同名伴生类，方法为静态 isSupportNewBlur */
         private const val BLUR_PROPERTIES_COMPANION =
             "com.android.launcher3.uioverrides.states.blurdrawable.OplusBlurProperties\$Companion"
 
@@ -26,12 +35,17 @@ class ForceEnableDockerBackgroundBlur(private val dexKitBridge: DexKitBridge) : 
         private const val SCREEN_UTILS_ROTATION_LOG = "ScreenUtils"
     }
 
+    /**
+     * 读取 `force_enable_docker_background_blur`，关闭时直接返回；打开后用 ThreadLocal 限定生效范围，
+     * 拦截 `setDockerBackground` 进出并在栈内置位，再按宿主版本挂对应的模糊闸门。
+     * `dexKitBridge` 仅在本次 onHook 回调内有效。
+     */
     override fun onHook() {
         val blur = preferences(ModulePrefs)
             .getBoolean("force_enable_docker_background_blur", false)
         if (!blur) return
 
-        // 在宿主生成背景的调用栈内把模糊分支条件强制为 true
+        // 在宿主生成背景的调用栈内把模糊分支条件强制为 true；进入前置位、退出时清理，避免影响栈外调用
         val forcing = ThreadLocal<Boolean>()
         HOTSEAT.toClass().resolve()
             .firstMethod { name = "setDockerBackground"; emptyParameters() }.hook {
@@ -71,7 +85,11 @@ class ForceEnableDockerBackgroundBlur(private val dexKitBridge: DexKitBridge) : 
                 }
             }.apply {
                 checkDataList("ForceEnableDockerBackgroundBlur ScreenUtils")
-            }.single().className
+            }.singleOrNull()?.className
+            if (screenUtilsClass == null) {
+                YLog.error("ForceEnableDockerBackgroundBlur -> 未找到混淆后的 ScreenUtils 类")
+                return@runCatching
+            }
             screenUtilsClass.toClass().resolve().apply {
                 method { emptyParameters(); returnType = Boolean::class }.interceptAll {
                     if (forcing.get() == true) true else proceed()

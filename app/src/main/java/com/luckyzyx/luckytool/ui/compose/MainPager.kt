@@ -37,14 +37,18 @@ internal class MainPagerState(
     val pagerState: PagerState,
     private val coroutineScope: CoroutineScope,
 ) {
+    /** 底栏当前选中项：点击时立即更新，切页被拖动打断或落定后同步为实际页面。 */
     var selectedPage by mutableIntStateOf(pagerState.currentPage)
         private set
 
+    /** 是否正在执行由点击触发的切页动画。 */
     var isNavigating by mutableStateOf(false)
         private set
 
+    /** 最近一次切页动画任务；新点击先取消它，旧任务结束时据此判断是否还能清理状态。 */
     private var navigationJob: Job? = null
 
+    /** 动画切到目标页：越界或已在目标页时忽略，新请求会取消上一次仍在进行的切页。 */
     fun animateToPage(target: Int) {
         if (target !in 0 until pagerState.pageCount || target == selectedPage) return
         navigationJob?.cancel()
@@ -66,11 +70,13 @@ internal class MainPagerState(
         job.start()
     }
 
+    /** 用户手势翻页落定后同步选中项；点击切页动画进行中不改选中项，避免底栏闪烁。 */
     fun syncPage() {
         if (!isNavigating) selectedPage = pagerState.currentPage
     }
 }
 
+/** 在组合期记住与给定 [pagerState] 配套的切页协调器（随 pagerState 与当前协程作用域重建）。 */
 @Composable
 internal fun rememberMainPagerState(pagerState: PagerState): MainPagerState {
     val scope = rememberCoroutineScope()

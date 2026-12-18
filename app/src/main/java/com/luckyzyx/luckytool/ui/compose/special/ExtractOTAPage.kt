@@ -50,6 +50,7 @@ object ExtractOTAPage {
     /** 由内容组合时注册的加载器驱动 onRefresh（suspend 回调在内容重组时重绑定） */
     private var reloader: (suspend () -> Unit)? = null
 
+    /** 页面规格：无作用域、无重启，下拉刷新调用内容组合时注册的 [reloader] */
     val spec = PageSpec(
         pageKey = "extract_ota",
         prefsName = SettingsPrefs,
@@ -62,6 +63,7 @@ object ExtractOTAPage {
         custom(key = "extract_ota_body") {
             var dataList by remember { mutableStateOf<List<String>>(emptyList()) }
 
+            /** 在 IO 线程拷贝并只读打开 ota.db，把 pkgList 表格式化为多行文本；任一环节失败返回空列表 */
             suspend fun load(): List<String> = withContext(Dispatchers.IO) {
                 try {
                     val command =
@@ -117,6 +119,7 @@ object ExtractOTAPage {
                 }
             }
 
+            /** 重新加载 OTA 数据并写入组合状态 */
             suspend fun reload() {
                 dataList = load()
             }

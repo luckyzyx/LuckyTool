@@ -10,6 +10,7 @@ import com.luckyzyx.luckytool.utils.getOSVersionCode
  */
 object OplusSpeechAssistPage {
 
+    /** 页面声明：注册键 oplus_speech_assist，宿主与作用域为 com.heytap.speechassist，DSL 在 OS 30 及以上渲染通话 AI 语音助手开关。 */
     val spec = PageSpec(
         pageKey = "oplus_speech_assist",
         prefsName = ModulePrefs,
@@ -17,6 +18,7 @@ object OplusSpeechAssistPage {
         scopes = arrayOf("com.heytap.speechassist"),
     ) {
         val c = requireNotNull(context) { "PageScreen 未注入 Context" }
+        // 通话 AI 语音助手开关只在 OS 30 及以上提供
         if (getOSVersionCode >= 30) {
             switch(
                 key = "force_enable_ai_speechassist_call",

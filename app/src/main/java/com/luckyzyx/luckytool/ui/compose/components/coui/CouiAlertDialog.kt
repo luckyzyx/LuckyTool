@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,10 +36,13 @@ import com.itos.coui.dialog.CouiDialogColors
 import com.itos.coui.dialog.CouiDialogDefaults
 import com.itos.coui.dialog.CouiDialogPlacement
 import com.itos.coui.dialog.Dialog
+import com.itos.coui.menu.couiMenuAnchor
+import com.itos.coui.menu.rememberCouiMenuAnchor
 import com.itos.coui.shape.CouiCapsuleShape
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text as CouiText
 import com.itos.coui.theme.CouiTheme
+import com.luckyzyx.luckytool.ui.compose.components.MenuAnchor
 
 /** 横屏放大时卡片的宽度上限：比竖屏的 392dp 更宽，让取色面板在平板横屏上铺得更开。 */
 private val LandscapeMaxWidth = 480.dp
@@ -60,6 +64,9 @@ private val LandscapeVerticalMargin = 48.dp
  * 注意：主操作按钮的 style 若是 Primary，构造 CouiDialogAction 时就必须带 colors
  * （CouiDialogDefaults.primaryActionColors(accent)），该 data class 的 init 会直接校验，
  * 缺了会抛异常，这里无法替调用方补。
+ *
+ * [menuAnchor] 非空时在卡片上挂菜单触点锚点，并在弹窗自己的窗口子组合里绑定 COUI 锚点，
+ * 让不画触发器的弹层按按钮点击位置展开；没有触点时弹层退回默认位置。
  */
 @Composable
 internal fun CouiAlertDialog(
@@ -71,10 +78,19 @@ internal fun CouiAlertDialog(
     dismissAction: CouiDialogAction? = null,
     neutralAction: CouiDialogAction? = null,
     placement: CouiDialogPlacement = CouiDialogPlacement.Center,
+    menuAnchor: MenuAnchor? = null,
     content: @Composable ColumnScope.() -> Unit = {},
 ) {
     val dark = CouiTheme.isDark
     val configuration = LocalConfiguration.current
+    // 菜单锚点由弹窗窗口内的内容创建，再挂到卡片上观察触点：卡片包住按钮，按下事件先经过它再到按钮
+    val couiAnchor = menuAnchor?.coui
+    val anchoredModifier = if (couiAnchor == null) modifier else modifier.couiMenuAnchor(couiAnchor)
+    val anchoredContent: @Composable ColumnScope.() -> Unit = {
+        if (menuAnchor != null) BindCouiMenuAnchor(menuAnchor)
+        content()
+    }
+    // 横屏走放宽尺寸上限的自建外壳；竖屏直接用库弹窗，拿到原厂尺寸与动效
     if (configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
         LandscapeDialog(
             onDismissRequest = onDismissRequest,
@@ -84,12 +100,12 @@ internal fun CouiAlertDialog(
             title = title,
             message = message,
             dark = dark,
-            modifier = modifier,
-            content = content,
+            modifier = anchoredModifier,
+            content = anchoredContent,
         )
     } else {
         Dialog(
-            modifier = modifier,
+            modifier = anchoredModifier,
             onDismissRequest = onDismissRequest,
             confirmAction = confirmAction,
             // 显式传当前主题深浅色：宿主可能覆盖过色板，不能让 Dialog 的默认参数自己判断。
@@ -99,8 +115,21 @@ internal fun CouiAlertDialog(
             dismissAction = dismissAction,
             neutralAction = neutralAction,
             placement = placement,
-            content = content,
+            content = anchoredContent,
         )
+    }
+}
+
+/**
+ * 在弹窗自己的窗口子组合里创建 COUI 菜单锚点并交给 [menuAnchor]。
+ * 库按锚点所在窗口读可见区域，在弹窗外创建会拿成宿主窗口；离开组合时解除绑定。
+ */
+@Composable
+private fun BindCouiMenuAnchor(menuAnchor: MenuAnchor) {
+    val anchor = rememberCouiMenuAnchor()
+    SideEffect { menuAnchor.bindCoui(anchor) }
+    DisposableEffect(menuAnchor, anchor) {
+        onDispose { menuAnchor.unbindCoui(anchor) }
     }
 }
 
@@ -121,6 +150,7 @@ private fun LandscapeDialog(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = CouiDialogDefaults.themeColors(dark)
+    // 高度上限按屏幕高度减去上下留白计算，但不低于库的手机横屏上限，避免小屏反而更矮
     val maxCardHeight = (LocalConfiguration.current.screenHeightDp.dp - LandscapeVerticalMargin)
         .coerceAtLeast(CouiDialogDefaults.landscapeMaxHeight)
     ComposeDialog(
@@ -196,6 +226,7 @@ private fun LandscapeDialogActions(
     colors: CouiDialogColors,
     dark: Boolean,
 ) {
+    // 正好两个按钮时横排等宽；只有一个或三个按钮时改为竖排，给文字留出整行宽度
     val horizontal = listOfNotNull(dismissAction, neutralAction, confirmAction)
     if (horizontal.size == 2) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
@@ -255,6 +286,7 @@ private fun LandscapeDialogButton(
     dark: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    // 主操作由调用方带主题配色；次级操作没给 colors 时用中性表面色并沿用弹窗的按钮文字色
     val actionColors = action.colors ?: secondaryActionColors(dark).copy(
         content = colors.action,
         disabledContent = colors.disabledAction,

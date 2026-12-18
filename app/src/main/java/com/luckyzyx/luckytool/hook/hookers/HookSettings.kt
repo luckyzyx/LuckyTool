@@ -21,6 +21,7 @@ import com.luckyzyx.luckytool.hook.scopes.settings.EnableStatusBarClockFormat
 import com.luckyzyx.luckytool.hook.scopes.settings.EnableSwipeUpNavigationGesture
 import com.luckyzyx.luckytool.hook.scopes.settings.FixAppSpecificMediaVolumePage
 import com.luckyzyx.luckytool.hook.scopes.settings.FixDefaultAppJumpProblem
+import com.luckyzyx.luckytool.hook.scopes.settings.FixDeveloperTileLongPress
 import com.luckyzyx.luckytool.hook.scopes.settings.ForceDisplayAutoLaunchJumpOption
 import com.luckyzyx.luckytool.hook.scopes.settings.ForceDisplayBottomGoogleSettings
 import com.luckyzyx.luckytool.hook.scopes.settings.ForceDisplayContentRecommend
@@ -42,11 +43,20 @@ import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.SDK
 import com.luckyzyx.luckytool.utils.getOSVersionCode
 
+/**
+ * 设置（com.android.settings）进程的 Hook 装载入口。
+ *
+ * 先装载全局特性配置与系统属性覆盖，再在 DexKit 回调内装载特性提供者、设置特性与需要定位的子 hooker，
+ * 最后按模块开关与系统版本逐个装载其余设置项增强 hooker。
+ */
 object HookSettings : YukiBaseHooker() {
+
+    /** 汇总设置进程的全部 hook：全局覆盖、DexKit 子 hooker 与不依赖 DexKit 的按需 hooker。 */
     override fun onHook() {
         loadHooker(HookGlobalFeatureConfig)
         loadHooker(HookGlobalSystemProperties)
 
+        // 后续多个设置项按系统版本号决定是否装载
         val osCode = getOSVersionCode
 
         DexkitUtils.create(appInfo.sourceDir) { dexKitBridge ->
@@ -177,6 +187,10 @@ object HookSettings : YukiBaseHooker() {
         //自动跳转无障碍设置
         if (preferences(ModulePrefs).getBoolean("auto_jump_accessibility_settings", false)) {
             loadHooker(AutoJumpAccessibilitySettings)
+        }
+        //修复开发者快捷开关长按跳转
+        if (preferences(ModulePrefs).getBoolean("fix_developer_tile_long_press", false)) {
+            loadHooker(FixDeveloperTileLongPress)
         }
 
         //《自动释放应用空间》默认关闭 - 开关 UI 显示

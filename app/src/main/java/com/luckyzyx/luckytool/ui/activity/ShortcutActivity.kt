@@ -19,11 +19,13 @@ import com.luckyzyx.luckytool.utils.IntentUtils
 import com.luckyzyx.luckytool.utils.SDK
 import com.topjohnwu.superuser.ShellUtils
 
+/** 快捷方式跳转中转页：透明窗口解析快捷方式参数或磁贴长按组件，跳转到对应系统页面后立即结束自身。 */
 @Suppress("DEPRECATION")
 class ShortcutActivity : Activity() {
+    /** 设置透明窗口，按快捷方式参数或磁贴组件执行跳转，随后结束自身。 */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        /** 设置透明窗口 */
+        // 设置透明窗口，仅作为跳转中转、不展示界面
         window?.decorView?.systemUiVisibility =
             View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
         window?.addFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS)
@@ -52,8 +54,10 @@ class ShortcutActivity : Activity() {
         finish()
     }
 
+    /** Android 13+ 处理磁贴长按：按 EXTRA_COMPONENT_NAME 识别磁贴并跳转到对应的系统设置页。 */
     @SuppressLint("NewApi")
     fun checkTileLongClick() {
+        // 磁贴长按组件 extra 从 Android 13 起才有
         if (SDK < A13) return
         val componentName: ComponentName = intent.getParcelableExtra(Intent.EXTRA_COMPONENT_NAME)
             ?: return

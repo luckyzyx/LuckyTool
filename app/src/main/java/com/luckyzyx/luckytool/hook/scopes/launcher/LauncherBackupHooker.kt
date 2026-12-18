@@ -27,6 +27,7 @@ import com.highcapable.kavaref.extension.isSubclassOf
 import com.highcapable.kavaref.resolver.MethodResolver
 import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.toClass
+import com.highcapable.yukihookapi.extension.kavaref.toClassOrNull
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.highcapable.yukihookapi.hook.log.YLog
 import com.luckyzyx.luckytool.hook.scopes.launcher.LauncherBackupHooker.installProcessStartMountPoint
@@ -65,10 +66,12 @@ import java.util.concurrent.Executors
  */
 object LauncherBackupHooker : YukiBaseHooker() {
 
+    /** 日志前缀，所有 LogUtils/YLog 输出都用它标识桌面备份模块 */
     private const val TAG = "LauncherBackup"
 
-    /** 拿不到 Application 时的重试次数与间隔：Application#onCreate 通常就在几十毫秒内完成 */
+    /** 拿不到 Application 时的最大重试次数：Application#onCreate 通常就在几十毫秒内完成 */
     private const val INIT_RETRY_TIMES = 50
+    /** 拿不到 Application 时每次重试的延迟（毫秒） */
     private const val INIT_RETRY_DELAY_MS = 200L
 
     /** 单线程执行器：备份/恢复全部落盘动作都在这里，不占 launcher 主线程 */
@@ -89,9 +92,13 @@ object LauncherBackupHooker : YukiBaseHooker() {
      * 并投递到这里，所以补一次自查，用户一碰手机就能把漏掉的那次补上。
      */
     private val wakeReceiver = object : BroadcastReceiver() {
+        /** 亮屏/解锁广播到达时触发一次自动备份到期自查 */
         override fun onReceive(context: Context?, intent: Intent?) {
-            LogUtils.d(TAG, "wakeReceiver", "唤醒自查: " + intent?.action)
-            enqueueAutoBackupSelfCheck()
+            // 系统广播回调不能向宿主抛异常：记日志后入队，异常在回调内消化
+            runCatching {
+                LogUtils.d(TAG, "wakeReceiver", "唤醒自查: " + intent?.action)
+                enqueueAutoBackupSelfCheck()
+            }.onFailure { YLog.debug("$TAG wakeReceiver 处理失败", it) }
         }
     }
 
@@ -107,6 +114,7 @@ object LauncherBackupHooker : YukiBaseHooker() {
     @Volatile
     private var hostContext: Application? = null
 
+    /** 桌面数据根目录（含 databases/launcher.db），initHost 解析后写入，用于定位布局库与隐藏应用 prefs */
     @Volatile
     private var dataRoot: File? = null
 
@@ -136,6 +144,10 @@ object LauncherBackupHooker : YukiBaseHooker() {
     @Volatile
     private var pendingSelfCheckReason: String? = null
 
+    /**
+     * 模块装载时先安装尽量早的 Application#onCreate 挂载点，再尝试初始化宿主；
+     * 初始化所需的 Application 与数据目录都是异步就绪的，真正的指令通道在 initHost 里注册。
+     */
     override fun onHook() {
         //挂载点尽量早装：桌面 Application#onCreate 可能就在这次模块装载之后紧接着跑
         installProcessStartMountPoint()
@@ -203,7 +215,9 @@ object LauncherBackupHooker : YukiBaseHooker() {
             "初始化: pkg=" + appInfo.packageName + " dataRoot=" + root.absolutePath
         )
         dataChannel.wait<String>(LauncherBackupUtils.KEY_COMMAND) { raw ->
-            handleCommand(raw)
+            // 数据通道回调运行在宿主线程，解析/入队异常只记日志，不能抛回宿主
+            runCatching { handleCommand(raw) }
+                .onFailure { YLog.debug("$TAG handleCommand 回调异常", it) }
         }
         installAutoBackupSelfCheck()
         mountReady = true
@@ -217,6 +231,10 @@ object LauncherBackupHooker : YukiBaseHooker() {
 
     // ---------------- 指令分发 ----------------
 
+    /**
+     * 解析并执行 app 侧下发的备份/恢复指令：先校验总开关、指令格式与 token 去重，
+     * 通过后把耗时操作提交到单线程执行器，结果用桌面 toast 反馈。
+     */
     private fun handleCommand(raw: String?) {
         //总开关刚关掉、桌面进程还没重启时通道仍然在：指令在这里丢弃，不要半途执行
         if (!masterEnabled()) {
@@ -233,15 +251,21 @@ object LauncherBackupHooker : YukiBaseHooker() {
             return
         }
         lastToken = command.token
-        executor.execute {
-            val outcome = runCatching { dispatch(command) }.getOrElse { throwable ->
-                YLog.debug(TAG + " 指令执行异常: " + command.action, throwable)
-                Outcome(false, throwable.message ?: throwable.javaClass.simpleName)
+        runCatching {
+            executor.execute {
+                // 执行器线程上的异常不能逃逸：dispatch 与 toast 失败都只记日志
+                runCatching {
+                    val outcome = runCatching { dispatch(command) }.getOrElse { throwable ->
+                        YLog.debug(TAG + " 指令执行异常: " + command.action, throwable)
+                        Outcome(false, throwable.message ?: throwable.javaClass.simpleName)
+                    }
+                    toastOutcome(command, outcome)
+                }.onFailure { YLog.debug("$TAG 指令结果处理异常: " + command.action, it) }
             }
-            toastOutcome(command, outcome)
-        }
+        }.onFailure { YLog.debug("$TAG 提交指令执行失败: " + command.action, it) }
     }
 
+    /** 按动作类型分发指令：备份带 tag 语义，恢复不带；未知动作返回失败结果 */
     private fun dispatch(command: LauncherCommand): Outcome {
         //tag 由指令里的第三段指定：手动备份传 manual，恢复前的补拍传 pre_restore
         //自动备份不走这条通道（桌面进程自己写文件），缺省按手动处理
@@ -264,14 +288,17 @@ object LauncherBackupHooker : YukiBaseHooker() {
         toast(text)
     }
 
+    /** 在主线程弹出桌面 toast，仅在拿得到 Application 时执行；post 或 toast 失败只记日志不抛出 */
     private fun toast(text: String) {
         val context = hostContext ?: return
         LogUtils.d(TAG, "toast", text)
         runCatching {
             Handler(Looper.getMainLooper()).post {
-                runCatching { context.toast(text) }
+                runCatching { context.toast(text) }.onFailure {
+                    YLog.debug("$TAG toast 显示失败", it)
+                }
             }
-        }
+        }.onFailure { YLog.debug("$TAG toast 排入主线程失败", it) }
     }
 
     // ---------------- 进程启动挂载点 ----------------
@@ -332,15 +359,17 @@ object LauncherBackupHooker : YukiBaseHooker() {
             pendingSelfCheckReason = reason
             return
         }
-        Handler(Looper.getMainLooper()).post {
-            LogUtils.d(TAG, "requestSelfCheck", "挂载点触发自查: $reason")
-            runCatching { enqueueAutoBackupSelfCheck() }.onFailure {
-                YLog.debug(
-                    "$TAG 挂载点自查入队失败",
-                    it
-                )
+        // 主线程消息异常不能逃逸到桌面 Application#onCreate 调用链
+        runCatching {
+            Handler(Looper.getMainLooper()).post {
+                runCatching {
+                    LogUtils.d(TAG, "requestSelfCheck", "挂载点触发自查: $reason")
+                    enqueueAutoBackupSelfCheck()
+                }.onFailure {
+                    YLog.debug("$TAG 挂载点自查入队失败", it)
+                }
             }
-        }
+        }.onFailure { YLog.debug("$TAG 挂载点自查排入主线程失败", it) }
     }
 
     // ---------------- 自动备份到期自查 ----------------
@@ -359,8 +388,10 @@ object LauncherBackupHooker : YukiBaseHooker() {
         if (selfCheckInstalled) return
         selfCheckInstalled = true
         modelLoadTries = 0
-        mainHandler.removeCallbacks(modelLoadedPoll)
-        mainHandler.postDelayed(modelLoadedPoll, MODEL_LOAD_POLL_MS)
+        runCatching {
+            mainHandler.removeCallbacks(modelLoadedPoll)
+            mainHandler.postDelayed(modelLoadedPoll, MODEL_LOAD_POLL_MS)
+        }.onFailure { YLog.debug("$TAG 排期布局加载轮询失败", it) }
         registerWakeReceiver()
     }
 
@@ -378,35 +409,45 @@ object LauncherBackupHooker : YukiBaseHooker() {
 
     /** 先等布局加载完成再自查：加载期间桌面正在读库建模型，别跟它抢 IO */
     private val modelLoadedPoll = object : Runnable {
+        /** 轮询布局是否加载完成，超时后照常入队一次自查并转入周期排期 */
         override fun run() {
-            val loaded = isModelLoaded()
-            if (!loaded && modelLoadTries < MODEL_LOAD_MAX_TRIES) {
-                modelLoadTries++
-                mainHandler.postDelayed(this, MODEL_LOAD_POLL_MS)
-                return
-            }
-            if (!loaded) LogUtils.d(
-                TAG,
-                "installAutoBackupSelfCheck",
-                "等待布局加载超时，仍做一次到期自查"
-            )
-            enqueueAutoBackupSelfCheck()
-            armSelfCheckTick()
+            // 主线程 Handler 回调：任何异常只记日志，不能让桌面进程崩溃
+            runCatching {
+                val loaded = isModelLoaded()
+                if (!loaded && modelLoadTries < MODEL_LOAD_MAX_TRIES) {
+                    modelLoadTries++
+                    mainHandler.postDelayed(this, MODEL_LOAD_POLL_MS)
+                    return
+                }
+                if (!loaded) LogUtils.d(
+                    TAG,
+                    "installAutoBackupSelfCheck",
+                    "等待布局加载超时，仍做一次到期自查"
+                )
+                enqueueAutoBackupSelfCheck()
+                armSelfCheckTick()
+            }.onFailure { YLog.debug("$TAG 布局加载轮询异常", it) }
         }
     }
 
     /** 固定间隔自我重排：每轮先判闸门再排下一轮（进程被杀排期自然消失，onHook 会重装） */
     private val selfCheckTick = object : Runnable {
+        /** 每轮先入队一次到期自查，再排下一轮固定间隔自查 */
         override fun run() {
-            enqueueAutoBackupSelfCheck()
-            armSelfCheckTick()
+            // 周期自查跑在主线程，异常只记日志并继续下一轮排期
+            runCatching {
+                enqueueAutoBackupSelfCheck()
+                armSelfCheckTick()
+            }.onFailure { YLog.debug("$TAG 周期自查异常", it) }
         }
     }
 
     /** 排下一轮自查：先撤掉旧排期，onHook 重装或重试路径都不会叠出第二条自检链 */
     private fun armSelfCheckTick() {
-        mainHandler.removeCallbacks(selfCheckTick)
-        mainHandler.postDelayed(selfCheckTick, selfCheckIntervalMs())
+        runCatching {
+            mainHandler.removeCallbacks(selfCheckTick)
+            mainHandler.postDelayed(selfCheckTick, selfCheckIntervalMs())
+        }.onFailure { YLog.debug("$TAG 排期周期自查失败", it) }
     }
 
     /** 自查要读库 + 写 1MB 级文件，全部丢到执行器上，不占桌面主线程 */
@@ -476,32 +517,35 @@ object LauncherBackupHooker : YukiBaseHooker() {
      * 中间失败只记日志，最终结果才 toast —— 否则一轮重试会连刷 4 条提示。
      */
     private fun runAutoBackupAttempt(retriesLeft: Int) {
-        if (!autoBackupEnabled()) {
-            LogUtils.d(TAG, "runAutoBackupAttempt", "自动备份已关闭，放弃本次（含重试）")
-            return
-        }
-        val startedAt = System.currentTimeMillis()
-        val outcome = runCatching { autoBackup(startedAt) }.getOrElse { throwable ->
-            YLog.debug("$TAG 自动备份异常", throwable)
-            Outcome(false, throwable.message ?: throwable.javaClass.simpleName)
-        }
-        if (outcome.ok) {
-            hostContext?.let { LauncherBackupGate.markSuccess(it, startedAt) }
-            toast("自动备份完成" + (if (outcome.message.isBlank()) "" else "（" + outcome.message + "）"))
-            return
-        }
-        val delayMs = LauncherBackupGate.providerRetryDelayMs(retriesLeft)
-        if (outcome.retryable && delayMs != null) {
-            LogUtils.d(
-                TAG,
-                "runAutoBackupAttempt",
-                "自动备份失败，" + delayMs / 60_000L + " 分钟后重试（还剩 " + retriesLeft + " 次）：" + outcome.message,
-            )
-            scheduleAutoBackupRetry(retriesLeft - 1, delayMs)
-            return
-        }
-        //失败必须带上异常原文：真机上看 toast / 日志就能判断是不是没写权限
-        toast("自动备份失败：" + outcome.message)
+        // 该函数既由自查执行器调用，也由重试路径的 executor.execute 直接调用，入口整体兜底
+        runCatching {
+            if (!autoBackupEnabled()) {
+                LogUtils.d(TAG, "runAutoBackupAttempt", "自动备份已关闭，放弃本次（含重试）")
+                return
+            }
+            val startedAt = System.currentTimeMillis()
+            val outcome = runCatching { autoBackup(startedAt) }.getOrElse { throwable ->
+                YLog.debug("$TAG 自动备份异常", throwable)
+                Outcome(false, throwable.message ?: throwable.javaClass.simpleName)
+            }
+            if (outcome.ok) {
+                hostContext?.let { LauncherBackupGate.markSuccess(it, startedAt) }
+                toast("自动备份完成" + (if (outcome.message.isBlank()) "" else "（" + outcome.message + "）"))
+                return
+            }
+            val delayMs = LauncherBackupGate.providerRetryDelayMs(retriesLeft)
+            if (outcome.retryable && delayMs != null) {
+                LogUtils.d(
+                    TAG,
+                    "runAutoBackupAttempt",
+                    "自动备份失败，" + delayMs / 60_000L + " 分钟后重试（还剩 " + retriesLeft + " 次）：" + outcome.message,
+                )
+                scheduleAutoBackupRetry(retriesLeft - 1, delayMs)
+                return
+            }
+            //失败必须带上异常原文：真机上看 toast / 日志就能判断是不是没写权限
+            toast("自动备份失败：" + outcome.message)
+        }.onFailure { YLog.debug("$TAG 自动备份尝试异常", it) }
     }
 
     /**
@@ -536,8 +580,9 @@ object LauncherBackupHooker : YukiBaseHooker() {
      * getInstance / getModel 在部分 ROM 上声明在父类里，所以带上 superclass()。
      */
     private fun launcherAppState(context: Context): Any? = runCatching {
-        LAUNCHER_APP_STATE.toClass(launcherClassLoader()).resolve()
-            .firstMethodOrNull { name = "getInstance"; parameters(Context::class); superclass() }
+        // 运行期调用：类缺失时返回 null，由调用方按未就绪处理
+        LAUNCHER_APP_STATE.toClassOrNull(launcherClassLoader())?.resolve()
+            ?.firstMethodOrNull { name = "getInstance"; parameters(Context::class); superclass() }
             ?.invoke(context)
     }.getOrNull()
 
@@ -553,12 +598,14 @@ object LauncherBackupHooker : YukiBaseHooker() {
         return (hours * 60L).coerceIn(SELF_CHECK_MIN_MINUTES, SELF_CHECK_MAX_MINUTES) * 60_000L
     }
 
-    /** 等布局加载的轮询间隔与上限（约 1 分钟）：超时也照做一次自查，不能因为读不到状态就永不备份 */
+    /** 等布局加载的轮询间隔（毫秒） */
     private const val MODEL_LOAD_POLL_MS = 2_000L
+    /** 布局加载最多轮询次数（约 1 分钟）：超时也照做一次自查，不能因为读不到状态就永不备份 */
     private const val MODEL_LOAD_MAX_TRIES = 30
 
-    /** 自查重排间隔的上下限（分钟）：周期最短 6 小时，按周期排太稀疏，取 15~30 分钟窗口 */
+    /** 自查重排间隔下限（分钟）：周期最短 6 小时，按周期排太稀疏，取 15~30 分钟窗口 */
     private const val SELF_CHECK_MIN_MINUTES = 15L
+    /** 自查重排间隔上限（分钟） */
     private const val SELF_CHECK_MAX_MINUTES = 30L
 
     // ---------------- 备份 ----------------
@@ -622,8 +669,11 @@ object LauncherBackupHooker : YukiBaseHooker() {
 
     /** 快照容器内容：meta.json 放概要（行数/隐藏数），layout.json 放全量数据（含 icon blob） */
     private data class SnapshotPayload(
+        /** 概要元数据 JSON：时间、表行数、隐藏应用数量等 */
         val metaJson: String,
+        /** 全量布局 JSON：各布局表数据与隐藏应用列表（含 icon blob） */
         val layoutJson: String,
+        /** 写日志用的摘要文本 */
         val summary: String,
     )
 
@@ -683,9 +733,13 @@ object LauncherBackupHooker : YukiBaseHooker() {
 
     /** Downloads 里的一行投稿：名字、时间戳、_id（删除按 id 走 MediaStore） */
     private data class MediaSnapshot(
+        /** 去掉扩展名的快照名，用于与保留计划结果对齐 */
         override val name: String,
+        /** 快照标签（manual / auto / pre_restore），决定淘汰优先级 */
         override val tag: LauncherSnapshotTag,
+        /** 文件名里的时间戳（毫秒） */
         override val timeMillis: Long,
+        /** MediaStore 行 id，删除时按 id 构造 content uri */
         val id: Long,
     ) : SnapshotCandidate
 
@@ -755,9 +809,13 @@ object LauncherBackupHooker : YukiBaseHooker() {
 
     /** 宿主私有目录里的一份快照（保留策略按文件名判定，不看 DATE_ADDED） */
     private data class FileSnapshot(
+        /** 去掉扩展名的快照名，用于与保留计划结果对齐 */
         override val name: String,
+        /** 快照标签（manual / auto / pre_restore），决定淘汰优先级 */
         override val tag: LauncherSnapshotTag,
+        /** 文件名里的时间戳（毫秒） */
         override val timeMillis: Long,
+        /** 宿主私有目录里的快照文件，淘汰时直接删除 */
         val file: File,
     ) : SnapshotCandidate
 
@@ -812,6 +870,11 @@ object LauncherBackupHooker : YukiBaseHooker() {
 
     // ---------------- 恢复 ----------------
 
+    /**
+     * 从 app 授权的 content uri 读取备份容器并写回桌面数据库：校验条目与格式后按表恢复，
+     * 再同步隐藏应用状态并调用 forceReload 让桌面重新读库。库写回成功但重载失败时返回失败，
+     * 避免提示成功而界面没变化；任何异常都转成带原因的 Outcome。
+     */
     private fun restore(uriText: String): Outcome {
         val entries = readContainerFrom(uriText) ?: return Outcome(false, "备份文件无法打开")
         //两个条目缺一不可：缺了就明确说是缺哪个，不要含糊报「格式错误」
@@ -952,7 +1015,9 @@ object LauncherBackupHooker : YukiBaseHooker() {
      * 所以只按签名定位：静态 + 唯一参数 Context + 返回类型就是 DPAM 自身；拿不到再退一步找同类型的静态字段。
      */
     private fun protectedAppsManager(context: Context): Any? = runCatching {
-        val managerClass = DEEP_PROTECTED_MANAGER.toClass(launcherClassLoader())
+        // 运行期不抛错：类缺失时直接放弃本次隐藏状态同步
+        val managerClass = DEEP_PROTECTED_MANAGER.toClassOrNull(launcherClassLoader())
+            ?: return@runCatching null
         val accessor = managerClass.resolve().firstMethodOrNull {
             modifiers(Modifiers.STATIC)
             parameters(Context::class)
@@ -980,14 +1045,16 @@ object LauncherBackupHooker : YukiBaseHooker() {
         return isHiddenNow(app) == hidden
     }
 
+    /** 回读当前隐藏状态，判断指定应用是否已处于期望的隐藏/取消隐藏状态 */
     private fun isHiddenNow(app: HiddenApp): Boolean =
         currentHiddenApps().containsKey(LauncherBackupUtils.hiddenKey(app.packageName, app.userId))
 
     /** 从 DPAM 实例的字段里取出持有隐藏状态缓存 + prefs 的 HiddenDataCollection 及其变更方法 */
     private fun hiddenDataHolders(manager: Any): List<MethodResolver<*>> = runCatching {
-        manager.asResolver().field { }.flatMap { field ->
+        // 运行期兜底路径：optional(true) 让无匹配时返回空列表而不是抛异常
+        manager.asResolver().optional(true).field { }.flatMap { field ->
             val holder = field.get() ?: return@flatMap emptyList()
-            holder.asResolver().method {
+            holder.asResolver().optional(true).method {
                 parameterCount = 2
                 parameters(String::class, UserHandle::class)
                 returnType = Void.TYPE
@@ -997,8 +1064,10 @@ object LauncherBackupHooker : YukiBaseHooker() {
 
     /** 用户句柄：UserHandle.of(int) 在部分 SDK 上不可直接引用，反射取；拿不到退回当前用户（真机 profile 基本都是 0） */
     private fun userHandle(userId: Int): UserHandle = runCatching {
-        UserHandle::class.resolve()
-            .firstMethodOrNull { name = "of"; parameters(Integer.TYPE) }
+        // 运行期按名取框架类，取不到不抛错，由外层回退当前用户
+        "android.os.UserHandle".toClassOrNull(launcherClassLoader())
+            ?.resolve()
+            ?.firstMethodOrNull { name = "of"; parameters(Integer.TYPE) }
             ?.invoke(userId) as? UserHandle
     }.getOrNull() ?: Process.myUserHandle()
 
@@ -1058,12 +1127,18 @@ object LauncherBackupHooker : YukiBaseHooker() {
     private fun launcherClassLoader(): ClassLoader =
         runCatching { hostClassLoader }.getOrNull() ?: javaClass.classLoader
 
+    /** 隐藏应用状态 prefs 名（进程内缓存与磁盘 xml 同名），用于读取当前隐藏列表 */
     private const val HIDDEN_PREFS_NAME = "app_hidden_prefs"
+    /** 隐藏应用状态磁盘 xml 文件名，进程内 prefs 读不到时按它解析 */
     private const val HIDDEN_PREFS_FILE = "app_hidden_prefs.xml"
+    /** 宿主隐藏应用管理器的类全名，按签名取单例与存储层兜底方法 */
     private const val DEEP_PROTECTED_MANAGER =
         "com.android.launcher.filter.DeepProtectedAppsManager"
+    /** 桌面状态入口类全名，用于反射 getInstance(context) 后取 LauncherModel */
     private const val LAUNCHER_APP_STATE = "com.android.launcher3.LauncherAppState"
+    /** 桌面持久化 prefs 名，当前桌面模式记录在其中 */
     private const val LAUNCHER_PREFS_NAME = "com.android.launcher_unique_shared_prefs"
+    /** 桌面模式在 [LAUNCHER_PREFS_NAME] 中的键：0=Standard，2=Drawer，3=Simple */
     private const val LAUNCHER_MODE_KEY = "launcher_mode"
 
     /**
@@ -1096,6 +1171,7 @@ object LauncherBackupHooker : YukiBaseHooker() {
         LogUtils.d(TAG, "restoreTable", "写回表 " + table + " 行数 " + rows.length())
     }
 
+    /** 用双引号包裹 SQLite 标识符（表名/列名），避免关键字或特殊字符导致语法错误 */
     private fun quote(name: String): String = "\"" + name + "\""
 
     /** JSON 值 → SQLite 绑定参数（byte[] 用 base64 包裹的对象保存） */
@@ -1114,7 +1190,14 @@ object LauncherBackupHooker : YukiBaseHooker() {
      * [retryable] 只标记延迟可恢复的失败（媒体 provider 还没就绪），由自动备份决定要不要隔段时间重试；
      * 权限 / 磁盘 / 找不到 launcher.db 这类确定性失败一律 false，重试没有意义。
      */
-    private data class Outcome(val ok: Boolean, val message: String, val retryable: Boolean = false)
+    private data class Outcome(
+        /** 本次备份/恢复是否成功 */
+        val ok: Boolean,
+        /** 失败原因或成功摘要，用于桌面 toast 与日志 */
+        val message: String,
+        /** 是否属于延迟可恢复的失败（媒体 provider 未就绪），供自动备份决定重试 */
+        val retryable: Boolean = false,
+    )
 
     // ---------------- 数据库工具 ----------------
 
@@ -1130,6 +1213,10 @@ object LauncherBackupHooker : YukiBaseHooker() {
         withRetry { SQLiteDatabase.openDatabase(file.absolutePath, null, mode) }
     }.getOrNull()
 
+    /**
+     * 执行一段数据库操作，遇到 SQLITE_BUSY / database is locked 时按 300ms 递增间隔重试，
+     * 最多 [attempts] 次；非忙碌异常立即抛出，重试耗尽抛出最后一次异常。
+     */
     private fun <T> withRetry(attempts: Int = 3, block: () -> T): T {
         var last: Throwable? = null
         repeat(attempts) { index ->
@@ -1147,6 +1234,7 @@ object LauncherBackupHooker : YukiBaseHooker() {
         throw last ?: IllegalStateException("retry exhausted")
     }
 
+    /** 查询 SQLite 中现有的全部表名，用于按版本差异跳过不存在的布局表 */
     private fun queryTableNames(database: SQLiteDatabase): Set<String> {
         val names = mutableSetOf<String>()
         database.rawQuery("SELECT name FROM sqlite_master WHERE type='table'", null).use { cursor ->
@@ -1155,6 +1243,7 @@ object LauncherBackupHooker : YukiBaseHooker() {
         return names
     }
 
+    /** 读取指定表的当前列名，恢复时用它和备份列取交集 */
     private fun queryColumns(database: SQLiteDatabase, table: String): List<String> {
         val columns = mutableListOf<String>()
         database.rawQuery("PRAGMA table_info(" + quote(table) + ")", null).use { cursor ->
@@ -1166,6 +1255,7 @@ object LauncherBackupHooker : YukiBaseHooker() {
         return columns
     }
 
+    /** 把单表全部行导出为 JSONArray，BLOB 由 [readValue] 转成 base64 对象 */
     private fun dumpTable(database: SQLiteDatabase, table: String): JSONArray {
         val rows = JSONArray()
         database.rawQuery("SELECT * FROM " + quote(table), null).use { cursor ->

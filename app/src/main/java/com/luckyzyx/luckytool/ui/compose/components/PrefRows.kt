@@ -178,7 +178,9 @@ fun PrefSliderRow(
 ) {
     val min = valueRange.first
     val max = valueRange.last
+    // 刻度数是区间内可停靠档位数减一；步长大于区间时兜底为 0 个刻度
     val steps = ((max - min) / step - 1).coerceAtLeast(0)
+    // 外部值可能越界（旧数据或调用方传入），先夹进区间再交给滑条
     val stored = value.coerceIn(min, max)
     currentPrefStyle().SliderRow(
         title = title,

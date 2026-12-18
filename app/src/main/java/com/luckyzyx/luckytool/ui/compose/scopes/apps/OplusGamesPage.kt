@@ -25,10 +25,11 @@ import com.topjohnwu.superuser.ShellUtils
 /**
  * 游戏中心页：布局、工具、游戏助手与游戏空间各页的开关与应用/白名单列表。
  * 整页仅在装有 com.oplus.games 时出现（见 spec.isVisible）。
- * open 菜单（fastCmd 启动 GameBoxCoverActivity）不在本页呈现。
+ * 游戏助手 / 游戏空间入口由 shell `am start` 启动对应 Activity，能否显示取决于目标 Activity 是否可解析。
  */
 object OplusGamesPage {
 
+    /** 游戏中心页配置：宿主包 com.oplus.games，作用域含 com.oplus.cosa，仅已安装 com.oplus.games 时页面可见。 */
     val spec = PageSpec(
         pageKey = "oplus_games",
         prefsName = ModulePrefs,
@@ -38,8 +39,11 @@ object OplusGamesPage {
         isVisible = { checkPackName("com.oplus.games") },
     ) {
         val c = requireNotNull(context) { "PageScreen 未注入 Context" }
+        // 复用同一份工具实例读取宿主标签与版本，避免每个入口重复构造
         val appUtils = AppUtils(c)
+        // 宿主版本信息：版本号用于判断部分旧卡片是否仍存在
         val appVerInfo = appUtils.getAppVerInfo("com.oplus.games")
+        // 主版本号 >= 10 视为新版宿主；读不到版本时按新版处理，隐藏旧版专属开关
         val isNew = (AppUtils(c).getAppVersionName("com.oplus.games")
             ?.substringBefore(".")?.toIntOrNull() ?: 10) >= 10
         // 游戏助手不一定内置开发者页面：没有该 Activity 时，开关与入口整项隐藏
@@ -47,12 +51,14 @@ object OplusGamesPage {
             "com.oplus.games", "business.compact.activity.GameDevelopOptionsActivity"
         )
 
+        // 以 shell 方式启动宿主组件，绕过跨包显式 Intent 的可见性限制；component 形如 包名/Activity 全名
         fun launchShell(component: String) {
             ShellUtils.fastCmd("am start -n $component")
         }
 
         // 游戏助手页面入口
         group {
+            // 游戏助手入口：宿主必须能解析 GameBoxCoverActivity，否则整项不显示
             if (c.checkPackName("com.oplus.games") && c.checkResolveActivity(
                     Intent().setClassName(
                         "com.oplus.games", "business.compact.activity.GameBoxCoverActivity"
@@ -101,6 +107,7 @@ object OplusGamesPage {
                     title = c.getString(R.string.remove_welfare_page),
                 )
             }
+            // 9.0 之前的老版宿主带工具推荐卡片，读不到版本信息时不显示该开关
             if (appVerInfo?.versionCode?.let { it < 90000000 } ?: false) {
                 switch(
                     key = "remove_tool_recommendation_card",
@@ -239,6 +246,15 @@ object OplusGamesPage {
             switch(
                 key = "enable_x_mode_feature",
                 title = c.getString(R.string.enable_x_mode_feature),
+            )
+            switch(
+                key = "disable_game_volume_bar_takeover",
+                title = c.getString(R.string.disable_game_volume_bar_takeover),
+                summary = c.getString(R.string.disable_game_volume_bar_takeover_summary),
+            )
+            switch(
+                key = "enable_game_volume_bar_percent_display",
+                title = c.getString(R.string.enable_game_volume_bar_percent_display),
             )
             if (!isNew) {
                 switch(

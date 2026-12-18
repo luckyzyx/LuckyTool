@@ -5,10 +5,11 @@ import com.luckyzyx.luckytool.ui.compose.PageSpec
 import com.luckyzyx.luckytool.utils.ModulePrefs
 
 /**
- * 闹钟页：时钟样式模式的取值（三档 0/1/2，默认 0）。
+ * 闹钟页：配置时钟组件「红 1」模式的取值（三档 0/1/2，默认 0），改后即时通知宿主进程。
  */
 object OplusAlarmClockPage {
 
+    /** 闹钟页配置：宿主包 com.coloros.alarmclock 及单包作用域，声明时钟组件「红 1」模式列表项。 */
     val spec = PageSpec(
         pageKey = "oplus_alarm_clock",
         prefsName = ModulePrefs,

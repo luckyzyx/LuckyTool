@@ -12,6 +12,7 @@ import com.luckyzyx.luckytool.utils.SDK
  */
 object StatusBarLayoutPage {
 
+    /** 页面配置：页面键、偏好文件、SystemUI 作用域，并仅在 Android 13 上可见。 */
     val spec = PageSpec(
         pageKey = "statusbar_layout",
         prefsName = ModulePrefs,

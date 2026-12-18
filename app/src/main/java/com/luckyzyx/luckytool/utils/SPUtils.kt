@@ -10,9 +10,13 @@ import androidx.collection.arraySetOf
 import com.luckyzyx.luckytool.ui.service.XposedServiceBridge
 import org.json.JSONObject
 
+/** 模块功能配置的 prefs 文件名，宿主侧经 remote prefs 读取同一份数据 */
 const val ModulePrefs: String = "ModulePrefs"
+/** 模块 Intent 相关配置的 prefs 文件名，宿主侧经 remote prefs 读取同一份数据 */
 const val IntentPrefs: String = "IntentPrefs"
+/** 应用设置项的 prefs 文件名，仅本地读写，hook 侧不读取 */
 const val SettingsPrefs: String = "SettingsPrefs"
+/** 其它本地配置的 prefs 文件名，仅本地读写，hook 侧不读取 */
 const val OtherPrefs: String = "OtherPrefs"
 
 /**
@@ -27,10 +31,14 @@ private val LocalOnlyPrefs: Set<String> = setOf(SettingsPrefs, OtherPrefs)
  * 决定配置落到哪儿 —— 否则同一份备份在不同时刻恢复会落进不同存储，hook 侧可能读不到。
  */
 enum class PrefsTarget(val key: String) {
+    /** 写入框架进程的 remote prefs，宿主进程可读到 */
     REMOTE("remote"),
+    /** 写入应用私有目录的本地 prefs */
     LOCAL("local");
 
+    /** 备份格式中落点字段的解析工具。 */
     companion object {
+        /** 按备份里记录的 key 解析落点；未知取值返回 null */
         fun ofKey(key: String?): PrefsTarget? = entries.firstOrNull { it.key == key }
     }
 }
@@ -74,6 +82,7 @@ internal fun Context.appPrefs(prefsName: String): android.content.SharedPreferen
         ?: getSharedPreferences(prefsName, Context.MODE_PRIVATE)
 
 
+/** 读取字符串配置；类型不符或读取异常时记录日志并返回 [defaultValue]。 */
 fun Context.getString(prefsName: String, key: String, defaultValue: String = ""): String {
     return try {
         val prefs = appPrefs(prefsName)
@@ -84,6 +93,7 @@ fun Context.getString(prefsName: String, key: String, defaultValue: String = "")
     }
 }
 
+/** 以 commit 同步写入字符串配置并返回是否成功；异常时记录日志并返回 false。 */
 fun Context.putString(prefsName: String, key: String, value: String): Boolean {
     return try {
         val prefs = appPrefs(prefsName)
@@ -94,6 +104,7 @@ fun Context.putString(prefsName: String, key: String, value: String): Boolean {
     }
 }
 
+/** 读取字符串集合配置并返回 ArraySet 副本；类型不符或读取异常时记录日志并回落 [defaultValue]。 */
 fun Context.getStringSet(
     prefsName: String, key: String, defaultValue: Set<String> = arraySetOf()
 ): Set<String> {
@@ -118,6 +129,7 @@ fun Context.getStringSet(
  */
 internal fun Set<String>.toPrefsSafeSet(): HashSet<String> = HashSet(this)
 
+/** 以 commit 同步写入字符串集合，先复制成跨进程安全的 HashSet；异常时记录日志并返回 false。 */
 fun Context.putStringSet(prefsName: String, key: String, value: Set<String>): Boolean {
     return try {
         val prefs = appPrefs(prefsName)
@@ -128,6 +140,7 @@ fun Context.putStringSet(prefsName: String, key: String, value: Set<String>): Bo
     }
 }
 
+/** 读取整数配置；类型不符或读取异常时记录日志并返回 [defaultValue]。 */
 fun Context.getInt(prefsName: String, key: String, defaultValue: Int): Int {
     return try {
         val prefs = appPrefs(prefsName)
@@ -138,6 +151,7 @@ fun Context.getInt(prefsName: String, key: String, defaultValue: Int): Int {
     }
 }
 
+/** 以 commit 同步写入整数配置并返回是否成功；异常时记录日志并返回 false。 */
 fun Context.putInt(prefsName: String, key: String, value: Int): Boolean {
     return try {
         val prefs = appPrefs(prefsName)
@@ -148,6 +162,7 @@ fun Context.putInt(prefsName: String, key: String, value: Int): Boolean {
     }
 }
 
+/** 读取长整数配置；类型不符或读取异常时记录日志并返回 [defaultValue]。 */
 fun Context.getLong(prefsName: String, key: String, defaultValue: Long): Long {
     return try {
         val prefs = appPrefs(prefsName)
@@ -158,6 +173,7 @@ fun Context.getLong(prefsName: String, key: String, defaultValue: Long): Long {
     }
 }
 
+/** 以 commit 同步写入长整数配置并返回是否成功；异常时记录日志并返回 false。 */
 fun Context.putLong(prefsName: String, key: String, value: Long): Boolean {
     return try {
         val prefs = appPrefs(prefsName)
@@ -168,6 +184,7 @@ fun Context.putLong(prefsName: String, key: String, value: Long): Boolean {
     }
 }
 
+/** 读取浮点数配置；类型不符或读取异常时记录日志并返回 [defaultValue]。 */
 fun Context.getFloat(prefsName: String, key: String, defaultValue: Float): Float {
     return try {
         val prefs = appPrefs(prefsName)
@@ -178,6 +195,7 @@ fun Context.getFloat(prefsName: String, key: String, defaultValue: Float): Float
     }
 }
 
+/** 以 commit 同步写入浮点数配置并返回是否成功；异常时记录日志并返回 false。 */
 fun Context.putFloat(prefsName: String, key: String, value: Float): Boolean {
     return try {
         val prefs = appPrefs(prefsName)
@@ -188,6 +206,7 @@ fun Context.putFloat(prefsName: String, key: String, value: Float): Boolean {
     }
 }
 
+/** 读取布尔配置；类型不符或读取异常时记录日志并返回 [defaultValue]。 */
 fun Context.getBoolean(prefsName: String, key: String, defaultValue: Boolean = false): Boolean {
     return try {
         val prefs = appPrefs(prefsName)
@@ -198,6 +217,7 @@ fun Context.getBoolean(prefsName: String, key: String, defaultValue: Boolean = f
     }
 }
 
+/** 以 commit 同步写入布尔配置并返回是否成功；异常时记录日志并返回 false。 */
 fun Context.putBoolean(prefsName: String, key: String, value: Boolean): Boolean {
     return try {
         val prefs = appPrefs(prefsName)
@@ -209,7 +229,7 @@ fun Context.putBoolean(prefsName: String, key: String, value: Boolean): Boolean 
 }
 
 /**
- * 删除键值数据
+ * 删除指定键并以 commit 同步落盘；写入异常时记录日志并返回 false。
  * @receiver Context
  * @param prefsName String
  * @param key String
@@ -225,7 +245,7 @@ fun Context.removeKey(prefsName: String, key: String): Boolean {
 }
 
 /**
- * 删除此配置键值数据
+ * 清空指定 prefs 文件的全部键值并以 commit 同步落盘；异常时记录日志并返回 false。
  * @receiver Context
  * @param prefsName String?
  * @return Boolean
@@ -241,7 +261,7 @@ fun Context.clearPrefs(prefsName: String): Boolean {
 }
 
 /**
- * 删除全部配置键值数据
+ * 逐个清空传入的 prefs 文件；返回「是否存在清除失败的文件」（true 表示至少一个失败）。
  * @receiver Context
  * @param prefList Array<out String?>
  */
@@ -256,11 +276,12 @@ fun Context.clearAllPrefs(vararg prefList: String): Boolean {
             curStatus[index] = false
         }
     }
+    // 任一文件清除失败就返回 true，调用方据此提示失败
     return curStatus.contains(false)
 }
 
 /**
- * 获取配置键值数据
+ * 获取指定 prefs 文件的全部键值快照；读取失败时记录日志并返回空 Map。
  * @receiver Context
  * @param prefsName String?
  * @return MutableMap<String, *>?
@@ -276,7 +297,7 @@ fun Context.backupPrefs(prefsName: String): MutableMap<String, *> {
 }
 
 /**
- * 获取配置键值数据
+ * 批量获取多个 prefs 文件的全量键值快照；单个文件读取失败时以空 Map 占位。
  * @receiver Context
  * @param prefList Array<out String?>
  * @return ArrayMap<String, MutableMap<String, *>>?

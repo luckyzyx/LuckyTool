@@ -9,6 +9,7 @@ import com.luckyzyx.luckytool.utils.ModulePrefs
  */
 object OplusKeyboardPage {
 
+    /** 小布输入法页配置：宿主包 com.oplus.keyboard 及单包作用域，声明模糊效果开关与模糊半径滑条。 */
     val spec = PageSpec(
         pageKey = "oplus_keyboard",
         prefsName = ModulePrefs,
@@ -22,6 +23,7 @@ object OplusKeyboardPage {
             title = c.getString(R.string.force_enable_oplus_keyboard_blur),
             summary = c.getString(R.string.force_enable_oplus_keyboard_blur_summary),
         )
+        // 模糊半径只在强制开启模糊效果后有可调对象
         if (state.getBoolean("force_enable_oplus_keyboard_blur")) {
             slider(
                 key = "oplus_keyboard_blur_radius",

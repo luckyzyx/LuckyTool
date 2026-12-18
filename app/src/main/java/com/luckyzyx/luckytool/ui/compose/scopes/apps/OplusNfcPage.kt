@@ -9,6 +9,7 @@ import com.luckyzyx.luckytool.utils.ModulePrefs
  */
 object OplusNfcPage {
 
+    /** NFC 页配置：宿主包 com.android.nfc 及单包作用域，声明扫描 NFC 标签自动点击开关。 */
     val spec = PageSpec(
         pageKey = "oplus_nfc",
         prefsName = ModulePrefs,

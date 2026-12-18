@@ -9,12 +9,26 @@ import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.highcapable.yukihookapi.hook.log.YLog
+import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import org.luckypray.dexkit.DexKitBridge
 
+/**
+ * 按模块开关绕过宿主的 Root 检测。
+ *
+ * 同时兼容两代检测结构：新版直接拦截返回 Boolean 的检测方法并返回 false；旧版在检测方法
+ * 返回 DeviceScenario 枚举时，把 Root 场景替换为正常设备场景，并保留低系统版本的版本门禁。
+ * 开关可经 dataChannel 在宿主运行期间动态更新。
+ *
+ * @property dexKitBridge 仅在 [onHook] 执行期间有效的 DexKit 桥，用于定位 Root 检测方法
+ */
 class RemoveRootDetection(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
+
+    /** 读取开关与共用的 boot 属性，依次尝试定位新版与旧版检测方法并挂载拦截 */
     override fun onHook() {
+        //模块开关，dataChannel 收到变更时同步更新
         var isEnable = preferences(ModulePrefs).getBoolean("remove_root_detection", false)
+        //监听宿主配置页推送的开关变化
         dataChannel.wait<Boolean>("remove_root_detection") { isEnable = it }
 
         //各版本 Root 检测共用的三条 boot 属性
@@ -32,12 +46,17 @@ class RemoveRootDetection(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
             matcher {
                 usingStrings(*bootProps)
             }
+        }.apply {
+            //同一组 boot 属性可能命中多个候选类，只记录日志，不要求唯一
+            checkDataList("RemoveRootDetection modern class", false)
         }.findMethod {
             matcher {
                 paramTypes(classOf<Context>())
                 returnType(classOf<Boolean>())
                 usingStrings(*bootProps)
             }
+        }.apply {
+            checkDataList("RemoveRootDetection modern method", false)
         }.singleOrNull()
 
         //Source RecruitmentUtilsKt DeviceScenario 检测（旧版结构，17.0.75 起已不存在）
@@ -46,16 +65,20 @@ class RemoveRootDetection(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
             matcher {
                 usingStrings(*bootProps, "root_inspect", "device_eligibility")
             }
+        }.apply {
+            checkDataList("RemoveRootDetection legacy class", false)
         }.findMethod {
             matcher {
                 paramTypes(classOf<Context>())
                 usingStrings(*bootProps)
                 usingStrings("root_inspect", "device_eligibility")
             }
+        }.apply {
+            checkDataList("RemoveRootDetection legacy method", false)
         }.singleOrNull()
 
-        //按版本只有一条 query 会命中，空集本身是正常分支，所以两条都不加 checkDataList；
-        //两条都落空说明宿主又改了检测结构，必须留痕，否则会静默不生效
+        //两代检测结构互斥，正常只会命中其中一条；全部落空说明宿主又改了检测结构，
+        //用 error 日志留痕，避免 hook 静默失效
         if (modern == null && legacy == null) YLog.error("RemoveRootDetection -> modern/legacy 均未命中")
 
         when {
@@ -64,6 +87,7 @@ class RemoveRootDetection(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
                 parameters(Context::class)
                 returnType = Boolean::class
             }?.intercept {
+                //开关关闭时走原实现；开启时返回 false，表示设备未失陷
                 if (!isEnable) return@intercept proceed()
                 false
             }
@@ -74,10 +98,12 @@ class RemoveRootDetection(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
             }?.hook {
                 after {
                     if (!isEnable) return@after
+                    //返回值不是枚举（为 null 或类型不符）时保持原结果
                     val scenario = result ?: return@after
                     val enumConstants = scenario.javaClass.enumConstants ?: return@after
                     //Root 设备 ordinal = 4
                     if (enumConstants.getOrNull(4) !== scenario) return@after
+                    //解析系统版本号：ColorOS/V 前缀或纯数字均可识别
                     val oplusRom = SystemProperties.get("ro.build.version.oplusrom", "")
                     val major = Regex(
                         "^(?:ColorOS\\s*|V)?(\\d{1,2})(?:[._]|$)",

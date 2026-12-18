@@ -12,7 +12,11 @@ import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.SDK
 import com.luckyzyx.luckytool.utils.getOSVersionCode
 
+/**
+ * SystemUI 杂项功能入口：加载充电纹波、OTG 自动关闭和电源菜单按钮等 hooker。
+ */
 object HookSystemUiMiscellaneous : YukiBaseHooker() {
+    /** 按系统版本与模块开关逐项加载杂项 hooker。 */
     override fun onHook() {
         val osCode = getOSVersionCode
 

@@ -85,7 +85,7 @@ fun OtherPage(activity: MainActivity, isCurrentPage: Boolean = true) {
     var showTouchDialog by remember { mutableStateOf(false) }
     var showAdbDialog by remember { mutableStateOf(false) }
 
-    // 预组合不绑定服务，首次进入及当前页恢复前台时刷新控制器。
+    /** 刷新磁贴与远程 ADB 两个服务控制器；预组合时不绑定服务，仅由激活效果在首次进入或恢复前台时触发。 */
     fun loadControllers() {
         TilesService.get(activity) { tileController = it }
         AdbService.get(activity) { adbController = it }
@@ -266,7 +266,14 @@ fun OtherPage(activity: MainActivity, isCurrentPage: Boolean = true) {
     }
 }
 
-/** 模块内置磁贴列表：枚举带 BIND_QUICK_SETTINGS_TILE 权限的服务，选中项请求添加到控制中心 */
+/**
+ * 磁贴列表弹窗：枚举声明了 BIND_QUICK_SETTINGS_TILE 权限的服务，选中后请求添加到控制中心。
+ *
+ * 添加结果通过回调的结果码提示失败、重复或成功；选中任意一项后都会关闭弹窗。
+ *
+ * @param context 用于读取包服务信息与系统 StatusBarManager
+ * @param onDismiss 关闭弹窗
+ */
 @SuppressLint("NewApi")
 @Composable
 private fun TileListDialog(context: Context, onDismiss: () -> Unit) {
@@ -298,6 +305,7 @@ private fun TileListDialog(context: Context, onDismiss: () -> Unit) {
         items = items,
         onDismiss = onDismiss,
         onSelect = { item ->
+            // 列表 key 是服务类名，按 key 找回服务信息后才能请求添加
             val serviceInfo = tileInfos.firstOrNull { it.name == item.key }
             if (serviceInfo != null) {
                 val icon = serviceInfo.loadIcon(context.packageManager)
@@ -324,7 +332,14 @@ private fun TileListDialog(context: Context, onDismiss: () -> Unit) {
     )
 }
 
-/** 模块快捷方式：多选启用 + Pin 到桌面 */
+/**
+ * 模块快捷方式弹窗：列出内置快捷方式并多选启用，确认时把勾选状态逐项写回。
+ *
+ * 设备支持请求固定快捷方式时，每行尾部额外提供 Pin 按钮，只固定被点的那一项。
+ *
+ * @param context 用于创建快捷方式工具类与唤起固定请求
+ * @param onDismiss 关闭弹窗
+ */
 @Composable
 private fun ShortcutDialog(context: Context, onDismiss: () -> Unit) {
     val shortcutUtils = remember { ShortcutUtils(context) }
@@ -371,7 +386,15 @@ private fun ShortcutDialog(context: Context, onDismiss: () -> Unit) {
     )
 }
 
-/** 触摸采样率档位：120~720 单选，确认后写 prefs 并同步给磁贴 */
+/**
+ * 触摸采样率档位弹窗：在 120~720 七档中单选，确认后写入偏好并同步给磁贴控制器。
+ *
+ * 偏好里存的是档位值（或历史值 "0"）；当前值不在七档内时初始不选中。
+ *
+ * @param settings 触控偏好存储
+ * @param controller 磁贴服务控制器；为 null 时只落盘不推送
+ * @param onDismiss 关闭弹窗
+ */
 @Composable
 private fun TouchSamplingRateDialog(
     settings: PrefState,
@@ -379,6 +402,7 @@ private fun TouchSamplingRateDialog(
     onDismiss: () -> Unit,
 ) {
     val touchs = remember { arrayOf("120", "180", "240", "360", "480", "600", "720") }
+    // 偏好可能是档位值或历史 "0"，取不到档位时保持未选中
     val initialIndex = remember {
         touchs.indexOf(settings.getString(keyTouchSamplingRateLevel, "240"))
     }

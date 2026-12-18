@@ -22,6 +22,7 @@ import org.lsposed.hiddenapibypass.HiddenApiBypass
  */
 object PredictiveBackUtils {
 
+    /** 当前系统是否达到反射改写预测性返回 flag 的版本门槛（Android 14 / API 34 及以上） */
     fun isSupported(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
 
     /**
@@ -31,6 +32,7 @@ object PredictiveBackUtils {
     fun apply(context: Context, enable: Boolean): Result<Unit> {
         if (!isSupported()) return Result.failure(IllegalStateException("SDK ${Build.VERSION.SDK_INT} 不支持预测性返回"))
         return runCatching {
+            // 目标是系统隐藏 API，先为 ApplicationInfo 类添加豁免，避免被 hidden API 策略拦截
             HiddenApiBypass.addHiddenApiExemptions("Landroid/content/pm/ApplicationInfo;")
             classOf<ApplicationInfo>().resolve().firstMethod {
                 name = "setEnableOnBackInvokedCallback"; parameters(classOf<Boolean>())
@@ -48,6 +50,7 @@ object PredictiveBackUtils {
     fun applyImmediately(context: Context, enable: Boolean) {
         if (!isSupported()) return
         val result = apply(context, enable)
+        // 先把写入结果告知用户，再重建界面，避免重建打断提示展示
         Toast.makeText(
             context,
             if (result.isSuccess) "预测性返回：已写入 ${if (enable) "开启" else "关闭"}，界面已重建"
@@ -57,6 +60,7 @@ object PredictiveBackUtils {
         context.findActivity()?.recreate()
     }
 
+    /** 沿 ContextWrapper 链向上找到宿主 Activity；找不到时返回 null（调用方据此跳过重建） */
     private tailrec fun Context.findActivity(): Activity? = when (this) {
         is Activity -> this
         is ContextWrapper -> baseContext.findActivity()

@@ -25,12 +25,19 @@ object OplusSecuritypPermissionPage {
     /** 「All」行的 ChoiceItem key：其余行的 key 是十进制 userId，不会与之相撞 */
     private const val AllUsersKey = "all"
 
+    /**
+     * 启动白名单多选对话框的数据快照：点开条目时从 UserService 拉取用户列表生成，确认或关闭后置空。
+     */
     private data class UserDialogData(
+        /** 对话框标题，沿用对应行的标题。 */
         val title: String,
+        /** 用户展示名与 userId 的配对列表，首项固定为 All。 */
         val items: List<Pair<String, Int>>,
+        /** 全部用户的 userId，选中 All 时整表写回。 */
         val allUserIds: List<Int>,
     )
 
+    /** 页面声明：注册键 oplus_securityp_permission，宿主与作用域为 com.oplus.securitypermission，开启重启作用域菜单；DSL 按 OS 版本与启动弹窗开关依赖筛选条目。 */
     val spec = PageSpec(
         pageKey = "oplus_securityp_permission",
         prefsName = ModulePrefs,
@@ -41,6 +48,7 @@ object OplusSecuritypPermissionPage {
         val c = requireNotNull(context) { "PageScreen 未注入 Context" }
 
         group {
+            // 恶意应用拦截开关只在 OS 38 及以上提供
             if (getOSVersionCode >= 38) {
                 switch(
                     key = "disable_malicious_app_intercept",
@@ -56,8 +64,10 @@ object OplusSecuritypPermissionPage {
                 key = "enable_always_allow_app_start_dialog",
                 title = c.getString(R.string.enable_always_allow_app_start_dialog),
                 summary = c.getString(R.string.need_restart_system),
+                // 旧版启动弹窗开启时该开关置灰，两项互斥
                 enabled = !state.getBoolean("app_start_dialog_use_old_version"),
             )
+            // 只有开启「始终允许应用启动弹窗」后才需要配置可放行的用户白名单
             if (state.getBoolean("enable_always_allow_app_start_dialog")) {
                 val removeListTitle = c.getString(R.string.remove_always_allow_app_start_list)
                 custom(key = "remove_always_allow_app_start_list", title = removeListTitle) {
@@ -66,8 +76,10 @@ object OplusSecuritypPermissionPage {
                         PrefRow(
                             title = removeListTitle,
                             onClick = {
+                                // 点击时再向 UserService 拉取当前用户列表，避免在重组期做跨进程读取
                                 UserService.get(c) {
                                     val users = it?.users
+                                    // 未取到用户时提示并保持对话框关闭，避免写出空白名单
                                     if (users.isNullOrEmpty()) {
                                         c.showToast("userId is null")
                                         return@get

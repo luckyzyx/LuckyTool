@@ -100,13 +100,19 @@ internal fun CouiPullToRefreshBox(
  * 这一帧的 preScroll 据此决定要不要吃掉这次下拉。
  */
 private class CouiPullToRefreshConnection(
+    /** 累积的下拉位移（像素），松手或刷新结束后清零。 */
     private val pull: MutableFloatState,
+    /** 内容是否已到顶：由上一次 onPostScroll 的剩余下拉位移推断，供 preScroll 判断能否开始下拉。 */
     private val atTop: MutableState<Boolean>,
+    /** 触发刷新所需的位移阈值（像素）。 */
     private val thresholdPx: Float,
+    /** 顶栏是否完全展开；为 false 时把手势让给顶栏，不累积下拉。 */
     private val canPullDown: State<Boolean>,
+    /** 读到时取最新的刷新回调，避免闭包捕获旧 lambda。 */
     private val onRefresh: State<() -> Unit>,
 ) : NestedScrollConnection {
 
+    /** 上推时先收回已累积的下拉量；下拉时仅在内容到顶且顶栏完全展开时按阻尼累积，并夹在最大行程内。 */
     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
         if (source != NestedScrollSource.UserInput) return Offset.Zero
         if (available.y < 0f) {
@@ -122,6 +128,7 @@ private class CouiPullToRefreshConnection(
         return Offset(0f, available.y)
     }
 
+    /** 用户滚动且子内容仍剩向下位移时更新 atTop，用于下一帧判断能否开始下拉。 */
     override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
         if (source == NestedScrollSource.UserInput) {
             atTop.value = pull.floatValue > 0f || available.y > 0f
@@ -129,6 +136,7 @@ private class CouiPullToRefreshConnection(
         return Offset.Zero
     }
 
+    /** 松手时位移达到阈值且允许下拉则触发刷新，随后清零位移，不做回弹动画。 */
     override suspend fun onPreFling(available: Velocity): Velocity {
         if (pull.floatValue >= thresholdPx && canPullDown.value) onRefresh.value()
         pull.floatValue = 0f

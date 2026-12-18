@@ -20,6 +20,10 @@ import com.luckyzyx.luckytool.utils.ModulePrefs
  */
 object CorePatchPage {
 
+    /**
+     * 页面声明：注册键 core_patch，不绑定宿主包名与作用域（核心破解作用于 framework，无需重启作用域），
+     * 内容 DSL 列出各核心破解开关，键名与默认值需与 org.lsposed.corepatch.Config 保持一致。
+     */
     val spec = PageSpec(
         pageKey = "core_patch",
         prefsName = ModulePrefs,
@@ -66,8 +70,10 @@ object CorePatchPage {
                 val checked by state.booleanFlow("use_previous_signatures")
                     .collectAsStateWithLifecycle()
                 var showWarning by remember { mutableStateOf(false) }
+                /** 写入「使用旧签名」开关；开启时弹出风险提示，关闭无需确认。 */
                 fun apply(newValue: Boolean) {
                     state.set("use_previous_signatures", newValue)
+                    // 只有开启时才提示风险
                     if (newValue) showWarning = true
                 }
                 PrefRowInset {

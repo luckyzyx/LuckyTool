@@ -15,6 +15,7 @@ import com.luckyzyx.luckytool.utils.getOSVersionCode
  */
 object StatusBarBatteryPage {
 
+    /** 页面配置：页面键、偏好文件、SystemUI 作用域及重启入口。 */
     val spec = PageSpec(
         pageKey = "statusbar_battery",
         prefsName = ModulePrefs,
@@ -32,6 +33,7 @@ object StatusBarBatteryPage {
             key = "statusbar_power_user_typeface",
             title = c.getString(R.string.use_user_typeface),
         )
+        // 启用自定义电量字体后才展示粗体与字号选项
         if (state.getBoolean("statusbar_power_user_typeface")) {
             switch(
                 key = "statusbar_power_use_bold_font_style",
@@ -46,6 +48,7 @@ object StatusBarBatteryPage {
             )
         }
         if (osCode < 33) {
+            // 仅旧版系统提供电量字体同步到电池图标的开关
             switch(
                 key = "statusbar_power_apply_to_battery_icon",
                 title = c.getString(R.string.statusbar_power_apply_to_battery_icon),
@@ -53,6 +56,7 @@ object StatusBarBatteryPage {
         }
         // 状态栏电池通知
         if (SDK >= A12) {
+// 仅 Android 12 及以上提供电池详情通知的显示项配置
             group(title = c.getString(R.string.StatusBarBatteryNotify)) {
                 list(
                     key = "battery_information_display_mode",
@@ -66,6 +70,7 @@ object StatusBarBatteryPage {
                     ),
                     notify = true,
                 )
+                // 显示模式不为 0（关闭）时才展示电池详情子项
                 if (state.getString("battery_information_display_mode", "0") != "0") {
                     switch(
                         key = "battery_information_show_charge_info",

@@ -9,6 +9,7 @@ import com.luckyzyx.luckytool.utils.ModulePrefs
  */
 object GpsJoyStickPage {
 
+    /** 页面声明：注册键 gps_joy_stick，宿主与作用域为 com.theappninjas.fakegpsjoystick，开启重启作用域菜单；内容为 Pro 解锁开关。 */
     val spec = PageSpec(
         pageKey = "gps_joy_stick",
         prefsName = ModulePrefs,

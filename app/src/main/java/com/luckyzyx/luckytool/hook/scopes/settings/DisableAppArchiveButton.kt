@@ -6,6 +6,7 @@ import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
+import com.highcapable.yukihookapi.hook.log.YLog
 import com.luckyzyx.luckytool.utils.ModulePrefs
 
 /**
@@ -33,26 +34,39 @@ import com.luckyzyx.luckytool.utils.ModulePrefs
  */
 object DisableAppArchiveButton : YukiBaseHooker() {
 
+    /**
+     * 监听功能开关后定位 AppInfoFeature，分别拦截归档可用性判定、按钮刷新与各个 performOpenButton 重载。
+     */
     override fun onHook() {
         var isEnable = preferences(ModulePrefs).getBoolean("disable_app_archive_button", false)
-        dataChannel.wait<Boolean>("disable_app_archive_button") { isEnable = it }
+        dataChannel.wait<Boolean>("disable_app_archive_button") {
+            // 数据通道回调运行在通信线程，异常不能逃逸；失败时保留旧开关状态
+            runCatching { isEnable = it }.onFailure {
+                YLog.error("DisableAppArchiveButton -> 更新功能开关失败", it)
+            }
+        }
 
+        //Source AppInfoFeature
         "com.oplus.settings.feature.appmanager.AppInfoFeature".toClass().resolve().apply {
+            // 归档可用性判定：开关打开时始终判定为不可归档
             firstMethodOrNull { name = "isArchiveActionEnabled" }?.intercept {
                 if (!isEnable) return@intercept proceed()
                 //判定为不可归档：原生随后会把按钮 setEnabled(false)
                 false
             }
+            // 按钮状态刷新：开关打开时在原生刷新后隐藏未归档应用的归档按钮
             firstMethodOrNull { name = "updateAppArchiveAndRestoreButtonStatus" }?.intercept {
                 if (!isEnable) return@intercept proceed()
                 //先让原生刷新按钮文案与可用性
                 val ret = proceed()
+                // 取不到按钮字段时直接返回原生结果，不修改界面
                 val button = firstFieldOrNull { name = "mRecoverButton" }?.of(instance)
-                    ?.get<TextView>() ?: return@intercept ret
+                    ?.get<Any>() as? TextView ?: return@intercept ret
                 //仅归档态（不可用）隐藏，保留已归档应用的"恢复"按钮
                 if (!button.isEnabled) button.visibility = View.GONE
                 ret
             }
+            // 同时挂上双参与单参两个重载，避免只命中无人调用的单参薄壳
             val openButtonMethods = listOfNotNull(
                 firstMethodOrNull { name = "performOpenButton"; parameters(condition = { it.size == 2 }) },
                 firstMethodOrNull { name = "performOpenButton"; parameters(condition = { it.size == 1 }) },
@@ -63,8 +77,9 @@ object DisableAppArchiveButton : YukiBaseHooker() {
                     //先让原生跑完，保留它对"打开"按钮可用性的判定
                     val ret = proceed()
                     if (ret == false) return@intercept ret
+                    // 字段缺失时保留原生显隐结果
                     val openButton = firstFieldOrNull { name = "mOpenButton" }?.of(instance)
-                        ?.get<TextView>() ?: return@intercept ret
+                        ?.get<Any>() as? TextView ?: return@intercept ret
                     //原生"开启归档界面就隐藏"改回"有启动意图才显示"
                     openButton.visibility = if (args.getOrNull(0) == null) View.GONE else View.VISIBLE
                     ret

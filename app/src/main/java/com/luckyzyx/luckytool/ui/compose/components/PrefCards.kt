@@ -72,8 +72,12 @@ import com.luckyzyx.luckytool.utils.PrefState
  * 调用方不要再加水平 padding（会叠成 32dp），也不要在相邻分组之间插 Spacer。
  *
  * @param state 行的读写源；同时订阅它的 [PrefState.revision]，条件行才会随偏好写入重求值
+ * @param title 分组标题，null 时不显示
+ * @param summary 分组说明，null 时不显示
+ * @param footer 分组尾部说明，null 时不显示
  * @param sendValue 写值后给宿主进程的通知，含义与 PageScreen 的 sendValue 相同
  * @param onNavigate page 行（页面跳转）的目标解析，不给则该行不出现
+ * @param content 分组行 DSL，直接使用 switch()/slider()/custom() 等行 API
  */
 @Composable
 fun PrefGroup(
@@ -136,7 +140,7 @@ internal fun PrefSectionRows(
  */
 internal val PageInset = 16.dp
 
-/** 见 [PageInset]。 */
+/** 按 [PageInset] 给内容加左右内缩，使非分组内容与分组卡片边界对齐。 */
 internal fun Modifier.pageInset(): Modifier = padding(horizontal = PageInset)
 
 /** 设置入口的单色图标：COUI 线用 [painter]（Lucide 资源），Material 线用 [icon]；二者至少提供一个。 */
@@ -208,6 +212,13 @@ fun PrefRowInset(
  * 独立卡片（不属于任何分段组时使用）。
  * 外观与主题页一致：material 线 surfaceBright 容器 + 16dp 外圆角（AppItem 单条分段卡），
  * COUI 线整卡（24dp 圆角 + 卡片底色，不成组，故不套库的 Group）。
+ *
+ * @param title 卡片标题
+ * @param summary 可选说明文字
+ * @param onClick 点击回调，null 时卡片不可点
+ * @param onLongClick 长按回调，null 时不响应长按
+ * @param enabled 是否可交互
+ * @param trailing 行尾自定义内容
  */
 @Composable
 fun PrefCard(
@@ -230,7 +241,15 @@ fun PrefCard(
     )
 }
 
-/** 独立开关卡片（不属于任何分段组时使用） */
+/**
+ * 独立开关卡片（不属于任何分段组时使用）：整卡可点切换开关。
+ *
+ * @param title 卡片标题
+ * @param checked 当前开关状态
+ * @param summary 可选说明文字
+ * @param enabled 是否可交互
+ * @param onCheckedChange 开关状态变化回调
+ */
 @Composable
 fun PrefSwitchCard(
     title: String,

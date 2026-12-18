@@ -12,11 +12,17 @@ import com.luckyzyx.luckytool.utils.PackageUtils
 import com.luckyzyx.luckytool.utils.checkPackName
 
 // prefs 键：流体云进程侧的 hook 按同一批键名读取，这里改名等于让对应策略静默失效
+/** 卡片点击重定向总开关的偏好键（宿主侧装载时读一次，改后需重启流体云进程） */
 private const val KEY_REDIRECT_ENABLED = "metis_redirect_enabled"
+/** 目标浏览器包名的偏好键，空串表示未选择浏览器、不做重定向 */
 private const val KEY_TARGET_BROWSER = "metis_target_browser"
+/** 协议卡重定向规则的偏好键，默认开启 */
 private const val KEY_RULE_PROTOCOL = "metis_rule_protocol"
+/** 文本搜索卡重定向规则的偏好键，默认开启 */
 private const val KEY_RULE_TEXT_SEARCH = "metis_rule_text_search"
+/** 内置浏览器 http 卡片重定向规则的偏好键，默认开启 */
 private const val KEY_RULE_HEYTAP_HTTP = "metis_rule_heytap_http"
+/** 其他浏览器卡片重定向规则（实验性）的偏好键，默认关闭 */
 private const val KEY_RULE_BROWSER_CARD = "metis_rule_browser_card"
 
 /**
@@ -26,6 +32,7 @@ private const val KEY_RULE_BROWSER_CARD = "metis_rule_browser_card"
  */
 object OplusMetisPage {
 
+    /** 流体云页配置：宿主包 com.oplus.metis，仅已安装宿主时页面可见；所有行写入后即时通知 metis 进程。 */
     val spec = PageSpec(
         pageKey = "oplus_metis",
         prefsName = ModulePrefs,
@@ -88,7 +95,12 @@ object OplusMetisPage {
 }
 
 /** 浏览器候选：包名 + 当前应用名（名字仅在页面构建时查一次） */
-private class BrowserApp(val packageName: String, val label: String)
+private class BrowserApp(
+    /** 浏览器包名，作为重定向目标写入 prefs */
+    val packageName: String,
+    /** 展示给用户的应用名，仅用于列表条目 */
+    val label: String,
+)
 
 /**
  * 查能打开 https 链接的应用，作为重定向目标浏览器候选。

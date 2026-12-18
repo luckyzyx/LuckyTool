@@ -11,6 +11,7 @@ import com.luckyzyx.luckytool.hook.scopes.systemui.LockScreenCarriers
 import com.luckyzyx.luckytool.hook.scopes.systemui.LockScreenChargingComponent
 import com.luckyzyx.luckytool.hook.scopes.systemui.LockScreenClock
 import com.luckyzyx.luckytool.hook.scopes.systemui.LockScreenComponentStyle
+import com.luckyzyx.luckytool.hook.scopes.systemui.LockScreenThirdPartyWidgets
 import com.luckyzyx.luckytool.hook.scopes.systemui.RemoveAodMusicWhitelist
 import com.luckyzyx.luckytool.hook.scopes.systemui.RemoveLockScreenBottomSOSButton
 import com.luckyzyx.luckytool.hook.scopes.systemui.RemoveLockScreenCloseNotificationButton
@@ -21,7 +22,11 @@ import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.SDK
 import com.luckyzyx.luckytool.utils.getOSVersionCode
 
+/**
+ * 锁屏与息屏显示功能入口：在 SystemUI 进程内按模块开关与系统版本加载锁屏时钟、通知和 AOD 相关 hooker。
+ */
 object HookSystemUILockScreen : YukiBaseHooker() {
+    /** 读取系统版本与模块开关，逐项加载锁屏、息屏显示相关 hooker。 */
     override fun onHook() {
         val osCode = getOSVersionCode
 
@@ -75,6 +80,10 @@ object HookSystemUILockScreen : YukiBaseHooker() {
         //通知自动唤醒面部解锁
         if (preferences(ModulePrefs).getBoolean("auto_wake_up_face_unlock_notification", false)) {
             loadHooker(AutoWakeUpFaceUnlockNotification)
+        }
+        //锁屏第三方小组件
+        if (preferences(ModulePrefs).getBoolean("lock_screen_third_party_widgets", false)) {
+            if (osCode >= 37) loadHooker(LockScreenThirdPartyWidgets)
         }
     }
 }

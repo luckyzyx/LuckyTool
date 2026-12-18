@@ -8,13 +8,20 @@ import android.os.Build
 import androidx.appcompat.app.AppCompatDelegate
 import com.luckyzyx.luckytool.ui.theme.ColorMode
 
+/**
+ * 应用主题工具：管理动态取色偏好、夜间模式判定与 AppCompat 默认夜间模式的初始化。
+ * 偏好统一读写 SettingsPrefs。
+ */
 object ThemeUtils {
 
+    /** 动态取色是否生效：偏好开启且系统为 Android 12（API 31）及以上 */
     fun isDynamicColorsEnabled(context: Context): Boolean {
         val enable = context.getBoolean(SettingsPrefs, "use_dynamic_color", true)
+        // Android 12 以下没有系统动态取色能力，偏好开启也不会生效
         return enable && Build.VERSION.SDK_INT >= 31
     }
 
+    /** 写入动态取色偏好；是否真正生效还取决于 [isDynamicColorsEnabled] 的系统版本判断 */
     fun setDynamicColorsEnabled(context: Context, enabled: Boolean) {
         context.putBoolean(SettingsPrefs, "use_dynamic_color", enabled)
     }
@@ -52,7 +59,7 @@ object ThemeUtils {
     }
 
     /**
-     * 初始化设置主题模式
+     * 按偏好 dark_theme 设置 AppCompatDelegate 的默认夜间模式，应在 Activity 创建前调用。
      * @param context Context
      */
     fun initTheme(context: Context) {

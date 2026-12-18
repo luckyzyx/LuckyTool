@@ -28,6 +28,8 @@
 #关闭名称混淆：类名、方法名、字段名保持源码原名，崩溃日志无需 mapping 还原。
 #只关混淆，代码压缩（shrink）与资源精简（shrinkResources）仍然生效。
 -dontobfuscate
+#字典那三条随名称混淆一起注释掉：R8 即使不做名称混淆也会去读字典文件，字典不在仓库里就会直接构建失败。
+#要恢复名称混淆时，把 ../keystore/proguard-custom.txt 放回本地（不入库）再取消下面三条的注释。
 
 #指定代码优化级别，值在0-7之间，默认为5
 -optimizationpasses 7
@@ -76,11 +78,11 @@
 -keepattributes Signature
 
 #指定外部模糊字典
--obfuscationdictionary ../keystore/proguard-custom.txt
+#-obfuscationdictionary ../keystore/proguard-custom.txt
 #指定class模糊字典
--classobfuscationdictionary ../keystore/proguard-custom.txt
+#-classobfuscationdictionary ../keystore/proguard-custom.txt
 #指定package模糊字典
--packageobfuscationdictionary ../keystore/proguard-custom.txt
+#-packageobfuscationdictionary ../keystore/proguard-custom.txt
 
 # 崩溃日志手机端显示
 -keep class com.simple.spiderman.** { *; }

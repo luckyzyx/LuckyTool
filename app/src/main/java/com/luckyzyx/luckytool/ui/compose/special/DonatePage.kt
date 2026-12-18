@@ -67,8 +67,13 @@ import java.text.DecimalFormat
  * [Order]（笔数）只在简表里有意义，详表没有这一列。
  */
 internal enum class DonateSortMode(@StringRes val labelRes: Int) {
+    /** 保持数据原序（不重排） */
     Time(R.string.donate_info_time),
+
+    /** 按金额排序 */
     Money(R.string.donate_info_money),
+
+    /** 按捐赠笔数排序，仅简表可用 */
     Order(R.string.donate_info_order),
 }
 
@@ -77,13 +82,19 @@ internal fun visibleDonateSortModes(showDetail: Boolean): List<DonateSortMode> =
     if (showDetail) DonateSortMode.entries.filter { it != DonateSortMode.Order }
     else DonateSortMode.entries.toList()
 
+/** 是否展示逐条明细表的 prefs 键 */
 internal val showDetailedKey = "show_detailed_donate_data"
+/** 是否展示其他币种（美元）数据的 prefs 键 */
 internal val showOtherCurrencyKey = "show_other_currency_donate_data"
+/** 最近一次捐赠数据更新日期的 prefs 键 */
 internal val lastUpdateKey = "last_update_dd_date"
+/** 隐藏功能开关的 prefs 键：开启后在名单顶部追加 develop 汇总行 */
 internal val developKey = "hidden_function"
+/** 查询捐赠数据最新版本的 GitHub Release API 地址 */
 internal const val DONATE_DATA_URL =
     "https://api.github.com/repos/LuckyOSTeam/LuckyOSTeam.github.io/releases/tags/luckytool_donates"
 // raw.gitmirror.com 域名已下线，改用 jsDelivr 镜像（国内可访问）
+/** donate.json 的主下载地址（jsDelivr） */
 internal const val DONATE_JSON_URL =
     "https://cdn.jsdelivr.net/gh/LuckyOSTeam/LuckyOSTeam.github.io@main/LuckyTool/donate.json"
 
@@ -116,8 +127,10 @@ internal suspend fun CoroutineScope.downloadDonateJson(tempDir: File): File? {
 /** 由内容组合时注册的加载器驱动 onRefresh */
 internal var donateReloader: (suspend () -> Unit)? = null
 
+/** 捐赠页入口：注册 pageKey 与内容，下拉刷新调用页面注册的加载器 */
 object DonatePage {
 
+    /** 页面规格：无作用域、无重启，内容全部由 [DonateBody] 渲染 */
     val spec = PageSpec(
         pageKey = "donate",
         prefsName = SettingsPrefs,
@@ -347,6 +360,7 @@ internal fun PrefPageBuilder.DonateBody(c: Context) {
         return (jsonObject.optJSONArray("datas") ?: JSONArray()).also { datas = it }
     }
 
+    /** 下载并重新加密缓存 donate.json，成功后记录更新日期并重载表格数据；失败提示并记日志 */
     suspend fun downloadJson(date: String) {
         try {
             val tempDir = File(appContext.cacheDir, "dTemp")
@@ -371,6 +385,7 @@ internal fun PrefPageBuilder.DonateBody(c: Context) {
         }
     }
 
+    /** 查询远端 Release 日期并与本地记录比较：有变化就下载，否则重读本地缓存 */
     suspend fun checkDonateData() {
         try {
             val getJson = scope.Get<String>(DONATE_DATA_URL).await()
@@ -389,6 +404,7 @@ internal fun PrefPageBuilder.DonateBody(c: Context) {
         }
     }
 
+    /** 清理临时下载目录，本地缓存存在则检查更新，否则直接下载写入 */
     suspend fun initData() {
         withContext(Dispatchers.IO) {
             val tempDir = File(appContext.cacheDir, "dTemp")
@@ -399,9 +415,11 @@ internal fun PrefPageBuilder.DonateBody(c: Context) {
         else downloadJson(formatDate("YYYYMMddHHmm"))
     }
 
+    /** 下拉刷新入口：先关闭头部可用性，跑完数据管线后恢复；管线异常只记日志，不逃逸到页面线程 */
     suspend fun reload() {
         ready = false
-        initData()
+        runCatching { initData() }
+            .onFailure { LogUtils.e("DonatePage", "reload", "init donate data failed: $it", true) }
         ready = true
     }
     donateReloader = ::reload

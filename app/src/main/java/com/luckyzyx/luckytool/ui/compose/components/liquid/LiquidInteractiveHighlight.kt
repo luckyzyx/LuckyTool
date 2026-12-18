@@ -24,15 +24,22 @@ import top.yukonga.miuix.kmp.blur.isRuntimeShaderSupported
  * [modifier] 负责绘制，[gestureModifier] 负责采集按下位置，两者要挂在同一个可点击区域上。
  */
 internal class LiquidInteractiveHighlight(
+    /** 驱动按压淡入与位置回弹动画的作用域，由调用方在页面销毁时取消。 */
     private val animationScope: CoroutineScope,
+    /** 把原始触摸坐标换算成绘制坐标（用于适配滑块实际位置），默认原样返回。 */
     private val position: (size: Size, offset: Offset) -> Offset = { _, offset -> offset },
 ) {
 
+    /** 按压进度动画的弹簧参数（阻尼与刚度偏软，配合淡出）。 */
     private val pressProgressAnimationSpec = spring(0.5f, 300f, 0.001f)
+    /** 松手后位置回弹到按下点的弹簧参数。 */
     private val positionAnimationSpec = spring(0.5f, 300f, Offset.VisibilityThreshold)
 
+    /** 当前按压进度 0..1，同时驱动底色叠加与光斑透明度。 */
     private val pressProgressAnimation = Animatable(0f, 0.001f)
+    /** 光斑中心位置动画，拖动时瞬时跟手，松手后弹回按下点。 */
     private val positionAnimation = Animatable(Offset.Zero, Offset.VectorConverter, Offset.VisibilityThreshold)
+    /** 本次按压的起点坐标，松手时作为光斑回弹目标。 */
     private var startPosition = Offset.Zero
 
     // 光斑用 smoothstep 着色器绘制；设备不支持 runtime shader、或着色器编译失败时，
@@ -44,6 +51,7 @@ internal class LiquidInteractiveHighlight(
             null
         }
 
+    /** 绘制修饰：进度大于 0 时先叠加一层白色底光，再按当前光斑位置画径向渐变或着色器光斑，最后绘制内容。 */
     val modifier: Modifier = Modifier.drawWithContent {
         val progress = pressProgressAnimation.value
         if (progress > 0f) {
@@ -86,6 +94,7 @@ internal class LiquidInteractiveHighlight(
     }
 
     // 同样以实例自身为 key，重建本对象后手势跟着换到新实例上。
+    /** 手势修饰：按下时把起点记到 startPosition 并放大进度，拖动时更新光斑位置，抬起或取消时触发回弹。 */
     val gestureModifier: Modifier = Modifier.pointerInput(this) {
         inspectDragGestures(
             onDragStart = { down ->
@@ -102,7 +111,7 @@ internal class LiquidInteractiveHighlight(
         }
     }
 
-    // 松手时光斑以弹簧动画回到按下点，与按压淡出并行
+    /** 松手或取消时并行执行按压淡出与位置回弹到按下点。 */
     private fun release() {
         animationScope.launch {
             launch { pressProgressAnimation.animateTo(0f, pressProgressAnimationSpec) }
@@ -112,6 +121,7 @@ internal class LiquidInteractiveHighlight(
 }
 
 // 中心半径一半内实心、向边缘 smoothstep 渐隐的按压光斑
+/** 光斑片元着色器：中心到半径一半范围内实心，之后按 smoothstep 平滑衰减到 0，输出乘上颜色的强度。 */
 private const val SPOT_SHADER = """
     uniform float2 size;
     layout(color) uniform half4 color;

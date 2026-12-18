@@ -11,6 +11,7 @@ import com.luckyzyx.luckytool.utils.getOSVersionCode
  */
 object OplusLinkerPage {
 
+    /** 互联页配置：宿主包 com.oplus.linker，作用域同时含联系人、蓝牙与 systemui，iPhone 互通项仅在 osCode >= 37 渲染。 */
     val spec = PageSpec(
         pageKey = "oplus_linker",
         prefsName = ModulePrefs,
@@ -18,6 +19,7 @@ object OplusLinkerPage {
         scopes = arrayOf("com.oplus.linker", "com.android.contacts", "com.android.bluetooth"),
     ) {
         val c = requireNotNull(context) { "PageScreen 未注入 Context" }
+        // iPhone 互通支持依赖 ColorOS 37 起的宿主接口，低版本不渲染
         if (getOSVersionCode >= 37) {
             switch(
                 key = "force_enable_iphone_shared_support",

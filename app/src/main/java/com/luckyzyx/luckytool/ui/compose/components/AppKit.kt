@@ -18,7 +18,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -46,6 +45,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.itos.coui.effect.couiButtonFeedback
+import com.itos.coui.icon.Icon as CouiKitIcon
 import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.menu.CouiMenuItem
 import com.itos.coui.menu.couiMenuAnchor
@@ -79,8 +79,14 @@ import com.itos.coui.switch.Switch as CouiSwitch
  */
 
 /** 行在 COUI 分组卡片中的位置；null 表示独立成卡（行自己画卡片背景与圆角）。 */
-private data class CouiRowSlot(val index: Int, val inGroup: Boolean)
+private data class CouiRowSlot(
+    /** 组内序号，0 为首行（首行不画上分隔线） */
+    val index: Int,
+    /** 是否位于分组容器内 */
+    val inGroup: Boolean,
+)
 
+/** 当前行所在的 COUI 分组槽位；null 表示不在分组内 */
 private val LocalCouiRowSlot = compositionLocalOf<CouiRowSlot?> { null }
 
 /**
@@ -113,6 +119,7 @@ fun AppFlatRows(content: @Composable () -> Unit) {
     )
 }
 
+/** 当前是否走 COUI 外观线：各 App* 组件据此分派到 COUI 或 Material 实现。 */
 private val isCouiAppearance: Boolean
     @Composable get() = LocalUiMode.current == UiMode.Coui
 
@@ -375,7 +382,7 @@ fun AppSwitchItem(
             icon = leading ?: when {
                 painter != null -> {
                     {
-                        Icon(
+                        CouiKitIcon(
                             painter = painter,
                             contentDescription = null,
                             tint = pageColors.title,
@@ -531,6 +538,7 @@ fun AppDropdownItem(
     val pageColors = CouiPageDefaults.themeColors()
     val dark = CouiTheme.isDark
     val source = remember { MutableInteractionSource() }
+    // 无参锚点按触点定位；传 horizontalMargin 会切到相对控件居中的按钮锚点，菜单不再跟随点击位置
     val anchor = rememberCouiMenuAnchor()
     var expanded by remember { mutableStateOf(false) }
     val hasItems = items.isNotEmpty()
@@ -563,7 +571,7 @@ fun AppDropdownItem(
                 icon = leading ?: when {
                     painter != null -> {
                         {
-                            Icon(
+                            CouiKitIcon(
                                 painter = painter,
                                 contentDescription = null,
                                 tint = pageColors.title,
@@ -689,7 +697,7 @@ private fun CouiIcon(
     height: androidx.compose.ui.unit.Dp = width,
     modifier: Modifier = Modifier,
 ) {
-    androidx.compose.material3.Icon(
+    CouiKitIcon(
         imageVector = vector,
         contentDescription = null,
         tint = tint,

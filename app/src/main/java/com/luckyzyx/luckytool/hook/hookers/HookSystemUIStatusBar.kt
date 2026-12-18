@@ -3,6 +3,8 @@ package com.luckyzyx.luckytool.hook.hookers
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.luckyzyx.luckytool.hook.scopes.systemui.CustomMusicFluidCloudWhitelist
 import com.luckyzyx.luckytool.hook.scopes.systemui.DisableMediaMusicFluidCloudBlacklist
+import com.luckyzyx.luckytool.hook.scopes.systemui.NotificationIconPack
+import com.luckyzyx.luckytool.hook.scopes.systemui.ShowMediaCardInNotificationPanel
 import com.luckyzyx.luckytool.hook.scopes.systemui.StatusBarIconOrder
 import com.luckyzyx.luckytool.hook.statusbar.StatusBarBattery
 import com.luckyzyx.luckytool.hook.statusbar.StatusBarClock
@@ -19,7 +21,12 @@ import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.getOSVersionCode
 import org.luckypray.dexkit.DexKitBridge
 
+/**
+ * 状态栏总入口：在 SystemUI 进程内统一加载状态栏各分组 hooker，并向需要 DexKit 定位的 hooker 传递桥。
+ * @property dexKitBridge 由 HookSystemUI 创建并传入的 DexKit 桥，只在 onHook 内转交
+ */
 class HookSystemUIStatusBar(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
+    /** 读取系统版本与模块开关，逐项加载状态栏、控制中心、通知与图标相关 hooker。 */
     override fun onHook() {
         val osCode = getOSVersionCode
 
@@ -44,6 +51,9 @@ class HookSystemUIStatusBar(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
         //状态栏图标位置排序（始终加载：运行期由 dataChannel 推送新顺序）
         loadHooker(StatusBarIconOrder)
 
+        //通知行内图标跟随桌面图标包（始终加载：运行期由 dataChannel 推送开关）
+        loadHooker(NotificationIconPack)
+
         //状态栏控制中心
         loadHooker(StatusBarControlCenter)
 
@@ -66,6 +76,10 @@ class HookSystemUIStatusBar(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
             }
             if (preferences(ModulePrefs).getBoolean("disable_media_music_fluid_cloud_blacklist", false)) {
                 if (osCode >= 35) loadHooker(DisableMediaMusicFluidCloudBlacklist)
+            }
+            //通知面板显示音乐卡片（仅在 ColorOS 17 上测试）
+            if (preferences(ModulePrefs).getBoolean("show_media_card_in_notification_panel", false)) {
+                if (osCode >= 40) loadHooker(ShowMediaCardInNotificationPanel)
             }
         }
 

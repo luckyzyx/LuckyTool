@@ -35,6 +35,7 @@ import com.luckyzyx.luckytool.utils.getOSVersionCode
  */
 object OplusCameraPage {
 
+    /** 相机页配置：主宿主包 com.oplus.camera，作用域同时含 com.oneplus.camera，两个宿主任一存在即页面可见。 */
     val spec = PageSpec(
         pageKey = "oplus_camera",
         prefsName = ModulePrefs,
@@ -47,6 +48,7 @@ object OplusCameraPage {
 
         // 调试 UI 选项
         group {
+            // 调试 UI 入口只在 ColorOS 30 起提供
             if (getOSVersionCode >= 30) {
                 switch(
                     key = "enable_camera_debug_ui_option",
@@ -54,7 +56,7 @@ object OplusCameraPage {
                     summary = c.getString(R.string.enable_camera_debug_ui_option_summary).trimIndent(),
                 )
             }
-            // 默认打开相册的应用选择（单选一个应用 → AppPickerDialog）
+            // 默认打开相册的应用选择（单选一个应用 → AppPickerDialog）；ColorOS 26 起才有该入口
             if (getOSVersionCode >= 26) {
                 custom(
                     key = "custom_camera_open_gallery_by_default",
@@ -84,6 +86,7 @@ object OplusCameraPage {
                     }
                 }
             }
+            // 夜景长焦与视频变焦轮盘只在 ColorOS 28 起提供
             if (getOSVersionCode >= 28) {
                 switch(
                     key = "enable_camera_night_zoom_30x",
@@ -94,6 +97,7 @@ object OplusCameraPage {
                     title = c.getString(R.string.enable_video_capture_roulette_zoom),
                 )
             }
+            // 闪光灯限制项只在 ColorOS 26 起提供
             if (getOSVersionCode >= 26) {
                 switch(
                     key = "remove_camera_flash_limit",
@@ -107,6 +111,7 @@ object OplusCameraPage {
                 key = "remove_watermark_word_limit",
                 title = c.getString(R.string.remove_watermark_word_limit),
             )
+            // 画框 / 哈苏水印与自定义机型水印依赖 Android 13 起的宿主实现
             if (SDK >= A13) {
                 switch(
                     key = "enable_frame_watermark_style",
@@ -122,6 +127,7 @@ object OplusCameraPage {
                         if (newValue) state.set("enable_frame_watermark_style", false)
                     },
                 )
+                // 真我（RMX）机型的水印由系统自带设置接管，不提供自定义机型水印入口
                 if (!Build.FINGERPRINT.contains("RMX", true)) {
                     editText(
                         key = "custom_model_watermark",
@@ -130,9 +136,10 @@ object OplusCameraPage {
                     )
                 }
             }
-            // 滤镜
+            // 滤镜：通用 / 人像 / 视频滤镜设置依赖 Android 13 起的宿主能力
             if (SDK >= A13) {
                 group(title = c.getString(R.string.CameraFilter)) {
+                    // 滤镜机型限制只在 ColorOS 34 及以上提供
                     if (getOSVersionCode >= 34) {
                         switch(
                             key = "remove_filter_model_limit",
@@ -237,6 +244,7 @@ object OplusCameraPage {
                 }
             }
             // 其他
+            // 10bit 图像支持开关依赖 Android 13 起的宿主能力
             if (SDK >= A13) {
                 group(title = c.getString(R.string.settings_other_preference)) {
                     switch(
@@ -249,10 +257,15 @@ object OplusCameraPage {
         }
     }
 
+    /** 滤镜多选对话框的入参：写回的偏好键、标题、可选滤镜及保存后的附加动作 */
     private data class FilterDialogData(
+        /** 勾选结果写回的 prefs 键 */
         val key: String,
+        /** 对话框标题，取当前滤镜类型对应的文案 */
         val title: String,
+        /** 可勾选的滤镜列表，每项的 isEnable 表示当前是否已启用 */
         val filters: List<CameraFilter>,
+        /** 保存成功后的附加回调，例如勾选大师滤镜时同步打开哈苏水印 */
         val onSaved: (Set<String>) -> Unit = {},
     )
 

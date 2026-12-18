@@ -57,10 +57,12 @@ import com.luckyzyx.luckytool.utils.putString
 
 /** 最近搜索历史的存放位置：只在本机 prefs 里，不参与 hook 侧读取。 */
 private const val SearchHistoryPrefs = OtherPrefs
+/** 搜索历史在偏好中的键名，值为换行分隔的整串。 */
 private const val SearchHistoryKey = "search_history"
+/** 历史最多保留的条数，超出时截断最旧的记录。 */
 private const val SearchHistoryLimit = 8
 
-/** 读取最近搜索历史：按写入顺序保存，越靠前越新。 */
+/** 读取最近搜索历史：按换行拆分、去空去重并截断到 [SearchHistoryLimit]，越靠前越新。 */
 private fun readSearchHistory(context: Context): List<String> =
     context.getString(SearchHistoryPrefs, SearchHistoryKey)
         .split('\n')
@@ -68,7 +70,7 @@ private fun readSearchHistory(context: Context): List<String> =
         .distinct()
         .take(SearchHistoryLimit)
 
-/** 写回最近搜索历史（去重、截断后整串覆盖）。 */
+/** 写回最近搜索历史：过滤空项、去重、截断后以换行拼接整串覆盖写入。 */
 private fun writeSearchHistory(context: Context, terms: List<String>) {
     context.putString(
         SearchHistoryPrefs,
@@ -82,6 +84,9 @@ private fun writeSearchHistory(context: Context, terms: List<String>) {
  *
  * 索引与功能树同一份预取快照（FunctionPageData），进页面即有结果可搜；
  * 输入为空时展示最近搜索历史（点击即填入），命中结果点击后跳转目标页或在本页定位。
+ *
+ * @param isCurrentPage 当前是否处于前台选中页；非选中页不请求输入焦点。
+ * @param onOpen 点击命中项或历史项后的导航回调。
  */
 @Composable
 fun SearchPage(isCurrentPage: Boolean, onOpen: (PageRoute) -> Unit) {
@@ -130,6 +135,7 @@ fun SearchPage(isCurrentPage: Boolean, onOpen: (PageRoute) -> Unit) {
         }
     }
 
+    // 记录一次搜索词：过滤空白，放到历史首位并按去重截断后的结果写回偏好
     val recordHistory: (String) -> Unit = { term ->
         if (term.isNotBlank()) {
             val next = listOf(term) + history.filterNot { it == term }
@@ -290,9 +296,11 @@ fun SearchPage(isCurrentPage: Boolean, onOpen: (PageRoute) -> Unit) {
                         }
                     }
                 } else {
+                    // 索引快照尚未就绪时提示加载中
                     if (entriesNow.isEmpty()) {
                         click(title = searchIndexLoadingText)
                     }
+                    // 索引已加载但没有任何命中时提示无结果
                     if (entriesNow.isNotEmpty() && filteredNow.isEmpty()) {
                         click(title = searchNoResultsText)
                     }

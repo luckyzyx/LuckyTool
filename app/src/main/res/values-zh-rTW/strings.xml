@@ -26,6 +26,8 @@
     <string name="dark_theme_on">總是開啟</string>
 
     <string name="dark_theme_on_amoled">深色（AMOLED 純黑）</string>
+    <string name="dark_theme_deep_black">深色使用純黑（AMOLED）</string>
+    <string name="dark_theme_deep_black_summary">深色模式下背景換成純黑；「跟隨系統」時同樣生效，淺色模式下無影響</string>
     <string name="theme_palette">主題配色</string>
     <string name="theme_palette_summary">主題色、調色風格與色彩規格</string>
     <string name="theme_color_title">主題色</string>
@@ -74,6 +76,30 @@
     <string name="privacy_agreement">隱私協議</string>
     <string name="auto_check_update">自動檢查更新</string>
     <string name="auto_check_update_summary">開啟模組主頁時自動檢查更新</string>
+    <string name="update_settings_title">更新</string>
+    <string name="check_update_now">立即檢測</string>
+    <string name="check_update_last">上次檢測：%s</string>
+    <string name="check_update_never">未檢測過</string>
+    <string name="check_update_latest">已是最新版本</string>
+    <string name="check_update_failed">檢測失敗，請檢查網路</string>
+    <string name="proxy_mode_title">代理模式</string>
+    <string name="proxy_mode_summary">目前：%s</string>
+    <string name="proxy_mode_system">跟隨系統</string>
+    <string name="proxy_mode_off">直連</string>
+    <string name="proxy_mode_manual">手動指定</string>
+    <string name="proxy_type_title">代理類型</string>
+    <string name="proxy_host_title">代理主機</string>
+    <string name="proxy_port_title">代理連接埠</string>
+    <string name="proxy_user_title">代理使用者名稱（選填）</string>
+    <string name="proxy_password_title">代理密碼（選填）</string>
+    <string name="download_sources_title">下載來源</string>
+    <string name="download_sources_summary">%1$s · 共 %2$d 個來源</string>
+    <string name="download_sources_builtin">內建清單</string>
+    <string name="download_sources_remote">遠端清單</string>
+    <string name="download_sources_refresh_done">下載來源已更新</string>
+    <string name="download_sources_refresh_failed">重新整理失敗，仍用目前清單</string>
+    <string name="download_sources_speed_failed">連線失敗</string>
+    <string name="download_sources_fastest">最快：%1$s · %2$d ms</string>
     <string name="enable_biometric_unlock_verification">啟用生物識別解鎖驗證</string>
     <string name="tile_auto_start">允許內建磁貼自啟</string>
     <string name="tile_auto_start_summary">螢幕解鎖後將自動觸發已啟用的磁貼功能\n若觸發失敗，請重啟作用域和檢查Root權限</string>
@@ -161,25 +187,25 @@
     <string name="cancel">取消</string>
     <string name="menu_settings">設定選單</string>
     <string name="restart_scope">重啟作用域</string>
-    <string name="reload_hooker">重載程序Hooker</string>
-    <string name="re_optimize_dex">重新最佳化Dex</string>
+    <string name="reload_hooker">熱重載 Hooker</string>
+    <string name="re_optimize_dex">重新最佳化 Dex</string>
     <string name="need_restart_scope">需要重啟作用域</string>
     <string name="need_restart_system">需要重啟系統</string>
-    <string name="restart_scope_message">確定要重啟除系統框架以外的所有作用域？\n模組不生效時使用！\n請確保已勾選所有對應作用域！</string>
-    <string name="reload_hooker_message">確定要重載所有作用域Hooker？ 模組不生效時使用！</string>
-    <string name="re_optimize_dex_message">重新最佳化所有作用域Dex？</string>
+    <string name="restart_scope_message">確定要重啟除系統框架以外的所有作用域？\n會強制停止這些應用程式，下次啟動時重新注入模組。\n適用於修改作用域勾選或更新模組之後，請確認已勾選所有需要的作用域。</string>
+    <string name="reload_hooker_message">確定要熱重載所有作用域的 Hooker？\n作用域程序會重新載入模組的 hook 程式碼，宿主應用程式不必重啟。\n適用於更新模組後讓新程式碼生效；只會重建 Hooker 實例，已建立的介面和物件狀態不會重置。\n需要框架支援熱重載。</string>
+    <string name="re_optimize_dex_message">確定要重新最佳化所有作用域的 Dex？\n會清除作用域應用程式的 profile 資料並強制重新編譯 Dex。\n適用於系統或模組更新後，部分應用程式（例如系統介面）仍使用舊的編譯產物、模組不生效的情況。\n逐個應用程式重新編譯，耗時較長。</string>
     <string name="re_optimize_dex_completed">最佳化完成，建議重啟作用域或系統</string>
     <string name="re_optimize_dex_failed">最佳化失敗</string>
     <string name="re_optimize_dex_optimizing">最佳化中</string>
     <string name="re_optimize_dex_faile_message">以下App最佳化失敗\n%1$s\n是否重新最佳化？</string>
-    <string name="optimize_dex_after_system_update">系統更新後必須最佳化Dex</string>
-    <string name="optimize_only_this_page_scope">僅最佳化此頁作用域Dex</string>
+    <string name="optimize_dex_after_system_update">系統更新後需要重新最佳化 Dex，否則部分應用程式可能不生效</string>
+    <string name="optimize_only_this_page_scope">僅最佳化此頁作用域 Dex</string>
     <string name="restart_only_this_page_scope">僅重啟此頁作用域</string>
-    <string name="reload_only_this_page_hooker">僅重載此頁Hooker</string>
+    <string name="reload_only_this_page_hooker">僅熱重載此頁 Hooker</string>
     <string name="reboot">重啟系統</string>
     <string name="fast_reboot">快速重啟</string>
     <string name="reboot_message">確定要重啟系統？\n裝置會立即重啟，未儲存的內容會遺失。</string>
-    <string name="fast_reboot_message">確定要快速重啟？\n所有應用程式會被關閉，系統在不開機的情況下重新啟動。</string>
+    <string name="fast_reboot_message">確定要快速重啟？\n只結束 zygote 程序，由系統重新拉起 Android 框架，所有應用程式都會隨之關閉。\n核心不重啟，比重啟系統快。</string>
     <string name="menu_versioninfo">版本資訊</string>
     <string name="back">返回</string>
     <string name="clear">清除</string>
@@ -207,6 +233,7 @@
     <string name="enable_full_brightness_refresh_rate_minimum_one">啟用全亮度刷新率最低為1</string>
     <string name="enable_full_brightness_refresh_rate_minimum_one_summary">部分機型可能會與遊戲助手衝突而導致閃屏</string>
     <string name="disable_long_press_home_key_start_speech_asssist">禁用長按HOME鍵啟動語音助手</string>
+    <string name="disable_vpn_monitor_dialog">禁用VPN弱網監控彈窗</string>
 
     <!-- CorePatch -->
     <string name="ColorOSCorePatchTip">ColorOS官方安裝器需要搭配核心破解使用</string>
@@ -311,6 +338,8 @@
     <string name="remove_notification_pin_number_limit">移除通知置頂數量限制</string>
     <string name="enable_keep_notification_when_app_stop">啟用應用停止時保留通知</string>
     <string name="enable_global_notification_simple_banner_mode">啟用全域性通知簡潔橫幅模式</string>
+    <string name="notification_icon_pack_enabled">通知圖示跟隨圖示包</string>
+    <string name="notification_icon_pack_enabled_summary">使用桌面目前圖示包為該應用程式繪製的圖示；切換圖示包後需重新啟動 System UI</string>
 
     <string name="remove_small_window_reply_whitelist">移除浮窗回覆白名單</string>
     <string name="set_small_window_reply_blacklist">設定浮窗回覆黑名單</string>
@@ -319,6 +348,10 @@
     <string name="disable_music_fluid_cloud_display">禁用音樂流體雲顯示</string>
     <string name="set_custom_music_fluid_cloud_whitelist">設定音樂流體雲白名單</string>
     <string name="disable_media_music_fluid_cloud_blacklist">禁用音樂流體雲黑名單</string>
+    <string name="show_media_card_in_notification_panel">通知面板顯示媒體播放器</string>
+    <string name="show_media_card_in_notification_panel_summary">下拉通知面板時也在頂端顯示鎖定畫面上的媒體播放器</string>
+    <string name="block_dismissing_media_card_when_paused">暫停時也不能滑走媒體播放器</string>
+    <string name="block_dismissing_media_card_when_paused_summary">預設暫停後可以滑走，滑走後鎖定畫面上的播放器也會隱藏，直到再次播放</string>
     <string name="force_enable_media_music_fluid_cloud_ripple">強制啟用媒體音樂流體雲波紋</string>
 
     <!--StatusBarIcon-->
@@ -339,6 +372,8 @@
 
     <string name="StatusBarBluetoothIcon">藍芽圖示</string>
     <string name="hide_icon_when_bluetooth_not_connected">未連線藍芽時隱藏圖示</string>
+    <string name="hide_bluetooth_icon_ignore_wearables">忽略智慧手錶</string>
+    <string name="hide_bluetooth_icon_ignore_wearables_summary">智慧手錶等穿戴裝置不計為已連線裝置</string>
 
     <string name="StatusBarOtherIcon">其他圖示</string>
     <string name="remove_high_performance_mode_icon">移除高效能模式圖示</string>
@@ -564,6 +599,8 @@
     <string name="remove_72hour_password_verification_summary">移除開機後72小時內不使用密碼解鎖的安全限制, 系統重啟生效</string>
     <string name="keep_seen_lock_screen_notifications">鎖定畫面保留已查看的通知</string>
     <string name="keep_seen_lock_screen_notifications_summary">解鎖後再次鎖定時，鎖定畫面仍顯示之前的通知。系統預設只顯示上次鎖定後收到的通知</string>
+    <string name="lock_screen_third_party_widgets">鎖定畫面第三方小工具</string>
+    <string name="lock_screen_third_party_widgets_summary">在原生鎖定畫面小工具選擇器與網格中支援新增第三方 1×1 與 2×1 桌面小工具。需在 LSPosed 中勾選桌布作用域</string>
 
     <!--AlarmClock-->
     <string name="alarmclock_widget_redone_mode">時鐘元件紅一模式</string>
@@ -745,6 +782,8 @@
     <string name="remove_usb_connect_dialog_summary">連線USB後預設選擇檔案傳輸模式</string>
 
     <string name="remove_access_device_log_dialog">移除訪問裝置日誌對話方塊</string>
+    <string name="remove_anti_root_dialog">移除安全警告對話方塊</string>
+    <string name="remove_anti_root_dialog_summary">移除系統攔截破壞行為後彈出的「安全警告」對話方塊</string>
     <string name="run_floating_window_tasks_in_foreground">浮窗貼邊任務前臺執行</string>
     <string name="custom_volume_dialog_background_transparency">自定義音量對話方塊背景透明度</string>
     <string name="reduce_power_menu_display_delay">減少電源選單顯示延遲</string>
@@ -858,6 +897,8 @@
     <string name="force_display_disabled_apps_manager">強制顯示已停用應用管理器</string>
     <string name="auto_unlock_restricted_settings">自動解鎖受限制的設定</string>
     <string name="auto_jump_accessibility_settings">自動跳轉無障礙設定</string>
+    <string name="fix_developer_tile_long_press">修復開發者快速設定長按跳轉</string>
+    <string name="fix_developer_tile_long_press_summary">長按開發人員快速設定開啟對應頁面：無線偵錯開啟無線偵錯頁面，其餘開關開啟開發人員選項並定位到對應項目，而不是只把設定帶到前景</string>
     <string name="auto_unlock_restricted_settings_summary">點選灰色選項時自動解鎖此限制</string>
     <string name="enable_dedicated_ram_for_games">啟用遊戲專屬記憶體</string>
 
@@ -997,6 +1038,9 @@
     <string name="remove_game_voice_changer_whitelist">移除遊戲變聲白名單</string>
     <string name="remove_game_assistant_temperature_detection">移除遊戲助手溫度檢測</string>
     <string name="remove_game_assistant_temperature_detection_summary">主要解決在 X 模式中溫度過高問題</string>
+    <string name="disable_game_volume_bar_takeover">禁用遊戲助手音量條接管</string>
+    <string name="disable_game_volume_bar_takeover_summary">遊戲內按音量鍵回到系統音量條，遊戲助手不再彈出自己的音量面板</string>
+    <string name="enable_game_volume_bar_percent_display">啟用遊戲助手音量條百分比顯示</string>
     <string name="custom_barrage_notification_whitelist">自定義彈幕通知白名單</string>
     <string name="custom_barrage_notification_whitelist_message">在原有白名單的基礎上新增應用</string>
 
@@ -1055,7 +1099,9 @@
     <string name="custom_aon_gesture_video_whitelist">自定義影片手勢白名單</string>
     <string name="custom_aon_gesture_whitelist_tips">填寫需要新增到白名單的包名</string>
     <string name="enable_volume_key_control_flashlight">啟用音量鍵控制手電筒</string>
-    <string name="enable_volume_key_control_flashlight_summary">支援電源鍵關閉手電筒</string>
+    <string name="enable_volume_key_control_flashlight_summary">息屏時長按音量下鍵開啟或關閉手電筒</string>
+    <string name="enable_power_key_turn_off_flashlight">啟用電源鍵關閉手電筒</string>
+    <string name="enable_power_key_turn_off_flashlight_summary">手電筒開啟時按電源鍵即可關閉</string>
 
     <!--FullScreenGestureRelated-->
     <string name="FullScreenGestureRelated">全面屏手勢相關</string>
@@ -1454,6 +1500,7 @@
     <string name="net_host_error">無法找到指定伺服器主機</string>
     <string name="net_connect_timeout_error">連線伺服器超時, %s</string>
     <string name="net_download_error">下載過程發生錯誤</string>
+    <string name="download_verify_failed">安裝包不完整或已損毀，請換一個下載源重試</string>
     <string name="net_no_cache_error">讀取快取失敗</string>
     <string name="net_parse_error">解析資料時發生異常</string>
     <string name="request_failure">請求失敗</string>
@@ -1617,4 +1664,6 @@
     <string name="settings_enable_glass_summary">啟用懸浮底欄的液態玻璃效果</string>
     <string name="allow_third_party_installer">允許第三方安裝程式</string>
     <string name="allow_third_party_installer_summary">依系統預設選擇開啟 APK，允許記住第三方安裝程式</string>
+    <string name="back_during_app_launch_goes_to_app">應用程式開啟動畫期間返回手勢留在應用程式內</string>
+    <string name="back_during_app_launch_goes_to_app_summary">應用程式仍在開啟時，返回手勢在應用程式內返回上一頁，而不是回到主畫面</string>
 </resources>

@@ -72,26 +72,22 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import androidx.compose.ui.zIndex
-import com.itos.coui.layout.CouiPageDefaults
-import com.itos.coui.text.CouiTextKind
-import com.itos.coui.text.Text as CouiText
-import com.itos.coui.theme.CouiTheme
 import com.luckyzyx.luckytool.ui.compose.components.currentUiStyle
-import com.luckyzyx.luckytool.ui.compose.components.coui.CouiTextField
 import com.luckyzyx.luckytool.ui.compose.components.handlerFor
 import com.luckyzyx.luckytool.ui.compose.components.lineLimitsFor
 import com.luckyzyx.luckytool.ui.compose.components.rememberSyncedTextFieldState
 import com.luckyzyx.luckytool.ui.theme.DesignTokens
-import com.luckyzyx.luckytool.ui.theme.LocalUiMode
-import com.luckyzyx.luckytool.ui.theme.UiMode
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
+/** 当前列表所处分组时提供的分段行形状；为 null 时各列表条目退回默认的单卡形状。带内边直的组用它把首行/尾行圆角传给条目。 */
 val LocalListItemShapes = compositionLocalOf<ListItemShapes?> { null }
 
 /** 分段行圆角：每行各自是一张卡片，四角统一 */
 private val SegmentedRadius = DesignTokens.CardRadius
+/** 分段显隐、圆角与行间距过渡弹簧的刚度。 */
 private const val SegmentedSpringStiffness = 800f
+/** 分段过渡弹簧的阻尼比（小于 1，允许轻微回弹，圆角使用处需钳制非负）。 */
 private const val SegmentedSpringDamping = 0.9f
 
 /**
@@ -108,12 +104,15 @@ private const val SegmentedSpringDamping = 0.9f
  * 完全不做插值。
  */
 internal class StaticShape(private val delegate: Shape) : Shape {
+    /** 直接把绘制委托给内部形状，不插入任何过渡插值。 */
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
         delegate.createOutline(size, layoutDirection, density)
 
+    /** 仅当是同一内部形状的包装时才相等，保证组合期间形状变化能被正确识别。 */
     override fun equals(other: Any?): Boolean =
         this === other || (other is StaticShape && delegate == other.delegate)
 
+    /** 与 delegate 保持一致的哈希值。 */
     override fun hashCode(): Int = delegate.hashCode()
 }
 
@@ -130,6 +129,7 @@ internal fun ListItemShapes.withoutShapeAnimation(shapeOverride: Shape = shape):
     )
 }
 
+/** 标记分段分组 DSL 的作用域，限制嵌套调用时只能看到当前分组的成员。 */
 @DslMarker
 annotation class MaterialGroupDsl
 
@@ -168,19 +168,32 @@ private fun defaultSegmentedShape(index: Int, count: Int): ListItemShapes {
     return base.withoutShapeAnimation(shape)
 }
 
+/**
+ * 分段分组 DSL 的接收者：按调用顺序收集每个条目的 key、可见性与内容，
+ * 由 [MaterialGroup] 读取后统一做显隐与圆角过渡。
+ */
 @MaterialGroupDsl
 class MaterialGroupScope {
+    /** 分组内一个条目：key 用于稳定组合身份，visible 驱动显隐动画，content 是条目内容。 */
     internal data class Entry(
+        /** 组合键，缺省时用条目在列表中的下标。 */
         val key: Any?,
+        /** 是否显示，隐去时内容高度与透明度过渡到 0。 */
         val visible: Boolean,
+        /** 条目内容，通常是一个分段列表项。 */
         val content: @Composable () -> Unit,
     )
 
+    /** 按声明顺序累积的条目列表。 */
     internal val entries = mutableListOf<Entry>()
 
+    /** 追加一个分段条目；未提供 key 时用当前条目数作为稳定键。 */
     fun item(
+        /** 组合键，缺省取当前条目数；增删顺序变化时显式提供可避免状态错位。 */
         key: Any? = null,
+        /** 是否显示该条目，切换时带高度与圆角过渡。 */
         visible: Boolean = true,
+        /** 条目内容。 */
         content: @Composable () -> Unit,
     ) {
         entries.add(Entry(key ?: entries.size, visible, content))
@@ -261,6 +274,7 @@ fun MaterialGroup(
                                     val progress = progresses[index].value.coerceAtLeast(0f)
                                     clip = true
                                     this.shape = object : Shape {
+                                        /** 按显隐进度裁出可见高度，从底部逐帧收放。 */
                                         override fun createOutline(
                                             size: Size,
                                             layoutDirection: LayoutDirection,
@@ -312,9 +326,12 @@ fun MaterialItem(
     }
 }
 
+/** 分段列表的容器：提供当前分组的形状与 surfaceBright 底色，内部纵向排列各条目。 */
 @Composable
 fun MaterialItemContainer(
+    /** 外部修饰链。 */
     modifier: Modifier = Modifier,
+    /** 容器内容，通常放置一个或多个分段列表项。 */
     content: @Composable () -> Unit,
 ) {
     val shapes = LocalListItemShapes.current ?: ListItemDefaults.segmentedShapes(0, 1).withoutShapeAnimation()
@@ -329,18 +346,25 @@ fun MaterialItemContainer(
     }
 }
 
+/** 分段列表项：使用当前分组的静态形状包裹 material3 分段条目，缺少分组形状时退回单卡默认形状。 */
 @Composable
 fun MaterialListItem(
+    /** 外部修饰链。 */
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     enabled: Boolean = true,
     colors: ListItemColors = materialGroupColors(),
     interactionSource: MutableInteractionSource? = null,
+    /** 主标题内容。 */
     headlineContent: @Composable () -> Unit,
+    /** 标题上方的小字（overline）。 */
     overlineContent: @Composable (() -> Unit)? = null,
+    /** 主标题下方的辅助说明。 */
     supportingContent: @Composable (() -> Unit)? = null,
+    /** 头部图标或前缀内容。 */
     leadingContent: @Composable (() -> Unit)? = null,
+    /** 尾部内容，如开关、箭头或当前值。 */
     trailingContent: @Composable (() -> Unit)? = null,
 ) {
     M3SegmentedListItem(
@@ -536,17 +560,7 @@ fun MaterialTextField(
     onTextLayout: (TextLayoutResult) -> Unit = {},
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     cursorBrush: Brush = SolidColor(colorScheme.primary),
-    // 缺省占位文案跟随当前线：COUI 线取 COUI 字号与 onSurfaceVariant 字色，Material 线保持原样
-    placeholder: @Composable (() -> Unit)? = {
-        when (LocalUiMode.current) {
-            UiMode.Material -> Text("-")
-            UiMode.Coui -> CouiText(
-                text = "-",
-                kind = CouiTextKind.ItemSummary,
-                color = CouiTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    },
+    placeholder: @Composable (() -> Unit)? = { Text("-") },
     leadingContent: @Composable (() -> Unit)? = null,
     trailingContent: @Composable (() -> Unit)? = null,
     supportingContent: @Composable (() -> Unit)? = null,
@@ -554,59 +568,38 @@ fun MaterialTextField(
     // 外部可注入焦点请求器（如搜索页进入即自动聚焦）；缺省内部自持，行为与原来一致
     focusRequester: FocusRequester = remember { FocusRequester() },
 ) {
-    when (LocalUiMode.current) {
-        UiMode.Material -> MaterialTextRow(
-            modifier = modifier,
-            label = label,
-            value = value,
-            onValueChange = onValueChange,
-            enabled = enabled,
-            readOnly = readOnly,
-            colors = colors,
-            textStyle = textStyle,
-            keyboardOptions = keyboardOptions,
-            keyboardActions = keyboardActions,
-            singleLine = singleLine,
-            maxLines = maxLines,
-            minLines = minLines,
-            onTextLayout = onTextLayout,
-            interactionSource = interactionSource,
-            cursorBrush = cursorBrush,
-            placeholder = placeholder,
-            leadingContent = leadingContent,
-            trailingContent = trailingContent,
-            supportingContent = supportingContent,
-            isError = isError,
-            focusRequester = focusRequester,
-        )
-
-        UiMode.Coui -> CouiTextRow(
-            modifier = modifier,
-            label = label,
-            value = value,
-            onValueChange = onValueChange,
-            enabled = enabled,
-            readOnly = readOnly,
-            keyboardOptions = keyboardOptions,
-            keyboardActions = keyboardActions,
-            singleLine = singleLine,
-            maxLines = maxLines,
-            interactionSource = interactionSource,
-            placeholder = placeholder,
-            leadingContent = leadingContent,
-            trailingContent = trailingContent,
-            supportingContent = supportingContent,
-            isError = isError,
-            focusRequester = focusRequester,
-        )
-    }
+    MaterialTextRow(
+        modifier = modifier,
+        label = label,
+        value = value,
+        onValueChange = onValueChange,
+        enabled = enabled,
+        readOnly = readOnly,
+        colors = colors,
+        textStyle = textStyle,
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
+        singleLine = singleLine,
+        maxLines = maxLines,
+        minLines = minLines,
+        onTextLayout = onTextLayout,
+        interactionSource = interactionSource,
+        cursorBrush = cursorBrush,
+        placeholder = placeholder,
+        leadingContent = leadingContent,
+        trailingContent = trailingContent,
+        supportingContent = supportingContent,
+        isError = isError,
+        focusRequester = focusRequester,
+    )
 }
 
 /**
  * Material 线的文本输入行：整行是 material3 的分段条目，条目本身给出卡片底色与点击聚焦；
  * 内部用 [BasicTextField] 承载输入，占位文案只在输入为空时画在输入层下面。
  *
- * 只在 Material 线调用；[CouiTextRow] 是 COUI 线的对应实现。
+ * 只有 Material 线用到；COUI 线的输入框走库的下划线输入行（[com.itos.coui.textfield.UnderlinedTextField]，
+ * 由 components/coui/CouiTextField.kt 包装），与这里的分段条目不是一套绘制。
  */
 @Composable
 private fun MaterialTextRow(
@@ -697,112 +690,4 @@ private fun MaterialTextRow(
             }
         }
     )
-}
-
-/**
- * COUI 线的文本输入行。
- *
- * 内容直接铺在调用方的分组卡片里：COUI 线由外层卡片统一上卡片底色与圆角，
- * 这里再画一层会叠出双层圆角，所以只补 COUI 的行内缩。
- *
- * 与 Material 行的差异：
- * - 输入框用 [CouiTextField]，自带描边、胶囊形状与 48dp 最小高度；
- * - COUI 没有 error 配色角色，[isError] 用 onSurface 满强度表达（标题与描边一起变）；
- * - [readOnly] 直接转给 CouiTextField 的只读态；minLines、onTextLayout 是 Material 行专有的
- *   排版细节，COUI 行不参与（CouiTextField 只按 singleLine / maxLines 决定行数）。
- */
-@Composable
-private fun CouiTextRow(
-    modifier: Modifier,
-    label: String,
-    value: String,
-    onValueChange: (String) -> Unit,
-    enabled: Boolean,
-    readOnly: Boolean,
-    keyboardOptions: KeyboardOptions,
-    keyboardActions: KeyboardActions,
-    singleLine: Boolean,
-    maxLines: Int,
-    interactionSource: MutableInteractionSource,
-    placeholder: @Composable (() -> Unit)?,
-    leadingContent: @Composable (() -> Unit)?,
-    trailingContent: @Composable (() -> Unit)?,
-    supportingContent: @Composable (() -> Unit)?,
-    isError: Boolean,
-    focusRequester: FocusRequester,
-) {
-    val colors = CouiTheme.colorScheme
-    val bringIntoViewRequester = remember { BringIntoViewRequester() }
-    val coroutineScope = rememberCoroutineScope()
-
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .bringIntoViewRequester(bringIntoViewRequester)
-            // 焦点落在内部输入框上，容器只观察「子树拿到焦点」并把它滚进可视区
-            .onFocusChanged {
-                if (it.hasFocus) {
-                    coroutineScope.launch { bringIntoViewRequester.bringIntoView() }
-                }
-            }
-            .padding(
-                horizontal = CouiPageDefaults.rowPadding,
-                vertical = CouiPageDefaults.contentPadding,
-            ),
-    ) {
-        if (label.isNotEmpty()) {
-            CouiText(
-                text = label,
-                kind = CouiTextKind.ItemSummary,
-                color = if (isError) colors.onSurface else colors.onSurfaceVariant,
-                modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
-                maxLines = 1,
-            )
-        }
-        Box(modifier = Modifier.fillMaxWidth()) {
-            CouiTextField(
-                value = value,
-                onValueChange = onValueChange,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .focusRequester(focusRequester),
-                enabled = enabled,
-                readOnly = readOnly,
-                isError = isError,
-                singleLine = singleLine,
-                maxLines = maxLines,
-                keyboardOptions = keyboardOptions,
-                keyboardActions = keyboardActions,
-                leadingIcon = leadingContent,
-                trailingIcon = trailingContent,
-                interactionSource = interactionSource,
-            )
-            // 调用方给的是组合项，CouiTextField 的占位文案只收字符串：
-            // 按输入框内边距（水平 16dp + 前后图标槽各 32dp）把组合项叠在同一位置。
-            // 空值时输入层没有字形，叠上去不遮内容；这层 Box 不消费触摸，点击照常落到输入框。
-            if (value.isEmpty() && placeholder != null) {
-                CompositionLocalProvider(
-                    // 调用方可能传裸 material3 Text，进 COUI 行前先把它默认取的 contentColor 换成 COUI 次级字色
-                    LocalContentColor provides colors.onSurfaceVariant,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .padding(
-                                start = if (leadingContent != null) 48.dp else 16.dp,
-                                end = if (trailingContent != null) 48.dp else 16.dp,
-                            ),
-                        contentAlignment = Alignment.CenterStart,
-                    ) {
-                        placeholder()
-                    }
-                }
-            }
-        }
-        if (supportingContent != null) {
-            Box(modifier = Modifier.padding(start = 4.dp, top = 4.dp)) {
-                supportingContent()
-            }
-        }
-    }
 }

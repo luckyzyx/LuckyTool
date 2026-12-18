@@ -16,15 +16,21 @@ import top.yukonga.miuix.kmp.blur.Backdrop
  */
 @Stable
 internal class CombinedBackdrop(
+    /** 底层采样源，最先绘制。 */
     val first: Backdrop,
+    /** 叠加在 first 之上的高亮/着色层。 */
     val second: Backdrop,
 ) : Backdrop {
 
+    /** 任一子层依赖坐标时整体就依赖坐标，采样前需要先定位节点。 */
     override val isCoordinatesDependent: Boolean = first.isCoordinatesDependent || second.isCoordinatesDependent
 
+    /** 水平偏移余量沿用底层采样源。 */
     override val offsetResidualX: Float get() = first.offsetResidualX
+    /** 垂直偏移余量沿用底层采样源。 */
     override val offsetResidualY: Float get() = first.offsetResidualY
 
+    /** 先绘制 first 再绘制 second，两者共用同一坐标与图层参数，合成结果作为一次采样源。 */
     override fun DrawScope.drawBackdrop(
         density: Density,
         coordinates: LayoutCoordinates?,

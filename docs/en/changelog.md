@@ -53,6 +53,13 @@ Entries for versions before `1.3.5_beta` are currently only available in the
 - Center the date and clock at the top of the separated notification center C17
 - COUI contour glow switch in the theme settings (on by default)
 - Keep seen notifications on the lock screen C16+ (@oenderg)
+- Remove the security warning dialog (oplus_secure_guard interception prompt) C17
+- Disable the VPN weak network monitor dialog C17
+- Notification row icons follow the desktop icon pack C17
+- Configurable download sources: a built-in list overridden by a remote list, with a per-source speed test
+- Built-in network proxy (follow system / direct / manual, HTTP and SOCKS5 authentication)
+- New "Update" section in Settings: check for updates on demand
+- Hide floating windows in recent tasks C14+
 
 #### Optimized
 
@@ -61,6 +68,7 @@ Entries for versions before `1.3.5_beta` are currently only available in the
 - Redesigned the single-choice, multi-choice and action-list dialogs
 - Redesigned the app picker dialog
 - Redesigned the remote ADB debug dialog
+- The restart menu is now a COUI popup menu, with its entries split into system / dex / hot-reload sections separated by dividers
 - Clarified the descriptions of the "app clone limit" options
 - Function page data is preloaded in the background at app start
 - Colored badges for the "XX-related" category rows on the function page (COUI UI style only)
@@ -69,6 +77,9 @@ Entries for versions before `1.3.5_beta` are currently only available in the
 - Reworked keep-alive for docked floating windows, restored on ColorOS 15+ (ColorOS 14 uses the SystemUI path)
 - The reverse toggle in the sort panel now sits in the title row, so long translations no longer push it off screen
 - Donation list sorting and searching reuse the decoded data instead of re-reading the file
+- Split the dark mode choice into light / dark / follow-system plus a separate pure-black (AMOLED) switch, so following the system can use pure black too
+- Update check now parses the release with a cache: only uploaded APK assets, verified by SHA-256, falling back to the cached release silently on failure
+- Update dialogs follow the COUI style, download sources are chosen from a popup menu, and the download progress is drawn on the "Update now" button
 
 #### Fixed
 
@@ -105,6 +116,8 @@ Entries for versions before `1.3.5_beta` are currently only available in the
 - Fixed "How many apps can be cloned" reading the preference key of "The number of clones a single application can have"
 - Fixed the game assistant background hang-up not working V10.44.6
 - Fixed the status bar clock custom format field refusing line breaks and showing a single line only
+- Fixed developer tile long-press: Wireless debugging opens its page, and the other developer tiles open Developer options scrolled to the matching entry
+- Fixed the input dialog crashing when tapping the clear button in COUI style (the library requires a non-empty accessibility description)
 
 #### Adapted
 

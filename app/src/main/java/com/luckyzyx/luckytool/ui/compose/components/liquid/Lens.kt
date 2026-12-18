@@ -88,6 +88,7 @@ private fun BackdropEffectScope.roundedRectCornerRadii(): FloatArray? {
     )
 }
 
+/** 圆角矩形 SDF 与梯度计算的公共 GLSL 片段，供两种折射着色器拼接。 */
 private const val ROUNDED_RECT_SDF = """
 float radiusAt(float2 coord, float4 radii) {
     if (coord.x >= 0.0) {
@@ -117,6 +118,7 @@ float2 gradSdRoundedRect(float2 coord, float2 halfSize, float radius) {
 }
 """
 
+/** 无色散的圆角矩形折射着色器：按边缘距离与梯度偏移采样源内容，开启 depthEffect 时叠加向心分量。 */
 private const val ROUNDED_RECT_REFRACTION_SHADER = """
 uniform shader content;
 
@@ -153,6 +155,7 @@ half4 main(float2 coord) {
 }
 """
 
+/** 带色散的圆角矩形折射着色器：在折射坐标两侧按 7 段偏移分别采样并加权，形成边缘彩虹光晕。 */
 private const val ROUNDED_RECT_REFRACTION_WITH_DISPERSION_SHADER = """
 uniform shader content;
 

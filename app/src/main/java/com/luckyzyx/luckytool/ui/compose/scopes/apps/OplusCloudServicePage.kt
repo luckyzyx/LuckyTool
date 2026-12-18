@@ -9,6 +9,7 @@ import com.luckyzyx.luckytool.utils.ModulePrefs
  */
 object OplusCloudServicePage {
 
+    /** 云服务页配置：宿主包 com.heytap.cloud 及单包作用域，声明解除网络限速与关闭强制备份应用列表开关。 */
     val spec = PageSpec(
         pageKey = "oplus_cloud_service",
         prefsName = ModulePrefs,

@@ -18,8 +18,13 @@ import com.luckyzyx.luckytool.hook.scopes.metis.MetisTextIntentHook
  */
 object HookMetis : YukiBaseHooker() {
 
+    /**
+     * 按加载回调提供的进程名过滤目标子进程，并在卡片重定向总开关开启时装载 [MetisTextIntentHook]。
+     * 取不到进程名时保守装载并记 warn，避免因系统隐藏进程名导致功能整体失效。
+     */
     override fun onHook() {
         val process = runCatching { processName }.getOrNull().orEmpty()
+        // 进程名不可得时保守装载；目标类只存在于 :text_intent 子进程，其余进程直接跳过
         if (process.isEmpty()) {
             MetisLog.warn("onHook", "无法确认当前进程名，保守装载")
         } else if (!process.endsWith(MetisPolicy.TARGET_PROCESS_SUFFIX)) {
@@ -27,6 +32,7 @@ object HookMetis : YukiBaseHooker() {
             return
         }
 
+        // 总开关在装载时只读一次，修改后需重启目标进程生效
         if (!MetisSettings.redirectEnabled(this)) {
             MetisLog.info("onHook", "process=$process 未启用卡片重定向，跳过装载")
             return

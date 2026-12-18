@@ -28,6 +28,10 @@ import com.luckyzyx.luckytool.utils.getOSVersionCode
  */
 object AodRelatedPage {
 
+    /**
+     * 页面声明：注册键 aod，宿主为 com.android.systemui，作用域覆盖 systemui、aod 与 uiengine；
+     * 仅 Android 13 及以上且安装 com.oplus.aod 时展示，DSL 按 Android SDK 与 OS 版本筛选条目。
+     */
     val spec = PageSpec(
         pageKey = "aod",
         prefsName = ModulePrefs,
@@ -45,12 +49,14 @@ object AodRelatedPage {
                 key = "remove_aod_music_whitelist",
                 title = c.getString(R.string.remove_aod_music_whitelist),
             )
+            // 通知图标白名单移除只在 Android 13 提供
             if (SDK == A13) {
                 switch(
                     key = "remove_aod_notification_icon_whitelist",
                     title = c.getString(R.string.remove_aod_notification_icon_whitelist),
                 )
             }
+            // 通知图标样式选择要求 Android 13 及以上
             if (SDK >= A13) {
                 list(
                     key = "set_aod_notification_icon_style",
@@ -61,6 +67,7 @@ object AodRelatedPage {
                     summary = c.getString(R.string.current_mode) + ": %s",
                 )
             }
+            // 息屏音乐播放支持只面向 OS 26~33
             if (osCode in 26..33) {
                 switch(
                     key = "force_enable_screen_off_music_support",
@@ -68,6 +75,7 @@ object AodRelatedPage {
                     summary = c.getString(R.string.force_enable_screen_off_music_support_summary),
                 )
             }
+            // 隐藏全景息屏状态栏只在 OS 37 及以上提供
             if (osCode >= 37) {
                 switch(
                     key = "hide_panoramic_aod_status_bar",
@@ -76,6 +84,7 @@ object AodRelatedPage {
                 )
             }
             // 随机一言
+            // 随机一言与字体样式只在 OS 26 及以上提供
             if (osCode >= 26) {
                 group(title = c.getString(R.string.AodRandomText)) {
                     list(
@@ -90,6 +99,7 @@ object AodRelatedPage {
                             c.getString(R.string.set_random_text_display_mode_tips2)
                         ),
                     )
+                    // 取值 "1" 走本地文件选择，取值 "2" 改为接口文本输入
                     when (state.getString("set_random_text_display_mode", "0")) {
                         "1" -> {
                             val fileTitle = c.getString(R.string.custom_random_text_file)
@@ -103,6 +113,7 @@ object AodRelatedPage {
                                 val pickFile = rememberLauncherForActivityResult(
                                     ActivityResultContracts.GetContent()
                                 ) { uri ->
+                                    // 取消选择或解析不到文档路径时保持原值，不写入空路径
                                     if (uri != null && activity != null) {
                                         FileUtils.getDocumentPath(activity, uri)?.let { p ->
                                             // 走 state.set 而非裸 SP 写入：revision 前进让构建 lambda 重跑，
@@ -141,6 +152,7 @@ object AodRelatedPage {
                         default = "0",
                         summary = c.getString(R.string.current_mode) + ": %s",
                     )
+                    // 选择非默认字体样式时才展示应用字体开关
                     if (state.getString("set_aod_typeface_mode", "0") != "0") {
                         switch(
                             key = "apply_aod_clock_typeface",

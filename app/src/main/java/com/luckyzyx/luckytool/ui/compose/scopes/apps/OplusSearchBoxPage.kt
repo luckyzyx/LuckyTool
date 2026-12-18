@@ -9,6 +9,7 @@ import com.luckyzyx.luckytool.utils.ModulePrefs
  */
 object OplusSearchBoxPage {
 
+    /** 页面声明：注册键 oplus_search_box，宿主与作用域为 com.heytap.quicksearchbox，内容为推荐卡片、未安装应用建议与本地搜索页签开关。 */
     val spec = PageSpec(
         pageKey = "oplus_search_box",
         prefsName = ModulePrefs,

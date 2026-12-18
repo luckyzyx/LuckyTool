@@ -9,12 +9,19 @@ import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
+import com.highcapable.yukihookapi.hook.log.YLog
 import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.getOSVersionCode
 import org.luckypray.dexkit.DexKitBridge
 
+/**
+ * 桌面行列数自定义入口，按系统版本选择对应版本的实现。
+ * 在桌面进程加载时创建，持有本次定位所需的 DexKit 桥；高版本走结构定位，旧版本走固定类名。
+ * @property dexKitBridge 只在 [onHook] 阶段用于定位混淆类与方法的 DexKit 桥，回调内不再访问。
+ */
 class LauncherLayoutRowColume(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
+    /** 根据系统版本分发到对应的行列数实现，C17（osCode >= 40）起改用 DexKit 定位，更早版本走固定类名。 */
     override fun onHook() {
         val osCode = getOSVersionCode
         if (osCode >= 40) loadHooker(LayoutRowColume(dexKitBridge))
@@ -22,7 +29,13 @@ class LauncherLayoutRowColume(val dexKitBridge: DexKitBridge) : YukiBaseHooker()
         else loadHooker(LayoutRowColumeV15)
     }
 
+    /**
+     * ColorOS 17（系统版本码 40）及以上的行列数实现。
+     * 通过 DexKit 定位 UiConfig 与 IconFallenUtils，放开行列组合并改写设备配置回落出的网格选项。
+     * @property dexKitBridge 用于定位混淆类与方法的 DexKit 桥。
+     */
     class LayoutRowColume(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
+        /** 读取用户配置的行列上限，定位 UiConfig 与 IconFallenUtils 并注册对应 hook。 */
         override fun onHook() {
             val maxRows = preferences(ModulePrefs).getInt("launcher_layout_max_rows", 6)
             val maxColumns = preferences(ModulePrefs).getInt("launcher_layout_max_columns", 4)
@@ -31,15 +44,16 @@ class LauncherLayoutRowColume(val dexKitBridge: DexKitBridge) : YukiBaseHooker()
             //isSupportLayout(II)Z 校验行列数组合, getSupportLayout() 返回支持的组合列表
             var uiConfigList = dexKitBridge.findClass {
                 matcher { source("UiConfig.java") }
-            }
+            }.apply { checkDataList("LauncherLayoutRowColume UiConfig source", onlyOne = false) }
             if (uiConfigList.isNullOrEmpty()) {
                 uiConfigList = dexKitBridge.findClass {
                     matcher { usingStrings("isUseSmallLayout") }
-                }
+                }.apply { checkDataList("LauncherLayoutRowColume UiConfig fallback", onlyOne = false) }
             }
-            val uiConfig = uiConfigList.apply {
-                checkDataList("LauncherLayoutRowColume UiConfig")
-            }.singleOrNull() ?: return
+            val uiConfig = uiConfigList.singleOrNull() ?: run {
+                YLog.debug("LauncherLayoutRowColume -> 未找到 UiConfig，跳过")
+                return
+            }
             //同类中 static + 无参返回 ArrayList 的方法有多个, 只有被行列校验方法 (II)Z 调用的那个是 getSupportLayout()
             //调用方钉死到本类而不是弹窗适配器: 适配器那类调用方同样依赖 .source, 新版本一样会断
             val supportLayout = uiConfig.findMethod {
@@ -111,7 +125,10 @@ class LauncherLayoutRowColume(val dexKitBridge: DexKitBridge) : YukiBaseHooker()
                     //选项实际是 OplusDisplayOption, grid 字段声明在父类 DisplayOption 上
                     val gridOption = option.asResolver()
                         .firstFieldOrNull { name = "grid"; superclass() }?.get<Any>()
-                        ?: return@after
+                        ?: run {
+                            YLog.debug("LauncherLayoutRowColume -> 网格选项缺少 grid 字段，跳过")
+                            return@after
+                        }
                     //官方已存在该组合时不处理, 只改写回落出来的那个选项
                     val currentName = gridOption.asResolver()
                         .firstFieldOrNull { name = "name"; type = String::class }?.get<String>()
@@ -170,7 +187,12 @@ class LauncherLayoutRowColume(val dexKitBridge: DexKitBridge) : YukiBaseHooker()
         }
     }
 
+    /**
+     * ColorOS 16（系统版本码 37 至 39）的行列数实现。
+     * 宿主类名为 com.android.launcher.UiConfig，使用固定类名拦截行列校验与网格列表生成。
+     */
     object LayoutRowColumeV16 : YukiBaseHooker() {
+        /** 拦截 UiConfig 的支持校验并返回自定义行列组合，同时限制 IconFallenUtils 的计算列数不超过 4。 */
         override fun onHook() {
             val maxRows = preferences(ModulePrefs).getInt("launcher_layout_max_rows", 6)
             val maxColumns = preferences(ModulePrefs).getInt("launcher_layout_max_columns", 4)
@@ -206,7 +228,12 @@ class LauncherLayoutRowColume(val dexKitBridge: DexKitBridge) : YukiBaseHooker()
         }
     }
 
+    /**
+     * ColorOS 15 及更早（系统版本码低于 37）的行列数实现。
+     * 放开 UiConfig 的行列校验，并在切换栏布局配置初始化前改写其最小/最大行列数组。
+     */
     object LayoutRowColumeV15 : YukiBaseHooker() {
+        /** 拦截 UiConfig 校验并改写 ToggleBarLayoutAdapter 的布局上下限，随后生成全部组合。 */
         override fun onHook() {
             //Source UiConfig
             "com.android.launcher.UiConfig".toClass().resolve().apply {
@@ -219,14 +246,16 @@ class LauncherLayoutRowColume(val dexKitBridge: DexKitBridge) : YukiBaseHooker()
                 .apply {
                     firstMethod { name = "initToggleBarLayoutConfigs" }.hook {
                         before {
-                            firstField {
+                            firstFieldOrNull {
                                 name = "MIN_MAX_COLUMN"
                                 type = ArrayClass(Int::class)
-                            }.get<IntArray>()?.set(1, maxColumns)
-                            firstField {
+                            }?.get<IntArray>()?.set(1, maxColumns)
+                                ?: YLog.debug("LauncherLayoutRowColume -> 缺少 MIN_MAX_COLUMN 字段，跳过列上限改写")
+                            firstFieldOrNull {
                                 name = "MIN_MAX_ROW"
                                 type = ArrayClass(Int::class)
-                            }.get<IntArray>()?.set(1, maxRows)
+                            }?.get<IntArray>()?.set(1, maxRows)
+                                ?: YLog.debug("LauncherLayoutRowColume -> 缺少 MIN_MAX_ROW 字段，跳过行上限改写")
                         }
                     }
                 }

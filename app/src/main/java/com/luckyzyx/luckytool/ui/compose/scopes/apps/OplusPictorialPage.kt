@@ -9,6 +9,7 @@ import com.luckyzyx.luckytool.utils.ModulePrefs
  */
 object OplusPictorialPage {
 
+    /** 页面声明：注册键 oplus_pictorial，宿主与作用域为 com.heytap.pictorial，开启重启作用域菜单；内容为图片与视频保存水印开关。 */
     val spec = PageSpec(
         pageKey = "oplus_pictorial",
         prefsName = ModulePrefs,

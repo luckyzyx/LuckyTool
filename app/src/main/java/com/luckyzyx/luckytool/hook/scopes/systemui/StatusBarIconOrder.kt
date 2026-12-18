@@ -10,9 +10,10 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.condition.type.Modifiers
+import com.highcapable.kavaref.extension.VariousClass
 import com.highcapable.kavaref.resolver.MethodResolver
 import com.highcapable.yukihookapi.extension.kavaref.hook
-import com.highcapable.yukihookapi.extension.kavaref.toClassOrNull
+import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 import com.highcapable.yukihookapi.hook.log.YLog
 import com.luckyzyx.luckytool.utils.ModulePrefs
@@ -109,6 +110,7 @@ object StatusBarIconOrder : YukiBaseHooker() {
         "com.android.systemui.statusbar.phone.ui.StatusBarIconList",
         "com.android.systemui.statusbar.phone.StatusBarIconList",
     )
+    /** StatusBarIconControllerImpl 的两代类名（A15+ 移到 phone.ui 包），用于监听实例创建 */
     private val iconControllerClassNames = arrayOf(
         "com.android.systemui.statusbar.phone.ui.StatusBarIconControllerImpl",
         "com.android.systemui.statusbar.phone.StatusBarIconControllerImpl",
@@ -134,8 +136,11 @@ object StatusBarIconOrder : YukiBaseHooker() {
     private var defaultOrder: List<String> = emptyList()
 
     // StatusBarIconList / StatusBarIconControllerImpl / PhoneStatusBarView 与 SystemUI 进程同生命周期，强引用不会泄漏
+    /** 宿主的 StatusBarIconList 实例，图标顺序的唯一来源；构造时捕获，晚加载由 [ensureIconList] 兜底 */
     private var iconList: Any? = null
+    /** 宿主的 StatusBarIconControllerImpl 实例，用于触发图标列表重建 */
     private var iconController: Any? = null
+    /** 状态栏根布局（PhoneStatusBarView），onFinishInflate 之后才能找到各容器与锚点 */
     private var statusBarView: View? = null
 
     /** 状态栏自己的 `statusIcons` 容器（用于分辨哪个 IconManager 属于状态栏） */
@@ -204,6 +209,10 @@ object StatusBarIconOrder : YukiBaseHooker() {
             }
     }
 
+    /**
+     * 装载入口：读取开关与已保存的左右区顺序，安装图标列表、控制器、图标管理器与状态栏根布局四处 hook，
+     * 并监听两个顺序键的运行期推送。关闭总开关时不安装任何 hook。
+     */
     override fun onHook() {
         // 需要重启作用域才会装载/卸载本 hooker
         if (!preferences(ModulePrefs).getBoolean(ENABLE_KEY, false)) return
@@ -222,19 +231,31 @@ object StatusBarIconOrder : YukiBaseHooker() {
         hookStatusBarView()
         // 重排 + refreshStatusBarIconList 都要在主线程做
         dataChannel.wait<String>(RIGHT_KEY) { value ->
-            val orders = normalizeOrders(leftOrder, parseOrder(value), PushSide.RIGHT)
-            leftOrder = orders.first
-            rightOrder = orders.second
-            Handler(Looper.getMainLooper()).post { applyZones(refresh = true) }
+            // 运行期数据回调内异常只记日志并保持原顺序，不能逃逸到宿主
+            runCatching {
+                val orders = normalizeOrders(leftOrder, parseOrder(value), PushSide.RIGHT)
+                leftOrder = orders.first
+                rightOrder = orders.second
+                Handler(Looper.getMainLooper()).post {
+                    runCatching { applyZones(refresh = true) }
+                        .onFailure { YLog.debug("StatusBarIconOrder: right apply failed -> $it") }
+                }
+            }.onFailure { YLog.debug("StatusBarIconOrder: right order update failed -> $it") }
         }
         dataChannel.wait<String>(LEFT_KEY) { value ->
-            val orders = normalizeOrders(parseOrder(value), rightOrder, PushSide.LEFT)
-            leftOrder = orders.first
-            rightOrder = orders.second
-            Handler(Looper.getMainLooper()).post { applyZones(refresh = true) }
+            runCatching {
+                val orders = normalizeOrders(parseOrder(value), rightOrder, PushSide.LEFT)
+                leftOrder = orders.first
+                rightOrder = orders.second
+                Handler(Looper.getMainLooper()).post {
+                    runCatching { applyZones(refresh = true) }
+                        .onFailure { YLog.debug("StatusBarIconOrder: left apply failed -> $it") }
+                }
+            }.onFailure { YLog.debug("StatusBarIconOrder: left order update failed -> $it") }
         }
     }
 
+    /** hook StatusBarIconList 构造器，捕获实例、记录宿主默认顺序并套用已保存的左右区顺序。 */
     private fun hookIconList() {
         val clazz = classOrNull(*iconListClassNames) ?: return
         clazz.resolve().apply {
@@ -243,12 +264,15 @@ object StatusBarIconOrder : YukiBaseHooker() {
                     val list = instance
                     iconList = list
                     defaultOrder = namesOf(list)
-                    applyOrder(list, refresh = false)
+                    // 构造后立即重排槽位；异常只记日志，不能让 SystemUI 崩溃
+                    runCatching { applyOrder(list, refresh = false) }
+                        .onFailure { YLog.debug("StatusBarIconOrder: init applyOrder failed -> $it") }
                 }
             }
         }
     }
 
+    /** hook StatusBarIconControllerImpl 的构造/初始化入口，尽早捕获控制器实例供 [refreshIcons] 使用。 */
     private fun hookIconController() {
         val clazz = classOrNull(*iconControllerClassNames) ?: return
         clazz.resolve().apply {
@@ -301,16 +325,18 @@ object StatusBarIconOrder : YukiBaseHooker() {
                     // 布局装好后再按偏好重建一次图标：**重启作用域后不需要任何推送**，
                     // 直接按存好的左右区顺序生效（与 dataChannel 运行期推送走同一条 applyZones）
                     Handler(Looper.getMainLooper()).post {
-                        // 再读一次偏好：装载到 inflate 之间若又改过，以最新偏好为准（prefs 是唯一真相）
-                        val orders = normalizeOrders(
-                            parseOrder(preferences(ModulePrefs).getString(LEFT_KEY, "")),
-                            parseOrder(preferences(ModulePrefs).getString(RIGHT_KEY, "")),
-                        )
-                        leftOrder = orders.first
-                        rightOrder = orders.second
-                        YLog.debug("StatusBarIconOrder: startup apply left=${leftOrder} right=${rightOrder}")
-                        runCatching { applyZones(refresh = true) }
-                            .onFailure { YLog.debug("StatusBarIconOrder: startup apply failed -> $it") }
+                        // Handler 回调里任何异常都必须吞掉并记日志，不能逃逸到宿主主线程
+                        runCatching {
+                            // 再读一次偏好：装载到 inflate 之间若又改过，以最新偏好为准（prefs 是唯一真相）
+                            val orders = normalizeOrders(
+                                parseOrder(preferences(ModulePrefs).getString(LEFT_KEY, "")),
+                                parseOrder(preferences(ModulePrefs).getString(RIGHT_KEY, "")),
+                            )
+                            leftOrder = orders.first
+                            rightOrder = orders.second
+                            YLog.debug("StatusBarIconOrder: startup apply left=${leftOrder} right=${rightOrder}")
+                            applyZones(refresh = true)
+                        }.onFailure { YLog.debug("StatusBarIconOrder: startup apply failed -> $it") }
                     }
                 }
             }
@@ -330,7 +356,10 @@ object StatusBarIconOrder : YukiBaseHooker() {
             reconcile()
             if (refresh) refreshIcons()
             // 布局跑完再打结构日志：这时 statusIcons 的宽度才是真实值
-            statusIconsView?.post { dumpStructure("applied(refresh=$refresh)") }
+            statusIconsView?.post {
+                runCatching { dumpStructure("applied(refresh=$refresh)") }
+                    .onFailure { YLog.debug("StatusBarIconOrder: dump failed -> $it") }
+            }
         }.onFailure { YLog.debug("StatusBarIconOrder: applyZones failed -> $it") }
     }
 
@@ -347,6 +376,7 @@ object StatusBarIconOrder : YukiBaseHooker() {
         }
     }
 
+    /** 创建一个水平排列、垂直居中的图标段容器；只建视图与布局参数，挂载由调用方负责 */
     private fun createZoneGroup(context: Context): LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
@@ -549,6 +579,7 @@ object StatusBarIconOrder : YukiBaseHooker() {
         view.translationX = 0f
     }
 
+    /** 把传入的段容器从各自父布局中摘除；null 或未挂载的容器直接跳过 */
     private fun detachViews(vararg groups: ViewGroup?) {
         for (group in groups) (group?.parent as? ViewGroup)?.removeView(group)
     }
@@ -609,6 +640,10 @@ object StatusBarIconOrder : YukiBaseHooker() {
         }
     }
 
+    /**
+     * 按当前左右区顺序把 [group] 的虚拟子 view 重新摆进真实容器：
+     * 先算出每个目标容器期望的子 view 顺序，再摘掉不属于该容器的子 view，最后在目标容器内逐个调整位置。
+     */
     private fun reorderGroup(group: ZoneIconGroup) {
         val containers = ArrayList<ViewGroup>(8)
         containers += group.rightGroup
@@ -698,6 +733,7 @@ object StatusBarIconOrder : YukiBaseHooker() {
         return count
     }
 
+    /** 按索引收集容器的全部非空子 view（getChildAt 可能返回 null） */
     private fun childrenOf(group: ViewGroup): List<View> =
         (0 until group.childCount).mapNotNull { group.getChildAt(it) }
 
@@ -707,6 +743,7 @@ object StatusBarIconOrder : YukiBaseHooker() {
         if (id != View.NO_ID) view.resources.getResourceEntryName(id) else view.javaClass.simpleName
     }.getOrElse { view.javaClass.simpleName }
 
+    /** 容器当前子 view 的可读名单，用于结构自检日志；null 容器返回 "null" */
     private fun childSummary(group: ViewGroup?): String =
         if (group == null) "null" else (0 until group.childCount).joinToString(",") { viewName(group.getChildAt(it)) }
 
@@ -832,9 +869,11 @@ object StatusBarIconOrder : YukiBaseHooker() {
         return list
     }
 
+    /** 从 StatusBarIconList 的槽位列表按顺序取出全部图标名；读取失败返回空列表 */
     private fun namesOf(list: Any): List<String> =
         slotsOf(list)?.mapNotNull { slot -> slot?.let { slotName(it) } } ?: emptyList()
 
+    /** 读取 StatusBarIconList 的 mSlots 槽位列表（可空可变列表）；结构不符或读取失败返回 null */
     @Suppress("UNCHECKED_CAST")
     private fun slotsOf(list: Any): MutableList<Any?>? = runCatching {
         list.javaClass.resolve()
@@ -855,9 +894,11 @@ object StatusBarIconOrder : YukiBaseHooker() {
             ?.let { it.copy().of(slot).get<Any?>() } as? String
     }.getOrNull()
 
+    /** 按候选类名顺序尝试加载第一个存在的宿主类；全部不可用返回 null */
     private fun classOrNull(vararg names: String): Class<*>? =
-        names.firstNotNullOfOrNull { runCatching { it.toClassOrNull() }.getOrNull() }
+        runCatching { VariousClass(*names).toClass() }.getOrNull()
 
+    /** 逗号分隔的顺序字符串解析为去空白、去重后的图标名列表；null 或空串返回空列表 */
     private fun parseOrder(value: String?): List<String> =
         value?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.distinct() ?: emptyList()
 
@@ -927,44 +968,61 @@ private class ZoneIconGroup(
     context: Context,
     /** 宿主原本的图标容器（右区容器，仍在布局树里） */
     val rightGroup: ViewGroup,
+    /** 新图标加入虚拟列表后的落位回调：参数为 view、虚拟下标与布局参数 */
     private val onAttach: (View, Int, ViewGroup.LayoutParams?) -> Unit,
 ) : LinearLayout(context) {
 
+    /** 虚拟子 view 列表：宿主 IconManager 只看见这个列表，索引空间与宿主一致 */
     val virtualChildren = ArrayList<View>(16)
 
+    /** 复制一份虚拟子 view 列表，遍历时不受后续增删影响 */
     fun snapshot(): List<View> = ArrayList(virtualChildren)
 
+    /** 判断 view 是否已在本组的虚拟列表中 */
     fun contains(child: View): Boolean = virtualChildren.contains(child)
 
+    /** 宿主添加图标：先按宿主给出的全局下标记入虚拟列表，再通过 [onAttach] 转发到真实目标容器 */
     override fun addView(child: View, index: Int, params: ViewGroup.LayoutParams?) {
         val at = (if (index < 0) virtualChildren.size else index).coerceIn(0, virtualChildren.size)
         virtualChildren.add(at, child)
         onAttach(child, at, params)
     }
 
+    /** 按虚拟下标取子 view，越界返回 null */
     override fun getChildAt(index: Int): View? = virtualChildren.getOrNull(index)
 
+    /** 虚拟子 view 数量，宿主遍历时使用 */
     override fun getChildCount(): Int = virtualChildren.size
 
+    /** 返回 view 在虚拟列表中的下标，不存在返回 -1 */
     override fun indexOfChild(child: View): Int = virtualChildren.indexOf(child)
 
+    /** 从虚拟列表移除该 view，并从它当前的真实父容器中摘除；宿主容器移除失败只记日志，不让异常回到宿主调用栈 */
     override fun removeView(child: View) {
         virtualChildren.remove(child)
-        (child.parent as? ViewGroup)?.removeView(child)
+        runCatching { (child.parent as? ViewGroup)?.removeView(child) }
+            .onFailure { YLog.debug("StatusBarIconOrder: removeView failed -> $it") }
     }
 
+    /** 按虚拟下标移除子 view，越界直接忽略；宿主容器移除失败只记日志，不让异常回到宿主调用栈 */
     override fun removeViewAt(index: Int) {
         val child = virtualChildren.getOrNull(index) ?: return
         virtualChildren.removeAt(index)
-        (child.parent as? ViewGroup)?.removeView(child)
+        runCatching { (child.parent as? ViewGroup)?.removeView(child) }
+            .onFailure { YLog.debug("StatusBarIconOrder: removeViewAt failed -> $it") }
     }
 
+    /** 从 start 起连续移除 count 个虚拟子 view；倒序删除避免下标偏移 */
     override fun removeViews(start: Int, count: Int) {
         for (index in (start + count - 1) downTo start) removeViewAt(index)
     }
 
+    /** 清空虚拟列表，并把每个子 view 从其当前真实父容器中摘除；单个移除失败只记日志并继续清理其余图标 */
     override fun removeAllViews() {
-        for (child in snapshot()) (child.parent as? ViewGroup)?.removeView(child)
+        for (child in snapshot()) {
+            runCatching { (child.parent as? ViewGroup)?.removeView(child) }
+                .onFailure { YLog.debug("StatusBarIconOrder: removeAllViews failed -> $it") }
+        }
         virtualChildren.clear()
     }
 }

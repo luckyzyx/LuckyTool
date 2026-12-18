@@ -15,6 +15,10 @@ import com.luckyzyx.luckytool.utils.getOSVersionCode
  */
 object OplusSmartSidebarPage {
 
+    /**
+     * 页面声明：注册键 oplus_smart_sidebar，宿主与作用域为 com.coloros.smartsidebar；
+     * 仅 Android 12 及以上且安装该应用时展示，DSL 再按 SDK 与 OS 版本筛选开关。
+     */
     val spec = PageSpec(
         pageKey = "oplus_smart_sidebar",
         prefsName = ModulePrefs,
@@ -24,12 +28,14 @@ object OplusSmartSidebarPage {
     ) {
         val c = requireNotNull(context) { "PageScreen 未注入 Context" }
         val osCode = getOSVersionCode
+        // 浮窗自动隐藏只在 Android 12 提供
         if (SDK == A12) {
             switch(
                 key = "force_enable_buoy_automatically_hides",
                 title = c.getString(R.string.force_enable_buoy_automatically_hides),
             )
         }
+        // 中转站与最近文件解锁只在 Android 13 提供
         if (SDK == A13) {
             switch(
                 key = "unlock_transfer_dock",
@@ -40,6 +46,7 @@ object OplusSmartSidebarPage {
                 title = c.getString(R.string.unlock_recent_files),
             )
         }
+        // 后台运行与工具选择只在 OS 27 及以上提供
         if (osCode >= 27) {
             switch(
                 key = "enable_run_in_background",

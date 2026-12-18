@@ -6,10 +6,22 @@ import com.highcapable.yukihookapi.extension.kavaref.hookAll
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.extension.kavaref.toClassOrNull
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
+import com.highcapable.yukihookapi.hook.log.YLog
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.getOSVersionCode
 
+/**
+ * 自定义桌面网格与抽屉布局：读取文件夹/抽屉行列设置，在桌面配置初始化（InvariantDeviceProfile、
+ * GridOption、OplusInvariantDeviceProfile）与文件夹预览尺寸读取时覆盖宿主默认行列数。
+ * 运行在桌面宿主进程；字段缺失或写入失败只记日志，保留宿主原配置。
+ */
 object HookDeviceProfileOption : YukiBaseHooker() {
+
+    /**
+     * 读取布局开关与行列数，分别拦截 `initGrid`、`GridOption` 构造与 `OplusInvariantDeviceProfile`
+     * 的网格初始化方法，在 after 中写回行列字段；开启同步预览且列数 >3 时同步文件夹预览列数。
+     * 运行期回调内字段查询全部使用 `firstFieldOrNull`，任一字段缺失不会中断宿主初始化。
+     */
     override fun onHook() {
         val osCode = getOSVersionCode
 
@@ -26,13 +38,19 @@ object HookDeviceProfileOption : YukiBaseHooker() {
         "com.android.launcher3.InvariantDeviceProfile".toClass().resolve().apply {
             method { name = "initGrid" }.hookAll {
                 after {
-                    if (enableFolder) {
-                        firstField { name = "numFolderRows" }.of(instance).set(folderRow)
-                        firstField { name = "numFolderColumns" }.of(instance).set(folderColumn)
-                    }
-                    if (enableDrawer) {
-                        firstField { name = "numAllAppsColumns" }.of(instance).set(drawerColumn)
-                    }
+                    // 宿主重新计算网格后覆盖行列值；字段缺失或写入失败只记日志
+                    runCatching {
+                        if (enableFolder) {
+                            firstFieldOrNull { name = "numFolderRows" }?.of(instance)?.set(folderRow)
+                                ?: YLog.debug("HookDeviceProfileOption -> 未找到 numFolderRows，跳过")
+                            firstFieldOrNull { name = "numFolderColumns" }?.of(instance)?.set(folderColumn)
+                                ?: YLog.debug("HookDeviceProfileOption -> 未找到 numFolderColumns，跳过")
+                        }
+                        if (enableDrawer) {
+                            firstFieldOrNull { name = "numAllAppsColumns" }?.of(instance)?.set(drawerColumn)
+                                ?: YLog.debug("HookDeviceProfileOption -> 未找到 numAllAppsColumns，跳过")
+                        }
+                    }.onFailure { YLog.debug("HookDeviceProfileOption -> initGrid 覆盖行列失败", it) }
                 }
             }
         }
@@ -41,41 +59,56 @@ object HookDeviceProfileOption : YukiBaseHooker() {
         "com.android.launcher3.InvariantDeviceProfile\$GridOption".toClass().resolve().apply {
             firstConstructor { parameterCount { it in 2..3 } }.hook {
                 after {
-                    if (enableFolder) {
-                        firstField { name = "numFolderRows" }.of(instance).set(folderRow)
-                        firstField { name = "numFolderColumns" }.of(instance).set(folderColumn)
-                        if (syncPreview && folderColumn > 3) {
-                            firstField { name = "numFolderPreview" }.of(instance).set(folderColumn)
+                    // 网格选项对象构造后立即覆盖字段，后续布局计算直接读到模块设置
+                    runCatching {
+                        if (enableFolder) {
+                            firstFieldOrNull { name = "numFolderRows" }?.of(instance)?.set(folderRow)
+                                ?: YLog.debug("HookDeviceProfileOption -> 未找到 numFolderRows，跳过")
+                            firstFieldOrNull { name = "numFolderColumns" }?.of(instance)?.set(folderColumn)
+                                ?: YLog.debug("HookDeviceProfileOption -> 未找到 numFolderColumns，跳过")
+                            if (syncPreview && folderColumn > 3) {
+                                firstFieldOrNull { name = "numFolderPreview" }?.of(instance)?.set(folderColumn)
+                                    ?: YLog.debug("HookDeviceProfileOption -> 未找到 numFolderPreview，跳过")
+                            }
                         }
-                    }
-                    if (enableDrawer) {
-                        firstField { name = "numAllAppsColumns" }.of(instance).set(drawerColumn)
-                    }
+                        if (enableDrawer) {
+                            firstFieldOrNull { name = "numAllAppsColumns" }?.of(instance)?.set(drawerColumn)
+                                ?: YLog.debug("HookDeviceProfileOption -> 未找到 numAllAppsColumns，跳过")
+                        }
+                    }.onFailure { YLog.debug("HookDeviceProfileOption -> GridOption 覆盖行列失败", it) }
                 }
             }
         }
 
         //Source OplusInvariantDeviceProfile
         "com.android.launcher3.OplusInvariantDeviceProfile".toClass().resolve().apply {
+            // 17 起网格初始化方法改名成 initGrid*，旧版是 injectInitGrid*，按版本选匹配方式
             (if (osCode >= 40) method { name { it.startsWith("initGrid") } }
             else method { name { it.startsWith("injectInitGrid") } }).hookAll {
                 after {
-                    if (enableFolder) {
+                    // Oplus 子类字段有的声明在子类、有的只在父类：先在当前类查，再按需回退父类
+                    runCatching {
+                        if (enableFolder) {
 //                        field { name = "numFolderRows" }.get(instance).set(3)
-                        (firstFieldOrNull { name = "numFolderRows" } ?: firstField {
-                            name = "numFolderRows"; superclass()
-                        }).of(instance).set(folderRow)
-                        (firstFieldOrNull { name = "numFolderColumns" } ?: firstField {
-                            name = "numFolderColumns"; superclass()
-                        }).of(instance).set(folderColumn)
-                        if (syncPreview && folderColumn > 3) {
-                            firstField { name = "numFolderPreview" }.of(instance).set(folderColumn)
+                            val rowsField = firstFieldOrNull { name = "numFolderRows" }
+                                ?: firstFieldOrNull { name = "numFolderRows"; superclass() }
+                            rowsField?.of(instance)?.set(folderRow)
+                                ?: YLog.debug("HookDeviceProfileOption -> 未找到 numFolderRows，跳过")
+                            val columnsField = firstFieldOrNull { name = "numFolderColumns" }
+                                ?: firstFieldOrNull { name = "numFolderColumns"; superclass() }
+                            columnsField?.of(instance)?.set(folderColumn)
+                                ?: YLog.debug("HookDeviceProfileOption -> 未找到 numFolderColumns，跳过")
+                            if (syncPreview && folderColumn > 3) {
+                                firstFieldOrNull { name = "numFolderPreview" }?.of(instance)?.set(folderColumn)
+                                    ?: YLog.debug("HookDeviceProfileOption -> 未找到 numFolderPreview，跳过")
+                            }
                         }
-                    }
-                    if (enableDrawer) {
-                        firstField { name = "numAllAppsColumns"; superclass() }.of(instance)
-                            .set(drawerColumn)
-                    }
+                        if (enableDrawer) {
+                            firstFieldOrNull { name = "numAllAppsColumns"; superclass() }?.of(instance)
+                                ?.set(drawerColumn)
+                                ?: YLog.debug("HookDeviceProfileOption -> 未找到 numAllAppsColumns，跳过")
+                        }
+                    }.onFailure { YLog.debug("HookDeviceProfileOption -> Oplus 网格覆盖行列失败", it) }
                 }
             }
         }
@@ -85,17 +118,39 @@ object HookDeviceProfileOption : YukiBaseHooker() {
             firstMethodOrNull { name = "getPreviewRow" }?.hook {
                 before {
                     if (!(enableFolder && syncPreview)) return@before
-                    val spanX = firstField { name = "spanX"; superclass() }.of(instance).get<Int>()
-                    val spanY = firstField { name = "spanY"; superclass() }.of(instance).get<Int>()
-                    if (spanX == 1 && spanY == 1) result = folderRow
+                    // 单格文件夹的预览行数改为配置的文件夹行数；span 字段缺失时保持宿主原返回值
+                    runCatching {
+                        val spanX = firstFieldOrNull { name = "spanX"; superclass() }
+                            ?.of(instance)?.get<Int>() ?: run {
+                            YLog.debug("HookDeviceProfileOption -> 未找到 spanX，跳过")
+                            return@before
+                        }
+                        val spanY = firstFieldOrNull { name = "spanY"; superclass() }
+                            ?.of(instance)?.get<Int>() ?: run {
+                            YLog.debug("HookDeviceProfileOption -> 未找到 spanY，跳过")
+                            return@before
+                        }
+                        if (spanX == 1 && spanY == 1) result = folderRow
+                    }.onFailure { YLog.debug("HookDeviceProfileOption -> 覆盖预览行数失败", it) }
                 }
             }
             firstMethodOrNull { name = "getPreviewColumn" }?.hook {
                 before {
                     if (!(enableFolder && syncPreview)) return@before
-                    val spanX = firstField { name = "spanX"; superclass() }.of(instance).get<Int>()
-                    val spanY = firstField { name = "spanY"; superclass() }.of(instance).get<Int>()
-                    if (spanX == 1 && spanY == 1) result = folderColumn
+                    // 单格文件夹的预览列数改为配置的文件夹列数；span 字段缺失时保持宿主原返回值
+                    runCatching {
+                        val spanX = firstFieldOrNull { name = "spanX"; superclass() }
+                            ?.of(instance)?.get<Int>() ?: run {
+                            YLog.debug("HookDeviceProfileOption -> 未找到 spanX，跳过")
+                            return@before
+                        }
+                        val spanY = firstFieldOrNull { name = "spanY"; superclass() }
+                            ?.of(instance)?.get<Int>() ?: run {
+                            YLog.debug("HookDeviceProfileOption -> 未找到 spanY，跳过")
+                            return@before
+                        }
+                        if (spanX == 1 && spanY == 1) result = folderColumn
+                    }.onFailure { YLog.debug("HookDeviceProfileOption -> 覆盖预览列数失败", it) }
                 }
             }
         }
@@ -104,7 +159,9 @@ object HookDeviceProfileOption : YukiBaseHooker() {
         "com.android.launcher.layoutparam.AllAppsParam".toClassOrNull()?.resolve()?.apply {
             firstMethod { name = "getNumAllAppsColumns" }.hook {
                 before {
-                    if (enableDrawer) result = drawerColumn
+                    // 宿主读抽屉列数时直接返回模块设置
+                    runCatching { if (enableDrawer) result = drawerColumn }
+                        .onFailure { YLog.debug("HookDeviceProfileOption -> 覆盖抽屉列数失败", it) }
                 }
             }
         }

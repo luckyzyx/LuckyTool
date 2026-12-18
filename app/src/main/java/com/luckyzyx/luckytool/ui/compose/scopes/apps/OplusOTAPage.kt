@@ -26,6 +26,10 @@ import com.topjohnwu.superuser.ShellUtils
  */
 object OplusOTAPage {
 
+    /**
+     * 页面声明：注册键 oplus_ota，宿主与作用域为 com.oplus.ota，开启重启作用域菜单。
+     * DSL 按 OS 版本与 opex 合并属性筛选开关，并用 custom 条目展示校验结果与本地升级入口。
+     */
     val spec = PageSpec(
         pageKey = "oplus_ota",
         prefsName = ModulePrefs,
@@ -48,6 +52,7 @@ object OplusOTAPage {
             // shell 调用只在渲染期执行：headless 索引构建不得执行任何 IO
             val verifyTitle = c.getString(R.string.get_ota_verify_result)
             custom(key = "get_ota_verify_result", title = verifyTitle) {
+                // 读取 OTA 校验结果并格式化展示；shell 读取失败时用空列表兜底
                 val verifySummary = stringResource(
                     R.string.get_ota_verify_result_summary,
                     formatStringAuto(
@@ -78,6 +83,7 @@ object OplusOTAPage {
                         summary = stringResource(R.string.unlock_local_upgrade_summary),
                         onClick = {
                             lifecycleOwner.scopeLife {
+                                // 依次开启开发选项、清空 OTA 数据、切一次飞行模式并拉起 OTA 入口，触发本地升级入口
                                 val command = arrayOf(
                                     "settings put global development_settings_enabled 1",
                                     "pm clear com.oplus.ota",
@@ -95,6 +101,7 @@ object OplusOTAPage {
                 key = "remove_ota_local_update_verity",
                 title = c.getString(R.string.remove_ota_local_update_verity),
             )
+            // 本地安装开关只对 OS 30 及以上且 opex.merge 为 true 的设备有意义
             if (osCode >= 30 && SystemProperties.getBoolean("oplus.opex.merge", false)) {
                 switch(
                     key = "enable_opex_local_install",
@@ -106,6 +113,7 @@ object OplusOTAPage {
                 key = "disable_dm_verity_verification",
                 title = c.getString(R.string.disable_dm_verity_verification),
             )
+            // 提取 OTA 信息页只在 OS 37 以下展示
             if (osCode < 37) {
                 page(
                     title = c.getString(R.string.extract_ota_information),

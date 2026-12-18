@@ -11,6 +11,7 @@ import com.luckyzyx.luckytool.utils.checkPackName
  */
 object OplusDirectUIPage {
 
+    /** DirectUI 页配置：主宿主包 com.coloros.directui，作用域同时含 colordirectservice，两个包都装有时页面可见。 */
     val spec = PageSpec(
         pageKey = "oplus_direct_ui",
         prefsName = ModulePrefs,

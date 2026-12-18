@@ -8,7 +8,14 @@ import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.toClassOrNull
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 
+/**
+ * 隐藏锁屏顶部的锁图标。
+ *
+ * 覆盖两条宿主实现路径：C12/C13 的 LockIcon 直接阻止图标可见；C14 起的 LockIconView/OplusLockIconView
+ * 在构造完成和 setVisibility 时强制隐藏，避免控制器再次把它显示出来。
+ */
 object RemoveTopLockScreenIcon : YukiBaseHooker() {
+    /** 按版本分别 hook 旧版 LockIcon 与新版 LockIconView 的显隐逻辑。 */
     override fun onHook() {
         //Source LockIcon (C12 C13唯一实现)
         "com.android.systemui.statusbar.phone.LockIcon".toClassOrNull()?.resolve()?.apply {

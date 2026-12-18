@@ -1,6 +1,7 @@
 package com.luckyzyx.luckytool.ui.compose.scopes.related
 
 import com.luckyzyx.luckytool.R
+import com.luckyzyx.luckytool.hook.scopes.android.FloatingRecentsPolicy
 import com.luckyzyx.luckytool.ui.compose.PageSpec
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.getOSVersionCode
@@ -8,11 +9,12 @@ import com.luckyzyx.luckytool.utils.sendPrefsValue
 import com.topjohnwu.superuser.ShellUtils
 
 /**
- * 浮窗/分屏页：浮窗显示模式、多浮窗上限、分屏与全景工作台开关，
+ * 浮窗/分屏页：浮窗显示模式、多浮窗上限、最近任务隐藏小窗、分屏与全景工作台开关，
  * 写入 system 侧 prefs；SystemUI 侧开关经 sendPrefsValue 推给 com.android.systemui。
  */
 object FloatingWindowRelatedPage {
 
+    /** 页面配置：页面键、系统侧偏好文件、system 作用域及重启入口。 */
     val spec = PageSpec(
         pageKey = "floating_window",
         prefsName = ModulePrefs,
@@ -33,11 +35,13 @@ object FloatingWindowRelatedPage {
                 summary = c.getString(R.string.current_mode) + ": %s",
                 onChange = { value ->
                     c.sendPrefsValue("system", "custom_app_floating_window_display_mode", value)
+                    // 模式 2/3 需要允许不可调整大小的应用进入多窗口
                     if ((value.toIntOrNull() ?: 0) >= 2) {
                         ShellUtils.fastCmd("settings put global enable_non_resizable_multi_window 1")
                     }
                 },
             )
+            // 模式 3 才提供缩放窗口支持名单配置
             if (state.getString("custom_app_floating_window_display_mode", "0") == "3") {
                 page(
                     title = c.getString(R.string.zoom_window_support_list),
@@ -54,6 +58,16 @@ object FloatingWindowRelatedPage {
                     onChange = {
                         c.sendPrefsValue("com.android.systemui", "run_floating_window_tasks_in_foreground", it)
                     },
+                )
+            }
+            // 最近任务中隐藏小窗
+            if (osCode >= 30) {
+                switch(
+                    key = FloatingRecentsPolicy.PREFERENCE_KEY,
+                    title = c.getString(R.string.hide_floating_window_in_recents),
+                    summary = c.getString(R.string.hide_floating_window_in_recents_summary),
+                    default = false,
+                    onChange = { c.sendPrefsValue("system", FloatingRecentsPolicy.PREFERENCE_KEY, it) },
                 )
             }
             // 分屏
@@ -73,6 +87,7 @@ object FloatingWindowRelatedPage {
                 )
             }
             if (osCode in 26..33) {
+                // 仅该版本区间提供强制所有应用支持分屏的开关
                 switch(
                     key = "force_all_apps_support_split_screen",
                     title = c.getString(R.string.force_all_apps_support_split_screen),

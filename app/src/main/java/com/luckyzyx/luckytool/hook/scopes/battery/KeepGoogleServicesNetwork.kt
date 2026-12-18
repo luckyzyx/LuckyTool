@@ -26,6 +26,11 @@ object KeepGoogleServicesNetwork : YukiBaseHooker() {
     private const val CONTROLLER_CLASS =
         "com.oplus.battery.restrictdynamicfeature.google.GoogleRestrictionController"
 
+    /**
+     * 解析禁网控制器并分别挂载它的两个禁网入口。
+     *
+     * 控制器缺失时直接放弃，不影响同进程其他 hook；两个入口由 [hookRestrictionEntry] 各自独立挂载。
+     */
     override fun onHook() {
         val controller = runCatching { CONTROLLER_CLASS.toClass().resolve() }.onFailure {
             YLog.error(msg = "KeepGoogleServicesNetwork -> $CONTROLLER_CLASS not found", e = it)
@@ -61,10 +66,10 @@ object KeepGoogleServicesNetwork : YukiBaseHooker() {
         }
 
         //只有 true 需要改写，其他取值一律原样放行；原方法返回 void，proceed 的返回值不用处理
-        entry.single().intercept {
+        entry.singleOrNull()?.intercept {
             if (arg<Boolean>(0) != true) return@intercept proceed()
             YLog.debug("KeepGoogleServicesNetwork -> ${method.name} restricted true -> false")
             proceed(args.toTypedArray().also { it[0] = false })
-        }
+        } ?: YLog.error("KeepGoogleServicesNetwork -> ($signature) 无法唯一定位禁网入口")
     }
 }

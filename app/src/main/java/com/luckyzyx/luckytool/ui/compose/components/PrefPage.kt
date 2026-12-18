@@ -115,12 +115,24 @@ internal val LocalPageTopInset = compositionLocalOf { 0.dp }
  */
 internal val LocalPageListState = compositionLocalOf<LazyListState?> { null }
 
-/** 搜索跳转目标：position 为 LazyColumn 槽位（与 [PrefIndexItem.slot] 对应） */
+/**
+ * 搜索跳转目标。
+ *
+ * @param key 搜索索引键；非空时优先按该 key 在实际构建结果中定位槽位。
+ * @param position LazyColumn 槽位下标（与 [PrefIndexItem.slot] 对应），key 为空或定位不到时按它滚动。
+ */
 data class ScrollTarget(val key: String, val position: Int)
 
 /**
  * 单个偏好项的搜索索引条目（Function 页全局搜索由 [PrefPageBuilder.snapshotIndex] 收集，
  * key/title/summary 参与过滤，pageTarget 非空则命中即导航）。
+ *
+ * @param key 搜索索引键，也是跳转后匹配槽位的依据。
+ * @param title 行标题，参与过滤与结果展示。
+ * @param summary 行说明，参与过滤与结果展示。
+ * @param visible 该条目的可见性判断；索引快照只收当前可见的行，生成的条目固定为 true。
+ * @param slot 条目在 [PrefPageBuilder.entries] 中的槽位下标，用于滚动定位。
+ * @param pageTarget 目标功能页标识；非空时命中直接导航而不滚动。
  */
 data class PrefIndexItem(
     val key: String,
@@ -140,6 +152,17 @@ data class PrefIndexItem(
  * [raw] = true 的条目完全裸渲染，不套任何卡片容器。
  * [groupStart]/[groupBreak] 是 [PrefPageBuilder.group] 发出的分组起止标记：只参与分块计算，
  * 两个线上都不占高度（material 线借结束标记的 [sectionFooter] 画卡片下方那行说明）。
+ *
+ * @param slot 条目在构建结果中的槽位下标，按声明顺序写入。
+ * @param itemKey 稳定的列表项 key，用于 LazyColumn 与增删动画的身份识别。
+ * @param indexKey 搜索索引键；null 表示该条目不进入搜索索引。
+ * @param indexTitle 搜索索引的标题。
+ * @param indexSummary 搜索索引的说明。
+ * @param pageTarget 命中搜索条目后直接导航的目标页；null 表示按槽位滚动。
+ * @param groupable 是否并入相邻条目组成的分组卡片；false 时独占一块。
+ * @param raw 自身永不进卡片：页面级整页内容、组内不参与卡片体的 body，按顺序裸渲染
+ * @param custom [PrefPageBuilder.custom] 的任意内容槽：组内当普通行，组外裸渲染
+ * @param groupBreak 分组结束标记：结束当前块并携带底部说明；material 线借它的 render 画卡片下方那行说明
  */
 internal class PrefEntry(
     val slot: Int,
@@ -153,6 +176,7 @@ internal class PrefEntry(
     val raw: Boolean,
     /** [PrefPageBuilder.custom] 的任意内容槽：组内当普通行，组外裸渲染 */
     val custom: Boolean = false,
+    /** 分组结束标记：结束当前块并携带底部说明；material 线借它的 render 画卡片下方那行说明。 */
     val groupBreak: Boolean = false,
     /** 分组起始标记：先切块，再把自己当成块的标题（标题与说明都为空时不作标题） */
     val groupStart: Boolean = false,
@@ -174,9 +198,12 @@ internal class PrefEntry(
      * 那样条目会整块增删，COUI 线的行并在一张卡片里，只有整块卡片能跟着动。
      */
     val visible: Boolean,
+    /** 按槽位渲染该条目的 Composable 内容。 */
     val render: @Composable (slot: Int) -> Unit,
 ) {
+    /** 所在可见分组内的序号（从 0 开始）；由 [PrefPageBuilder.computeSegments] 在构建后回写。 */
     var segIndex: Int = 0
+    /** 所在可见分组的可见行数；与 [segIndex] 一起决定卡片圆角与组内间距。 */
     var segCount: Int = 1
 }
 
@@ -187,6 +214,11 @@ internal class PrefEntry(
  * 有 [rows] 时它是卡片的标题，没有 [rows] 时它自己裸渲染在卡片之外。
  * [rows] 是块内成组的选项行，行间由 [CouiDivider] 切分。
  * [footer] 是卡片下方那行说明（[PrefPageBuilder.group] 的 footer）。
+ *
+ * @param itemKey 块在 LazyColumn 中的 key；取块首条目或首行的 itemKey。
+ * @param head 块首的分组标题或裸条目；null 表示块只由选项行组成。
+ * @param rows 块内的选项行；为空表示 [head] 自己裸渲染在卡片之外。
+ * @param footer 卡片下方的说明文字；null 表示没有。
  */
 internal class PrefBlock(
     val itemKey: String,
@@ -232,6 +264,11 @@ internal fun CouiCard(
  * COUI 卡片里的一行：key / 可见性 / 可选的整行底色（搜索跳转高亮）/ 行内容。
  *
  * 只是行的描述，画法统一交给 [CouiRowsColumn]。
+ *
+ * @param key 行身份 key；null 时按列表下标区分。
+ * @param visible 该行是否显示；收起时以动画移除高度。
+ * @param background 整行底色；非空时用于搜索跳转高亮等强调场景。
+ * @param content 该行的 Composable 内容；卡片由外层提供，内容不再自绘卡片。
  */
 internal class PrefCardRow(
     val key: Any? = null,
@@ -424,13 +461,19 @@ internal fun couiTrailingIconTint(dark: Boolean): Color =
  * remote prefs 同源可见），再经 [sendValue] 触发 `Context.sendPrefsValue(packName, key, value)`。
  */
 class PrefPageBuilder internal constructor(
+    /** 页面读写的偏好状态；DSL 构建与行内容都订阅它的数据流。 */
     internal val state: PrefState,
 ) {
+    /** 偏好写入后通知宿主进程的回调；默认空操作表示只改本地偏好、不推送。 */
     internal var sendValue: (key: String, value: Any) -> Unit = { _, _ -> }
+    /** 页面入口被点击时的导航回调；null 时入口点击无动作。 */
     internal var navigate: ((target: String, title: String?) -> Unit)? = null
+    /** 页面上下文（Application）；用于构建时判断目标页是否可达，null 时跳过可达性过滤。 */
     internal var context: Context? = null
+    /** 当前高亮槽位：搜索跳转后写入，约 2.5 秒后由 [PageScreen] 清空；null 表示无高亮。 */
     internal val highlightSlot = mutableStateOf<Int?>(null)
 
+    /** 当前构建轮次产出的条目列表（按声明顺序）；每次 [beginBuild] 清空后重建。 */
     internal val entries = ArrayList<PrefEntry>()
 
     /** COUI 线的分组块（[computeSegments] 里随条目一起算好），material 线不使用 */
@@ -475,6 +518,26 @@ class PrefPageBuilder internal constructor(
         }
     }
 
+    /**
+     * 把一条渲染项追加到当前构建结果。
+     *
+     * @param itemKey 稳定列表 key；null 时按槽位编号生成 "slot-N"。
+     * @param indexKey 搜索索引键；null 表示不进搜索索引。
+     * @param indexTitle 搜索索引标题。
+     * @param indexSummary 搜索索引说明。
+     * @param pageTarget 命中索引后要导航的目标页标识。
+     * @param groupable 是否允许并入相邻条目所在的分组卡片。
+     * @param raw 是否完全裸渲染、不套卡片。
+     * @param custom 是否由 [custom] 发出。
+     * @param groupBreak 是否为分组结束标记。
+     * @param groupStart 是否为分组起始标记。
+     * @param sectionTitle 分组标题。
+     * @param sectionSummary 分组说明。
+     * @param sectionFooter 分组底部说明。
+     * @param animate 是否参与列表增删动画。
+     * @param visible 当前是否显示。
+     * @param render 按槽位渲染该条目的内容。
+     */
     private fun emit(
         itemKey: String?,
         indexKey: String?,
@@ -662,7 +725,10 @@ class PrefPageBuilder internal constructor(
         }
     }
 
-    /** 开关（对应 SwitchPreference + setOnPreferenceChangeListener）：整行点击 + Expressive 开关 */
+    /**
+     * 布尔开关行：值存于偏好键 [key]（默认 [default]），整行点击或拨动开关切换，行尾为开关控件。
+     * [beforeApply] 可拦截落盘（如先做生物识别验证）；[notify] 为 true 时写入后通知宿主进程。
+     */
     fun switch(
         key: String,
         title: String,
@@ -798,7 +864,10 @@ class PrefPageBuilder internal constructor(
         }
     }
 
-    /** 单选列表（对应 DropDownPreference：条目文字 + entryValues 存储值），尾部显示当前值 */
+    /**
+     * 单选列表行：候选文字来自 [entries]，实际存储值来自 [entryValues]，行尾显示当前值对应的标签。
+     * 摘要中的 %s 会替换为当前标签；改动在选中后立即写入偏好键 [key]。
+     */
     fun list(
         key: String,
         title: String,
@@ -835,7 +904,8 @@ class PrefPageBuilder internal constructor(
     }
 
     /**
-     * 整数滑条（对应 SeekBarPreference；拖动结束才落盘，避免 commit() 拖拽风暴）。
+     * 整数滑条行：值存于偏好键 [key]（未给 [default] 时取区间下限），拖动结束才落盘，
+     * 避免拖动过程中频繁写入与通知。
      *
      * 滑条属于分组内的「选项行」，与相邻开关/滑条合并成同一张卡片。
      */
@@ -919,7 +989,10 @@ class PrefPageBuilder internal constructor(
         )
     }
 
-    /** 文本输入（对应 EditTextPreference，M3 对话框 + OutlinedTextField） */
+    /**
+     * 文本输入行：行内显示当前值（为空时回落 [summary]），点击弹输入对话框，确认后才写入偏好键 [key]。
+     * 输入类型由 [keyboardType] 控制，[maxLines] 决定单行或多行输入。
+     */
     fun editText(
         key: String,
         title: String,
@@ -1080,9 +1153,18 @@ class PrefPageBuilder internal constructor(
  * 页面偏好主体（无 Scaffold，标题栏由页面宿主提供）。
  *
  * 行为约定：
- * - [sendValue] 对应 `Context.sendPrefsValue(packName, key, value)`（dataChannel 通知宿主）
- * - [scrollTarget] 对应搜索跳转（scrollKey/scrollPosition）：滚动到槽位 + 高亮闪烁
- * - [onNavigate] 对应页面入口跳转（page DSL 项）
+ * - [sendValue] 在偏好写入后经 dataChannel 通知宿主进程（`Context.sendPrefsValue(packName, key, value)`）
+ * - [scrollTarget] 为搜索跳转目标：滚动到对应槽位并短暂高亮（约 2.5 秒）
+ * - [onNavigate] 为 page DSL 项的页面入口导航回调
+ *
+ * @param state 页面读写的偏好状态；订阅其 revision，任何偏好写入都会重跑构建 lambda。
+ * @param modifier 应用到列表（或刷新容器）上的修饰符。
+ * @param sendValue 写入偏好后通知宿主进程的回调。
+ * @param scrollTarget 搜索跳转目标；变化时滚动并高亮对应槽位。
+ * @param onNavigate 功能页入口跳转回调。
+ * @param onRefresh 提供时启用下拉刷新，回调在协程中执行；null 时不包刷新容器。
+ * @param fullContent 提供时整页由它渲染，忽略常规分组列表。
+ * @param content 声明式页面内容构建 lambda（非 Composable，每次重组重跑）。
  */
 @Composable
 fun PageScreen(
@@ -1171,9 +1253,10 @@ fun PageScreen(
                         val animModifier = if (animated) Modifier.animateItem() else Modifier
                         if (block.rows.isEmpty()) {
                             // 裸条目（组外的 custom、`raw = true` 的页面级内容、没有行的分组标题）：自身不套卡片。
-                            val topGap = if (head!!.slot == 0) 0.dp else CouiPageDefaults.categoryTopSpacing
+                            val currentHead = head ?: return@item
+                            val topGap = if (currentHead.slot == 0) 0.dp else CouiPageDefaults.categoryTopSpacing
                             Box(modifier = animModifier.padding(top = topGap)) {
-                                head.render(head.slot)
+                                currentHead.render(currentHead.slot)
                             }
                         } else {
                             val overlay = couiHighlightOverlay(CouiPageDefaults.themeColors().card)

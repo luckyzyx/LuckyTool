@@ -14,10 +14,19 @@ import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.extension.kavaref.toClassOrNull
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
+import com.highcapable.yukihookapi.hook.log.YLog
 import com.luckyzyx.luckytool.utils.DexkitUtils.checkDataList
 import org.luckypray.dexkit.DexKitBridge
 
+/**
+ * 移除应用市场「更新下载」页面中的推荐内容与自动滚动推荐区域的行为。
+ * 在应用市场进程加载：清空卡片数据处理器返回的推荐列表、拦截更新项绑定推荐卡片的方法，
+ * 并清空更新列表数据入口传入的列表、拦截页面自动滚动方法。
+ *
+ * @param dexKitBridge 仅在 onHook 内使用的 DexKit 桥，由调用方在桥的生命周期内创建
+ */
 class RemoveMarketUpdateDownloadPageAppRecommend(val dexKitBridge: DexKitBridge)  : YukiBaseHooker() {
+    /** 分别定位卡片处理器、更新项 ViewHolder 与 AppUpdateFragmentV2 并注册清理 hook。 */
     override fun onHook() {
         val cardDto = "com.heytap.cdo.card.domain.dto.CardDto"
         val imageLoader = "com.nearme.imageloader.ImageLoader"
@@ -34,13 +43,13 @@ class RemoveMarketUpdateDownloadPageAppRecommend(val dexKitBridge: DexKitBridge)
             }
         }.apply {
             checkDataList("RemoveMarketUpdateDownloadPageAppRecommend")
-            single().name.toClass().resolve().apply {
+            singleOrNull()?.name?.toClass()?.resolve()?.apply {
                 firstMethod { name = "processData" }.hook {
                     after {
                         result<ArrayList<Any>>()?.clear()
                     }
                 }
-            }
+            } ?: YLog.debug("RemoveMarketUpdateDownloadPageAppRecommend -> 未找到 CardDataProcessor，跳过")
         }
 
         //Source APPUpdateItemHolder list_item_product_upgrade
@@ -80,7 +89,7 @@ class RemoveMarketUpdateDownloadPageAppRecommend(val dexKitBridge: DexKitBridge)
             }
         }.apply {
             checkDataList("RemoveMarketUpdatePageAppRecommend APPUpdateItemHolder")
-            single().name.toClass().resolve().apply {
+            singleOrNull()?.name?.toClass()?.resolve()?.apply {
                 firstMethodOrNull {
                     parameters(
                         cardDto, String::class, VagueType,
@@ -88,7 +97,7 @@ class RemoveMarketUpdateDownloadPageAppRecommend(val dexKitBridge: DexKitBridge)
                     )
                     returnType(Void.TYPE)
                 }?.intercept { null }
-            }
+            } ?: YLog.debug("RemoveMarketUpdateDownloadPageAppRecommend -> 未找到 APPUpdateItemHolder，跳过")
         }
 
         //Source AppUpdateFragmentV2
@@ -110,8 +119,12 @@ class RemoveMarketUpdateDownloadPageAppRecommend(val dexKitBridge: DexKitBridge)
                     }
                 }.apply {
                     checkDataList("RemoveMarketUpdatePageAppRecommend addDataAndNotifyChanged")
+                    val methodName = singleOrNull()?.name ?: run {
+                        YLog.debug("RemoveMarketUpdateDownloadPageAppRecommend -> 未找到 addDataAndNotifyChanged，跳过")
+                        return@apply
+                    }
                     it.resolve().firstMethod {
-                        name = single().name
+                        name = methodName
                         parameters(List::class)
                     }.hook {
                         before {
@@ -130,8 +143,12 @@ class RemoveMarketUpdateDownloadPageAppRecommend(val dexKitBridge: DexKitBridge)
                     }
                 }.apply {
                     checkDataList("RemoveMarketUpdatePageAppRecommend AutoScrollWhenUpdateAll")
+                    val methodName = singleOrNull()?.name ?: run {
+                        YLog.debug("RemoveMarketUpdateDownloadPageAppRecommend -> 未找到 AutoScrollWhenUpdateAll，跳过")
+                        return@apply
+                    }
                     it.resolve().firstMethod {
-                        name = single().name
+                        name = methodName
                         parameters(Boolean::class)
                     }.intercept { null }
                 }

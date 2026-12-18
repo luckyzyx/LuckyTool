@@ -14,6 +14,10 @@ import com.luckyzyx.luckytool.utils.isZh
  */
 object OplusSoundRecorderPage {
 
+    /**
+     * 页面声明：注册键 oplus_sound_recorder，宿主为 com.coloros.soundrecorder，作用域覆盖录音机与音频相关进程；
+     * 仅 OS 30 及以上且安装录音机时展示，DSL 按 OS 版本与中文环境筛选开关。
+     */
     val spec = PageSpec(
         pageKey = "oplus_sound_recorder",
         prefsName = ModulePrefs,
@@ -28,6 +32,7 @@ object OplusSoundRecorderPage {
     ) {
         val c = requireNotNull(context) { "PageScreen 未注入 Context" }
         val osCode = getOSVersionCode
+        // 第三方应用通话录音只在 OS 30 的中文环境提供，且依赖音频监控组件
         if (osCode == 30 && isZh(c)) {
             switch(
                 key = "enable_record_calls_on_third_party_apps",
@@ -40,6 +45,7 @@ object OplusSoundRecorderPage {
                 enabled = c.checkPackName("com.oplus.audiomonitor") && c.checkPackName("com.oplus.atlas"),
             )
         }
+        // VoIP 录音白名单扩展只在 OS 31~33 的中文环境提供
         if (osCode in 31..33 && isZh(c)) {
             switch(
                 key = "expand_voip_recorder_whitelist",

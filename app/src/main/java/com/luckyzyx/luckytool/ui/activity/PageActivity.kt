@@ -20,15 +20,23 @@ import com.luckyzyx.luckytool.utils.ThemeUtils
  */
 class PageActivity : AppCompatActivity() {
 
+    /** 页面参数与打开入口：以 intent extra 传递页面类型、pageKey、标题与搜索定位参数。 */
     companion object {
 
+        /** 页面类型 extra：theme 或 feature */
         private const val EXTRA_PAGE_TYPE = "page_type"
+        /** 功能页注册键 extra（pageKey） */
         private const val EXTRA_PAGE_KEY = "page_key"
+        /** 功能页顶栏标题 extra，页面未登记固定标题时兜底 */
         private const val EXTRA_TITLE = "title"
+        /** 搜索定位条目 key extra，为空表示不定位 */
         private const val EXTRA_SCROLL_KEY = "scroll_key"
+        /** 搜索定位条目序号 extra，-1 表示不定位 */
         private const val EXTRA_SCROLL_POSITION = "scroll_position"
 
+        /** 页面类型值：主题设置页 */
         private const val PAGE_THEME = "theme"
+        /** 页面类型值：功能页 */
         private const val PAGE_FEATURE = "feature"
 
         /** 打开主题设置页。 */
@@ -55,6 +63,7 @@ class PageActivity : AppCompatActivity() {
         }
     }
 
+    /** 初始化主题与边到边显示，按 intent extra 还原路由并渲染主题页或功能页宿主。 */
     @SuppressLint("ReplaceWithSystemBarsController")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

@@ -83,8 +83,10 @@ private val HueColors = listOf(
     Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red,
 )
 
-/** 透明棋盘格的明暗两色（常见棋盘格配色的中灰对，深浅差足以看出透明度） */
+/** 透明棋盘格的浅色格（常见棋盘格配色的中灰对，深浅差足以看出透明度）。 */
 private val CheckerLight = Color(0xFFCCCCCC)
+
+/** 透明棋盘格的深色格，与 [CheckerLight] 交替排列。 */
 private val CheckerDark = Color(0xFFAAAAAA)
 
 /**
@@ -108,6 +110,8 @@ private val HexKeyboardOptions = KeyboardOptions(
  * 同 [HEX_HINT]：`SV` / `ARGB` 都是与语言无关的技术名词，用字面量以免为这两条文案补齐 13 个语言目录。
  */
 private const val MODE_SV_LABEL = "SV"
+
+/** ARGB 四通道模式的按钮文案，取舍理由同 [MODE_SV_LABEL]。 */
 private const val MODE_ARGB_LABEL = "ARGB"
 
 /**
@@ -116,15 +120,28 @@ private const val MODE_ARGB_LABEL = "ARGB"
  * `internal` 仅为单元测试可见（`ColorPickerChannelTest`），组件内按文件私有使用。
  */
 internal const val ALPHA_SHIFT = 24
+
+/** 红通道在颜色 int 中的位偏移。 */
 internal const val RED_SHIFT = 16
+
+/** 绿通道在颜色 int 中的位偏移。 */
 internal const val GREEN_SHIFT = 8
+
+/** 蓝通道在颜色 int 中的位偏移。 */
 internal const val BLUE_SHIFT = 0
 
 /** 取色面板模式：色相 + SV 面板，或 A/R/G/B 四通道滑杆 */
-private enum class PickerMode { Sv, Argb }
+private enum class PickerMode {
+    /** 色相条 + 饱和度/明度面板模式。 */
+    Sv,
+
+    /** A/R/G/B 四通道滑杆模式。 */
+    Argb,
+}
 
 /** 颜色选择器内部状态（ARGB / 色相 / 十六进制输入文本 / 面板模式），两条外观线共用 */
 private class ColorPickerUiState(initialColor: Int) {
+    /** 当前颜色，格式为 `#AARRGGBB`；拖动滑杆或输入合法十六进制都会更新它。 */
     var colorInt by mutableIntStateOf(initialColor)
         private set
 
@@ -132,12 +149,14 @@ private class ColorPickerUiState(initialColor: Int) {
     var hexText by mutableStateOf(formatHex(initialColor))
         private set
 
+    /** 当前色相（0f..360f）；R/G/B 变化时同步，灰色时保留原值。 */
     var hue by mutableFloatStateOf(hsvOf(initialColor)[0])
         private set
 
     /** 当前取色模式（纯界面状态，不参与确认时的颜色计算） */
     var mode by mutableStateOf(PickerMode.Sv)
 
+    /** 去掉 alpha 后的 24 位 RGB，用于 HSV 换算与渐变条底色。 */
     val rgb: Int get() = colorInt and 0xFFFFFF
 
     /** 透明度（0f..1f），供透明度条定位 */
@@ -152,6 +171,7 @@ private class ColorPickerUiState(initialColor: Int) {
     /** 单通道归一到 0f..1f，供通道滑杆定位 */
     fun channelFraction(shift: Int): Float = channel(shift) / 255f
 
+    /** 按指定 HSV 与当前 alpha 组合出新颜色，并同步刷新输入框文本。 */
     fun colorFromHsv(h: Float, s: Float, v: Float) {
         setColor(
             (alpha() shl 24) or
@@ -159,12 +179,14 @@ private class ColorPickerUiState(initialColor: Int) {
         )
     }
 
+    /** 改变色相并保留当前饱和度与明度，供色相条拖动调用。 */
     fun applyHue(h: Float) {
         hue = h
         val curHsv = hsvOf(rgb)
         colorFromHsv(h, curHsv[1], curHsv[2])
     }
 
+    /** 调整透明度通道（0f..1f），其余通道保持不变。 */
     fun applyAlpha(fraction: Float) = applyChannel(ALPHA_SHIFT, fraction)
 
     /** 拖动单通道滑杆：只改该通道字节，其余通道保持不变 */
@@ -198,6 +220,7 @@ private class ColorPickerUiState(initialColor: Int) {
         hexText = formatHex(color)
     }
 
+    /** 当前颜色的 alpha 字节（0..255）。 */
     private fun alpha(): Int = (colorInt ushr 24) and 0xFF
 }
 
@@ -729,6 +752,7 @@ private fun channelGradientColors(rgb: Int, shift: Int): List<Color> {
     return listOf(Color(low), Color(low or mask))
 }
 
+/** 把颜色格式化为本组件统一的 `#AARRGGBB` 文本。 */
 private fun formatHex(color: Int): String = String.format("#%08X", color)
 
 /**
@@ -763,6 +787,7 @@ internal fun filterHexInput(raw: String): String {
     return builder.toString().take(limit)
 }
 
+/** 判断字符是否为十六进制数字（0-9、a-f、A-F）。 */
 private fun isHexDigit(char: Char): Boolean =
     char in '0'..'9' || char in 'a'..'f' || char in 'A'..'F'
 

@@ -20,19 +20,31 @@ import com.highcapable.kavaref.extension.VariousClass
 import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
+import com.highcapable.yukihookapi.hook.log.YLog
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.dp
 import kotlin.math.pow
 
+/**
+ * 状态栏实时网速 hooker：在 SystemUI 进程内加载刷新间隔调度与网速视图显示两组子 hooker。
+ */
 @Suppress("MemberVisibilityCanBePrivate")
 object StatusBarNetWorkSpeed : YukiBaseHooker() {
 
+    /** 依次加载刷新间隔控制与网速视图显示 hooker。 */
     override fun onHook() {
         loadHooker(NetWorkSpeedDelay)
         loadHooker(NetWorkSpeedView)
     }
 
+    /**
+     * 实时网速刷新调度 hooker：覆写控制器下发给系统 Handler 的刷新延迟，
+     * 按用户间隔重排网速更新，并保留系统新增的暂停、挂起与销售模式判断。
+     */
     object NetWorkSpeedDelay : YukiBaseHooker() {
+
+        /** 日志前缀，用于记录运行期字段缺失等降级信息。 */
+        private const val TAG = "NetWorkSpeedDelay"
 
         /** 自定义刷新间隔：-1 表示不开启，其余按 0.1 秒为单位（见 set_network_speed_interval） */
         private const val DEFAULT_INTERVAL = -1
@@ -47,6 +59,7 @@ object StatusBarNetWorkSpeed : YukiBaseHooker() {
         private fun intervalToDelay(interval: Int): Long =
             (interval * 100L).coerceAtLeast(MIN_DELAY_MS)
 
+        /** 读取刷新间隔并订阅变更，定位网速控制器后接管其刷新调度或每次刷新的延迟。 */
         override fun onHook() {
             // 旧版 set_network_speed 只有开/关两态，开启时等价于固定 1 秒
             val legacyEnable = preferences(ModulePrefs).getBoolean("set_network_speed", false)
@@ -85,32 +98,41 @@ object StatusBarNetWorkSpeed : YukiBaseHooker() {
                 val uiHandler = firstField { name = "uiHandler" }
                 val lastTime = firstField { name = "lastTime" }
                 val lastTotalBytes = firstField { name = "lastTotalBytes" }
+                // 运行期 before 回调只通过 copy().of() 绑定实例，这里预先解析可选字段与方法
+                val connectedField = firstFieldOrNull { name = "isConnected" }
+                val switchOnField = firstFieldOrNull { name = "isSwitchOn" }
+                val totalByteMethod = firstMethodOrNull { name = "getTotalByte" }
 
                 (updateNetworkSpeed ?: firstMethod {
                     name { it.contains("updateNetworkSpeed") }
                 }).hook {
                     before {
                         if (interval < 0) return@before
-                        val instance = instanceOrNull ?: firstArg().get()
+                        val instance = instanceOrNull ?: firstArg().get() ?: return@before
+
+                        // 依赖在安装期已解析；任一缺失都回退宿主原实现，避免运行期抛错
+                        val connected = connectedField
+                        val switchOn = switchOnField
+                        val totalByteResolver = totalByteMethod
+                        if (connected == null || switchOn == null || totalByteResolver == null) {
+                            YLog.error("$TAG 网速控制器字段或方法缺失，回退系统刷新逻辑")
+                            return@before
+                        }
 
                         val obtain = Message.obtain()
                         obtain.what = 100000
                         var finalTotal = 0L
 
-                        val isConnected = firstField { name = "isConnected" }.of(instance)
-                            .get<Boolean>() ?: false
-                        val isSwitchOn = firstField { name = "isSwitchOn" }.of(instance)
-                            .get<Boolean>() ?: false
+                        val isConnected = connected.copy().of(instance).get<Boolean>() ?: false
+                        val isSwitchOn = switchOn.copy().of(instance).get<Boolean>() ?: false
 
                         if (isConnected && isSwitchOn) {
                             val currentTimeMillis = System.currentTimeMillis()
-                            var totalByte = firstMethod { name = "getTotalByte" }.of(instance)
-                                .invoke<Long>() ?: 0
+                            var totalByte = totalByteResolver.copy().of(instance).invoke<Long>() ?: 0
                             if (totalByte <= 0) {
                                 lastTime.copy().of(instance).set(0L)
                                 lastTotalBytes.copy().of(instance).set(0L)
-                                totalByte = firstMethod { name = "getTotalByte" }.of(instance)
-                                    .invoke<Long>() ?: 0
+                                totalByte = totalByteResolver.copy().of(instance).invoke<Long>() ?: 0
                             }
                             val time = lastTime.copy().of(instance).get<Long>() ?: 0
                             if (time in 0..<currentTimeMillis) {
@@ -143,26 +165,46 @@ object StatusBarNetWorkSpeed : YukiBaseHooker() {
         }
     }
 
+    /**
+     * 实时网速视图 hooker：拦截网速视图的文本生成与布局流程，
+     * 按配置改写单排/双排显示、字号、字体、间距与单位格式。
+     */
     object NetWorkSpeedView : YukiBaseHooker() {
+
+        /** 日志前缀，用于记录运行期状态对象方法缺失等降级信息。 */
+        private const val TAG = "NetWorkSpeedView"
+
+        /** 网速显示布局模式："0" 系统默认，"1" 单排合并，"2" 双排显示；由 dataChannel 实时更新。 */
         var layoutMode = preferences(ModulePrefs).getString("statusbar_network_layout", "0")
 
         //用户字体是独立开关：与布局模式无关，默认模式下也可以只开字体
+        /** 是否使用用户选择的字体样式，与布局模式无关；由 dataChannel 更新。 */
         var userTypeface =
             preferences(ModulePrefs).getBoolean("statusbar_network_user_typeface", false)
+        /** 用户字体样式下是否使用粗体；由 dataChannel 更新。 */
         var useBoldFont =
             preferences(ModulePrefs).getBoolean("statusbar_network_use_bold_font_style", false)
+        /** 速率数字与单位之间是否去掉空格；由 dataChannel 更新。 */
         var noSpace = preferences(ModulePrefs).getBoolean("statusbar_network_no_space", false)
+        /** 是否去掉每秒后缀（/s）；由 dataChannel 更新。 */
         var noSecond = preferences(ModulePrefs).getBoolean("statusbar_network_no_second", false)
+        /** 是否去掉速率单位（B/KB/MB）；由 dataChannel 更新。 */
         var noUnit = preferences(ModulePrefs).getBoolean("statusbar_network_no_unit", false)
+        /** 网速文本字号（dp），默认 7；由 dataChannel 更新。 */
         var getDoubleSize = preferences(ModulePrefs).getInt("set_network_speed_font_size", 7)
+        /** 网速视图底部内边距（dp）；由 dataChannel 更新。 */
         var getBottomPadding =
             preferences(ModulePrefs).getInt("set_network_speed_padding_bottom", 0)
+        /** 双排模式的自定义行间距（dp），-1 表示使用系统默认间距；由 dataChannel 更新。 */
         var setInterval =
             preferences(ModulePrefs).getInt("set_network_speed_double_row_spacing", -1)
 
+        /** 系统双行布局中数字视图的底部外边距（px），首次需要时从资源解析。 */
         var bMargin = 0
+        /** 系统双行布局中单位视图的顶部外边距（px），首次需要时从资源解析。 */
         var tMargin = 0
 
+        /** 是否已完成系统双行基线间距解析，避免热重载后重复读取资源。 */
         private var baselineResolved = false
 
         /**
@@ -191,6 +233,7 @@ object StatusBarNetWorkSpeed : YukiBaseHooker() {
             baselineResolved = true
         }
 
+        /** 订阅网速视图配置，并安装视图填充、状态应用与字体覆盖相关 hook。 */
         @SuppressLint("DiscouragedApi")
         override fun onHook() {
             dataChannel.wait<String>("statusbar_network_layout") { layoutMode = it }
@@ -213,6 +256,7 @@ object StatusBarNetWorkSpeed : YukiBaseHooker() {
                 "com.oplusos.systemui.statusbar.widget.NetworkSpeedView",
                 "com.oplus.systemui.statusbar.phone.netspeed.widget.NetworkSpeedView" //C14 C15
             ).toClass().resolve().apply {
+                // 视图字段在安装期解析一次，运行期回调只通过 copy().of(实例) 访问
                 val mState = firstField { type = networkSpeedIconState }
                 val mBlocked = firstFieldOrNull { name = "mBlocked" }
                 val mSpeed = firstField { name = "mSpeed" }
@@ -248,17 +292,33 @@ object StatusBarNetWorkSpeed : YukiBaseHooker() {
                             return@before
                         }
 
-                        val copy = state.asResolver().firstMethod { name = "copy" }.invoke()
-                        val getVisible = state.asResolver().firstMethod { name = "getVisible" }
-                            .invoke<Boolean>() ?: false
+                        // 状态对象方法在运行期按实例查找，任一缺失都回退宿主原实现
+                        val copyMethod = state.asResolver().firstMethodOrNull { name = "copy" }
+                        if (copyMethod == null) {
+                            YLog.error("$TAG NetworkSpeedIconState.copy 方法缺失，回退原实现")
+                            return@before
+                        }
+                        val copy = copyMethod.invoke()
+                        val getVisibleMethod = state.asResolver()
+                            .firstMethodOrNull { name = "getVisible" }
+                        if (getVisibleMethod == null) {
+                            YLog.error("$TAG NetworkSpeedIconState.getVisible 方法缺失，回退原实现")
+                            return@before
+                        }
+                        val getVisible = getVisibleMethod.invoke<Boolean>() ?: false
                         mState.copy().of(instance).set(copy)
                         val block = mBlocked?.copy()?.of(instance)?.get<Boolean>() ?: false
                         val visible = getVisible && !block
                         if (visible != viewGroup.isVisible) viewGroup.isVisible = visible
                         if (!visible) return@before
 
-                        val speedText = state.asResolver().firstMethod { name = "getSpeedText" }
-                            .invoke<Long>() ?: 0
+                        val getSpeedTextMethod = state.asResolver()
+                            .firstMethodOrNull { name = "getSpeedText" }
+                        if (getSpeedTextMethod == null) {
+                            YLog.error("$TAG NetworkSpeedIconState.getSpeedText 方法缺失，回退原实现")
+                            return@before
+                        }
+                        val speedText = getSpeedTextMethod.invoke<Long>() ?: 0
                         if (speedText < 0 || speedText > 1024.0.pow(5.0) * 1000.0) {
                             return@before
                         }
@@ -344,12 +404,20 @@ object StatusBarNetWorkSpeed : YukiBaseHooker() {
             }
         }
 
+        /** 上次采样时的累计接收字节数，用于计算双排模式的实时下行速率。 */
         var lastRxTotalBytes = 0L
+        /** 上次采样时的累计发送字节数，用于计算双排模式的实时上行速率。 */
         var lastTxTotalBytes = 0L
 
+        /** 上次采样的单调时钟时间（纳秒），0 表示尚未建立基线。 */
         var lastCalcTime = 0L
+        /** 上次计算得到的（下行、上行）速率缓存（字节/秒）。 */
         var lastCalcTotal = Pair(0L, 0L)
 
+        /**
+         * 采样系统总流量并计算上下行速率（字节/秒）。
+         * Android 12 起从总流量中扣除回环接口流量；两次采样间隔不足 0.1 秒时复用上次结果。
+         */
         private fun calcTotal(): Pair<Long, Long> {
             val currentTime = SystemClock.elapsedRealtimeNanos()
 
@@ -392,6 +460,7 @@ object StatusBarNetWorkSpeed : YukiBaseHooker() {
             return lastCalcTotal
         }
 
+        /** 把字节速率格式化为带单位文本（B/KB/MB 与 /s），并按开关去掉空格、单位或每秒后缀。 */
         private fun getTotalFormatSpeed(
             bytes: Float, noSpace: Boolean, noUnit: Boolean, noSecond: Boolean
         ): String {

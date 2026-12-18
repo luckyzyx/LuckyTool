@@ -16,6 +16,7 @@ import com.luckyzyx.luckytool.utils.getOSVersionCode
  */
 object StatusBarTilesPage {
 
+    /** 页面配置：页面键、偏好文件、SystemUI 作用域及重启入口。 */
     val spec = PageSpec(
         pageKey = "statusbar_tiles",
         prefsName = ModulePrefs,
@@ -31,6 +32,7 @@ object StatusBarTilesPage {
             title = c.getString(R.string.enable_nfc_delay_shutdown),
             notify = true,
         )
+        // 开启延时关闭后才允许填写自定义时长
         if (state.getBoolean("enable_nfc_delay_shutdown")) {
             editText(
                 key = "custom_nfc_delay_shutdown_time",
@@ -56,6 +58,7 @@ object StatusBarTilesPage {
         )
         // 特殊磁贴
         if (SDK >= A13) {
+            // Android 13 起提供以下特殊磁贴显示与间距配置
             group(title = c.getString(R.string.SpecialTiles)) {
                 list(
                     key = "set_media_player_display_mode",
@@ -66,8 +69,10 @@ object StatusBarTilesPage {
                     summary = c.getString(R.string.current_mode) + ": %s",
                     notify = true,
                 )
+                // 媒体播放器显示模式非 0 时才展示相关磁贴选项
                 if (state.getString("set_media_player_display_mode", "0") != "0") {
                     if (SDK >= A14) {
+// 仅 Android 14 及以上提供磁贴自动展开开关
                         switch(
                             key = "auto_expand_tile_rows_horizontal",
                             title = c.getString(R.string.auto_expand_tile_rows_horizontal),
@@ -78,6 +83,7 @@ object StatusBarTilesPage {
                             notify = true,
                             onChange = { v ->
                                 if (v) {
+                                    // 自动展开依赖特殊磁贴间距与经典控制中心布局，联动打开对应键
                                     state.set("control_center_custom_gaps_for_special_tile", true)
                                     state.set("control_center_tile_enable", true)
                                 }
@@ -85,12 +91,14 @@ object StatusBarTilesPage {
                         )
                     }
                     if (state.getString("set_media_player_display_mode", "0") == "1") {
+                        // 仅模式 1 提供强制显示媒体切换按钮
                         switch(
                             key = "force_enable_media_toggle_button",
                             title = c.getString(R.string.force_enable_media_toggle_button),
                         )
                     }
                     if (osCode >= 27) {
+// ColorOS 13.1 起可单独调整特殊磁贴间距
                         switch(
                             key = "control_center_custom_gaps_for_special_tile",
                             title = c.getString(R.string.control_center_custom_gaps_for_special_tile),
@@ -101,10 +109,12 @@ object StatusBarTilesPage {
                             },
                             notify = true,
                             onChange = { v ->
+                                // 关闭自定义间距时同步关闭自动展开，避免留下无效组合
                                 if (!v) state.set("auto_expand_tile_rows_horizontal", false)
                             },
                         )
                         if (state.getBoolean("control_center_custom_gaps_for_special_tile")) {
+                            // 开启自定义间距后才显示上下间距滑条
                             slider(
                                 key = "control_center_special_tile_top_gap",
                                 title = c.getString(R.string.control_center_special_tile_top_gap),
@@ -120,6 +130,7 @@ object StatusBarTilesPage {
                                 notify = true,
                             )
                             if (osCode >= 30) {
+// ColorOS 14.0 起提供水平亮度条顶部间距开关
                                 switch(
                                     key = "decrease_horizontal_brightness_bar_top_gap",
                                     title = c.getString(R.string.decrease_horizontal_brightness_bar_top_gap),
@@ -177,11 +188,14 @@ object StatusBarTilesPage {
                 title = c.getString(R.string.control_center_tile_enable),
                 summary = c.getString(R.string.classic_control_center_mode_only),
                 onChange = { v ->
+                    // 关闭经典磁贴布局时同步关闭自动展开，避免残留冲突配置
                     if (!v) state.set("auto_expand_tile_rows_horizontal", false)
                 },
             )
+            // 仅经典控制中心磁贴布局启用后展示行列数配置
             if (state.getBoolean("control_center_tile_enable")) {
                 if (SDK < A13) {
+                    // Android 13 之前使用旧版行列键
                     slider(
                         key = "tile_unexpanded_columns_vertical",
                         title = c.getString(R.string.tile_unexpanded_columns_vertical),
@@ -208,6 +222,7 @@ object StatusBarTilesPage {
                     )
                 }
                 if (SDK >= A13) {
+                    // Android 13 起改用带 c13 后缀的布局键
                     slider(
                         key = "tile_unexpanded_columns_vertical_c13",
                         title = c.getString(R.string.tile_unexpanded_columns_vertical),

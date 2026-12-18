@@ -30,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import com.itos.coui.icon.Icon as CouiIcon
 import com.itos.coui.icons.CouiIcons
 import com.itos.coui.search.CouiSearchBarDefaults
 import com.itos.coui.shape.CouiCapsuleShape
@@ -116,15 +117,21 @@ internal fun AppSearchBar(
 
 /** 搜索条一行内的配色与字体：版式两条线共用，这里只按线取语义色、字体与胶囊形状。 */
 private class AppSearchFieldColors(
+    /** 胶囊底色。 */
     val fill: Color,
+    /** 强调色：输入光标与筛选入口激活态。 */
     val accent: Color,
+    /** 提示文字、前置图标与未激活筛选图标的次级色。 */
     val hint: Color,
+    /** 输入文字样式，已包含可用态对应的前景色。 */
     val text: TextStyle,
     /** 清除键的圆形底色，压着白色叉号。 */
     val clear: Color,
+    /** 胶囊裁剪形状：COUI 线为胶囊，Material 线为圆形。 */
     val shape: Shape,
 )
 
+/** 按当前外观线与可用态取搜索条的配色、字体与形状；两条线只差语义色与形状，版式尺寸一致。 */
 @Composable
 private fun appSearchFieldColors(enabled: Boolean): AppSearchFieldColors = when (LocalUiMode.current) {
     UiMode.Coui -> {
@@ -176,7 +183,7 @@ private fun ClearSearchButton(onClick: () -> Unit, enabled: Boolean, colors: App
             contentAlignment = Alignment.Center,
         ) {
             when (LocalUiMode.current) {
-                UiMode.Coui -> Icon(
+                UiMode.Coui -> CouiIcon(
                     imageVector = CouiIcons.Filled.Close,
                     contentDescription = stringResource(R.string.appinfo_clear_search),
                     modifier = Modifier.size(AppListHeadSpec.FieldClearGlyphSize),
@@ -198,7 +205,7 @@ private fun ClearSearchButton(onClick: () -> Unit, enabled: Boolean, colors: App
 @Composable
 private fun SearchLeadingIcon(tint: Color) {
     when (LocalUiMode.current) {
-        UiMode.Coui -> Icon(
+        UiMode.Coui -> CouiIcon(
             imageVector = CouiIcons.Outlined.Search,
             contentDescription = null,
             modifier = Modifier.size(AppListHeadSpec.FieldIconSize),
@@ -237,7 +244,7 @@ private fun SearchSlotIcon(
         contentAlignment = Alignment.Center,
     ) {
         when (LocalUiMode.current) {
-            UiMode.Coui -> Icon(
+            UiMode.Coui -> CouiIcon(
                 imageVector = couiIcon,
                 contentDescription = contentDescription,
                 modifier = Modifier.size(AppListHeadSpec.FieldIconSize),

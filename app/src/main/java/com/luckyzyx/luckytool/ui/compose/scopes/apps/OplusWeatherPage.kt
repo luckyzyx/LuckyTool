@@ -10,6 +10,7 @@ import com.luckyzyx.luckytool.utils.getOSVersionCode
  */
 object OplusWeatherPage {
 
+    /** 页面声明：注册键 oplus_weather，宿主与作用域为 com.coloros.weather2；DSL 按 OS 版本筛选底部广告、浏览器跳转与预报等开关。 */
     val spec = PageSpec(
         pageKey = "oplus_weather",
         prefsName = ModulePrefs,
@@ -29,6 +30,7 @@ object OplusWeatherPage {
             key = "enable_15_day_weather_expand_list",
             title = c.getString(R.string.enable_15_day_weather_expand_list),
         )
+        // 降雨云图页只在 OS 30~34 提供
         if (getOSVersionCode in 30..34) {
             switch(
                 key = "restore_rainfall_cloud_map_page",

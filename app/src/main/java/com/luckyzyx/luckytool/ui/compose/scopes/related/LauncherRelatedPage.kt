@@ -19,6 +19,7 @@ import com.topjohnwu.superuser.ShellUtils
  */
 object LauncherRelatedPage {
 
+    /** 页面配置：页面键、桌面偏好文件、两个桌面包名与仅安装原生桌面时可见性。 */
     val spec = PageSpec(
         pageKey = "launcher",
         prefsName = ModulePrefs,
@@ -50,6 +51,7 @@ object LauncherRelatedPage {
                 key = "allow_app_names_display_multiple_lines",
                 title = c.getString(R.string.allow_app_names_display_multiple_lines),
             )
+            // 允许多行显示后才提供行高调节
             if (state.getBoolean("allow_app_names_display_multiple_lines")) {
                 slider(
                     key = "custom_app_icon_name_line_height",
@@ -66,6 +68,7 @@ object LauncherRelatedPage {
                 summary = c.getString(R.string.statusbar_clock_if_zero_summary),
             )
             if (osCode >= 37) {
+// ColorOS 16.0.0 起才支持关闭长按图标的二级菜单
                 switch(
                     key = "disable_long_press_app_icon_secondary_menu",
                     title = c.getString(R.string.disable_long_press_app_icon_secondary_menu),
@@ -75,6 +78,7 @@ object LauncherRelatedPage {
         // 应用徽标
         group(title = c.getString(R.string.AppBadgeRelated)) {
             if (osCode < 33) {
+                // 旧版系统通过更新圆点开关控制提示点
                 switch(
                     key = "enable_display_app_update_dot",
                     title = c.getString(R.string.enable_display_app_update_dot),
@@ -82,6 +86,7 @@ object LauncherRelatedPage {
                 )
             }
             if (osCode >= 33) {
+                // 新版系统改为选择更新圆点显示模式
                 list(
                     key = "set_app_update_dot_display_mode",
                     title = c.getString(R.string.set_app_update_dot_display_mode),
@@ -133,6 +138,7 @@ object LauncherRelatedPage {
                 key = "enable_folder_layout_adjustment",
                 title = c.getString(R.string.enable_folder_layout_adjustment),
             )
+            // 开启文件夹布局调整后才显示行列数与预览联动配置
             if (state.getBoolean("enable_folder_layout_adjustment")) {
                 slider(
                     key = "set_icon_rows_in_folder",
@@ -216,6 +222,7 @@ object LauncherRelatedPage {
                 key = "enable_drawer_layout_adjustment",
                 title = c.getString(R.string.enable_drawer_layout_adjustment),
             )
+            // 开启抽屉布局调整后才显示列数配置
             if (state.getBoolean("enable_drawer_layout_adjustment")) {
                 slider(
                     key = "set_icon_columns_in_drawer",
@@ -261,6 +268,7 @@ object LauncherRelatedPage {
                 title = c.getString(R.string.launcher_layout_enable),
                 summary = c.getString(R.string.launcher_layout_row_colume),
             )
+            // 开启自定义桌面行列数后才显示行列滑条
             if (state.getBoolean("launcher_layout_enable")) {
                 slider(
                     key = "launcher_layout_max_rows",

@@ -39,6 +39,8 @@ fun CouiAppTheme(
 ) {
     val colorMode = appSettings.colorMode
     val darkTheme = colorMode.resolveDarkTheme()
+    // 纯黑只在深色下成立：浅色色板配纯黑底会让前景色不可读
+    val isAmoled = appSettings.amoled && darkTheme
 
     themeWindowAppearance(darkTheme)
 
@@ -47,14 +49,15 @@ fun CouiAppTheme(
         val colorScheme = rememberAppColorScheme(
             seedColor = rememberSeedColor(appSettings = appSettings, isDark = darkTheme),
             isDark = darkTheme,
-            isAmoled = colorMode.isAmoled,
+            isAmoled = isAmoled,
             style = appSettings.paletteStyle,
             specVersion = appSettings.colorSpec,
         ).animateAsState()
-        couiColorScheme(colorScheme, darkTheme, colorMode.isAmoled)
+        couiColorScheme(colorScheme, darkTheme, isAmoled)
     } else {
-        couiPresetColorScheme(darkTheme, colorMode.isAmoled)
+        couiPresetColorScheme(darkTheme, isAmoled)
     }
+    // 用同一套 COUI 色板反推 M3 色板，供仍由 material3 渲染的弹层与底部弹窗读取
     val materialScheme = couiMaterialColorScheme(couiColors, darkTheme)
 
     CompositionLocalProvider(

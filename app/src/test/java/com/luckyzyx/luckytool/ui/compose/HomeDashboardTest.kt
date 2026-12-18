@@ -91,10 +91,17 @@ class HomeDashboardTest {
     @Test
     fun `home actions remain available and expansion survives theme changes and recreation`() {
         val saved: Bundle
-        HomeHost(UiMode.Coui, ColorMode.LIGHT, update = true).use { h ->
+        // 弹层断言跑在 material 外观下：COUI 菜单在 SDK≥34 用 Mesh 画阴影，Robolectric 构造即抛
+        // IllegalArgumentException: MeshSpecification construction failed；COUI 页面渲染由其余用例覆盖。
+        HomeHost(UiMode.Material, ColorMode.LIGHT, update = true).use { h ->
+            // 重启键先弹菜单，选中「重启系统」才回传动作
             h.ui.clickLabel(h.ui.activity.getString(R.string.menu_reboot))
+            h.ui.advance()
+            h.ui.clickText(h.ui.activity.getString(R.string.reboot))
+            h.ui.advance()
             h.ui.clickLabel(h.ui.activity.getString(R.string.about_title))
             assertEquals(1, h.restart)
+            assertEquals("reboot", h.restartAction)
             assertEquals(1, h.about)
             h.longClick("模块已激活")
             assertEquals(1, h.status)
@@ -109,7 +116,7 @@ class HomeDashboardTest {
             h.ui.advance()
             h.scrollTo(frameworkLine)
             assertNotNull(h.ui.textNode(rootLine))
-            h.mode = UiMode.Material
+            h.mode = UiMode.Coui
             h.ui.advance()
             h.scrollTo("收起详细信息")
             assertNotNull(h.ui.textNode("收起详细信息"))
@@ -171,6 +178,34 @@ class HomeDashboardTest {
         }
     }
 
+    @Test
+    fun `build type badge sits after module status and long version stays on one line on narrow screens`() {
+        for (mode in UiMode.entries) {
+            for (buildType in listOf("DEBUG", "RELEASE")) {
+                for (moduleVersion in listOf("1.3.5_beta (22848)", "1.3.5_beta_ci2612051454 (24512)")) {
+                    HomeHost(mode, ColorMode.LIGHT, width = 720, fontScale = 1f).use { h ->
+                        h.data = sample.copy(moduleVersion = moduleVersion, buildType = buildType)
+                        h.ui.advance()
+                        val status = h.ui.activity.getString(R.string.module_isactivated)
+                        val version = "${h.ui.activity.getString(R.string.version)}: $moduleVersion"
+                        val versionNode = h.ui.textNode(version)!!
+                        val statusNode = requireNotNull(h.ui.textNode(status)) { "Missing $status in $mode" }
+                        val badge = requireNotNull(h.ui.textNode(buildType)) { "Missing $buildType badge in $mode" }
+                        // 100% 字体缩放下，360dp 窄屏的本地与 CI 版本行都不应折行；徽标在模块状态文字之后同一行。
+                        assertEquals(1, h.layout(version).lineCount)
+                        assertEquals(1, h.layout(buildType).lineCount)
+                        assertTrue(badge.boundsInRoot.right <= 720f)
+                        assertTrue(badge.boundsInRoot.left >= statusNode.boundsInRoot.right)
+                        assertTrue(badge.boundsInRoot.bottom > statusNode.boundsInRoot.top)
+                        assertTrue(badge.boundsInRoot.top < statusNode.boundsInRoot.bottom)
+                        // 徽标随模块状态行位于版本行上方，版本行不再与徽标共用一行。
+                        assertTrue(badge.boundsInRoot.bottom <= versionNode.boundsInRoot.top)
+                    }
+                }
+            }
+        }
+    }
+
     private class HomeHost(
         mode: UiMode,
         color: ColorMode,
@@ -184,6 +219,7 @@ class HomeDashboardTest {
         var mode by mutableStateOf(mode)
         var data by mutableStateOf(sample.copy(updateVersion = if (update) "1.3.6 (22900)" else null))
         var restart = 0
+        var restartAction: String? = null
         var about = 0
         var status = 0
         var update = 0
@@ -206,7 +242,8 @@ class HomeDashboardTest {
                             if (tab == MainTab.Home) {
                                 HomeDashboard(
                                     state = data,
-                                    onRestart = { restart++ }, onAbout = { about++ }, onUpdate = { this.update++ },
+                                    onRestart = { restartAction = it; restart++ },
+                                    onAbout = { about++ }, onUpdate = { this.update++ },
                                     onStatusLongClick = { status++ }, onCopyDeviceInfo = { copy++ },
                                     onDonate = { donate++ }, onDonateMethods = { donateMethods++ }, onOpenNotice = {},
                                 )

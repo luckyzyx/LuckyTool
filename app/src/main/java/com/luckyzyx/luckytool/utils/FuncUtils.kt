@@ -60,27 +60,59 @@ import kotlin.math.roundToLong
 import kotlin.random.Random
 import kotlin.system.exitProcess
 
-/** 设备信息按字段保存，显示时再根据当前语言解析标题。 */
+/**
+ * 设备信息按字段保存，显示时再根据当前语言解析标题。
+ * @property labelRes 标题的字符串资源 ID。
+ * @property value 已拼好的字段值文本，空值已过滤。
+ */
 data class DeviceInfoEntry(val labelRes: Int, val value: String)
 
+/**
+ * 汇总设备型号、系统、版本、硬件等信息，返回供界面按行展示的条目列表。
+ * [controller] 可为空（跨进程服务未连接时），缺失字段会以 "—" 占位。
+ */
 fun getDeviceInfoEntries(controller: IGlobalFuncController? = null): List<DeviceInfoEntry> {
+    //过滤空值与字面量 "null"，全部为空时统一显示占位符
     fun value(vararg parts: String?): String = parts
         .filterNot { it.isNullOrBlank() || it.equals("null", ignoreCase = true) }
         .joinToString(" ").ifBlank { "—" }
+
     val serial = controller?.snInfo
     val chip = controller?.chipInfo
     val osCode = getOSVersionCode
     val osName = if (osCode > 0) runCatching { getOSVersionName(osCode) }.getOrNull()
         ?.takeUnless { it == "null" } else null
     val systemVersion = "Android ${Build.VERSION.RELEASE} (${Build.VERSION.SDK_INT})" +
-        (osName?.let { " · OS $it ($osCode)" } ?: "")
+            (osName?.let { " · OS $it ($osCode)" } ?: "")
     return buildList {
-        add(DeviceInfoEntry(R.string.model, value(getFingerPrintBrand, getFingerPrintModel, getModelMarketName())))
+        add(
+            DeviceInfoEntry(
+                R.string.model,
+                value(getFingerPrintBrand, getFingerPrintModel, getModelMarketName())
+            )
+        )
         add(DeviceInfoEntry(R.string.system, systemVersion))
         add(DeviceInfoEntry(R.string.version, value(controller?.otaVersion)))
-        add(DeviceInfoEntry(R.string.product, value(Build.PRODUCT, Build.DEVICE, controller?.cpuInfo, controller?.prjNameInfo, controller?.slotInfo)))
-        add(DeviceInfoEntry(R.string.build_version, value(Build.DISPLAY, getManifestEndVersion(controller?.manifestVersion))))
+        add(
+            DeviceInfoEntry(
+                R.string.product,
+                value(
+                    Build.PRODUCT,
+                    Build.DEVICE,
+                    controller?.cpuInfo,
+                    controller?.prjNameInfo,
+                    controller?.slotInfo
+                )
+            )
+        )
+        add(
+            DeviceInfoEntry(
+                R.string.build_version,
+                value(Build.DISPLAY, getManifestEndVersion(controller?.manifestVersion))
+            )
+        )
         add(DeviceInfoEntry(R.string.flash, value(controller?.flashInfo)))
+        //SN 与芯片信息相同时合并成一行，否则拆开分别展示，避免同一值重复出现
         if (serial == chip) {
             add(DeviceInfoEntry(R.string.home_device_pas, value(controller?.pcbInfo, serial)))
         } else {
@@ -94,6 +126,7 @@ fun getDeviceInfoEntries(controller: IGlobalFuncController? = null): List<Device
 fun Context.getDeviceInfo(
     controller: IGlobalFuncController? = null, isLog: Boolean = false
 ): String = buildList {
+    //日志场景额外附带模块/框架/设备标识行，界面展示时不需要这些调试信息
     if (isLog) {
         add("${getString(R.string.module_version)} $getVersionName($getVersionCode)")
         add(DeviceUtils.getRootVersion(this@getDeviceInfo))
@@ -154,6 +187,7 @@ fun Context.openApp(packNames: Array<String>) {
  * @param packName String
  */
 fun Context.openApp(packName: String?) {
+    //包名为空说明调用方没有目标应用，直接跳过
     if (packName.isNullOrBlank()) return
     PackageUtils(packageManager).getLaunchIntentForPackage(packName)?.apply {
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -173,16 +207,14 @@ fun Context.showToast(id: Int, long: Boolean? = false) {
     showToast(getString(id), long)
 }
 
+/** 弹出 Toast；[long] 为 true 时使用长时长。 */
 fun Context.showToast(msg: String, long: Boolean? = false) = if (long == true) {
     toast(msg, Toast.LENGTH_LONG)
 } else {
     toast(msg)
 }
 
-/**
- * 获取自定义刷新率
- * @return [List]
- */
+/** 获取内置的自定义刷新率档位列表（30/60/90/120/144 Hz）。 */
 fun getFpsMode1(): ArrayList<Any?> {
     return ArrayList<Any?>().apply {
         add(0, DisplayMode(0, refreshRate = 30.0F))
@@ -194,9 +226,8 @@ fun getFpsMode1(): ArrayList<Any?> {
 }
 
 /**
- * 获取设备刷新率
- * @receiver Context
- * @return Array<String>
+ * 通过 shell 查询设备支持的 DisplayMode 并解析成对象列表。
+ * 每行格式为 DisplayMode{id=..., width=..., ...}，解析不到的字段保留默认值。
  */
 fun getFpsMode2(): ArrayList<DisplayMode> {
     val list = ArrayList<DisplayMode>()
@@ -232,16 +263,22 @@ fun getFpsMode2(): ArrayList<DisplayMode> {
  * @param refresh String?
  * @param name String
  */
+/** 把最小与峰值刷新率同时设为 [refresh]。 */
 fun setRefresh(context: Context, name: String, refresh: String?) {
     setParameter(context, name, "min_refresh_rate", refresh)
     setParameter(context, name, "peak_refresh_rate", refresh)
 }
 
+/** 分别设置最小与峰值刷新率。 */
 fun setRefresh(context: Context, name: String, minRefresh: String?, peakRefresh: String?) {
     setParameter(context, name, "min_refresh_rate", minRefresh)
     setParameter(context, name, "peak_refresh_rate", peakRefresh)
 }
 
+/**
+ * 向系统设置写入一条刷新率参数；写入异常时弹 Toast 提示失败。
+ * [name] 仅用于失败提示，[key] 与 [value] 才是写入 settings/system 的键值。
+ */
 fun setParameter(context: Context, name: String, key: String?, value: String?) {
     val contentResolver = context.contentResolver
     safeOf({
@@ -317,6 +354,7 @@ val Float.dp: Float // [xxhdpi](360 -> 1080)
         TypedValue.COMPLEX_UNIT_DIP, this, Resources.getSystem().displayMetrics
     )
 
+/** Int 型 dp 值换算为像素（取整）。 */
 val Int.dp: Int
     get() = TypedValue.applyDimension(
         TypedValue.COMPLEX_UNIT_DIP,
@@ -324,11 +362,13 @@ val Int.dp: Int
         Resources.getSystem().displayMetrics
     ).toInt()
 
+/** 浮点 sp 值按系统字体缩放换算为像素。 */
 val Float.sp: Float // [xxhdpi](360 -> 1080)
     get() = TypedValue.applyDimension(
         TypedValue.COMPLEX_UNIT_SP, this, Resources.getSystem().displayMetrics
     )
 
+/** Int 型 sp 值换算为像素（取整）。 */
 val Int.sp: Int
     get() = TypedValue.applyDimension(
         TypedValue.COMPLEX_UNIT_SP,
@@ -351,6 +391,7 @@ fun Context.copyStr(string: CharSequence) {
  * @return Bitmap?
  */
 fun base64ToBitmap(code: String): Bitmap? {
+    //输入为 data URL 时截取逗号后的 Base64 负载再解码
     val decode: ByteArray = Base64.decode(code.split(",")[1], Base64.DEFAULT)
     return decode.decodeToBitmapOrNull(0, decode.size)
 }
@@ -391,6 +432,7 @@ fun getRandomString(length: Int): String {
     val random = Random
     val sb = StringBuffer()
     for (i in 0 until length) {
+        //在数字下标 0/1/2 中随机选一类，分别生成大写字母、小写字母或数字
         val number: Int = random.nextInt(3)
         var result: Long
         when (number) {
@@ -460,6 +502,7 @@ fun getPackageAbsolutePath(
         "${CommandUtils.pmlist} -f | ${CommandUtils.grep} $packName" + if (ignoreCase) " -i" else ""
     ).to(list).exec()
     list.forEachIndexed { _, str ->
+        //每行形如 package:/data/app/xxx=com.xxx，最后一个等号后是包名、前面是 apk 路径
         val pack = str.replace("package:", "")
         val key = pack.substringAfterLast("=")
         val value = pack.substringBeforeLast("=")
@@ -499,6 +542,7 @@ fun uninstallApp(packName: String, userId: String? = "") {
  */
 fun forceUninstallApp(packName: String) {
     getPackageAbsolutePath(packName).forEach { (k, v) ->
+        //只处理包名完全匹配的条目，避免误删同前缀应用
         if (k == packName) ShellUtils.fastCmd(
             "${CommandUtils.chattr} -i -a $v",
             "${CommandUtils.rmrf} $v"
@@ -540,10 +584,12 @@ fun Context.bindRootService(
     val intent = Intent(this, serviceClazz)
     val serviceConnection = object : ServiceConnection {
         override fun onServiceConnected(componentName: ComponentName?, iBinder: IBinder?) {
+            //连接建立后把 Binder 与组件名转交调用方处理
             onConnected(componentName, iBinder)
         }
 
         override fun onServiceDisconnected(componentName: ComponentName?) {
+            //连接断开时通知调用方，由调用方决定后续重连
             onDisconnected(componentName)
         }
     }
@@ -559,13 +605,14 @@ fun getRefreshRateStatus(): Boolean = safeOfFalse {
 //    Result: Parcel(00000000    '....')
     val command = CommandUtils.getRefreshRateStatus
     val result = ShellUtils.fastCmd(command)
+    //无输出或内核拒绝执行时按关闭处理
     if (result.isBlank()) return@safeOfFalse false
-    return if (result.contains("Operation not permitted", true)) false
-    else when (result.filterNumber.toIntOrNull()) {
-        0 -> false
-        1 -> true
-        else -> false
-    }
+    return !result.contains("Operation not permitted", true) &&
+            when (result.filterNumber.toIntOrNull()) {
+                0 -> false
+                1 -> true
+                else -> false
+            }
 }
 
 /**
@@ -585,7 +632,6 @@ fun showRefreshRate(status: Boolean) {
  * @param view View/Context/Resources
  * @param result Function1<Boolean, Unit>
  */
-
 fun getScreenOrientation(view: View, result: (Boolean) -> Unit) {
     getScreenOrientation(view.resources) { result(it) }
 }
@@ -610,6 +656,7 @@ fun getScreenOrientation(context: Context, result: (Boolean) -> Unit) {
  */
 fun getScreenOrientation(resource: Resources, result: (Boolean) -> Unit) {
     val mConfiguration: Configuration = resource.configuration
+    //只回调明确的横竖屏方向，未定义方向时保持静默
     if (mConfiguration.orientation == Configuration.ORIENTATION_PORTRAIT) {
         result(true)
     }
@@ -641,6 +688,7 @@ suspend fun getUsers(): Array<String> {
 fun getCharColor(char: CharSequence): Int? {
     val sp = SpannableString(char)
     val colorSpan = sp.getSpans(0, sp.length, classOf<ForegroundColorSpan>())
+    //取首个 ForegroundColorSpan 的前景色，没有 Span 时返回 null 由调用方走默认色
     return if (colorSpan != null && colorSpan.isNotEmpty()) colorSpan[0].foregroundColor else null
 }
 
@@ -654,10 +702,12 @@ fun getCharSpans(char: CharSequence): Array<out ForegroundColorSpan>? {
     return if (colorSpans == null || colorSpans.isEmpty()) null else colorSpans
 }
 
+/** 校验运行中模块的包名与版本是否与已安装包一致，不一致说明已被覆盖升级，需退出重新加载。 */
 fun Context.verityPackage() = safeOf({ exitModule() }) {
     val packInfo =
         PackageUtils(packageManager).getPackageInfo(BuildConfig.APPLICATION_ID, 0) ?: return@safeOf
     if (packInfo.packageName != packageName || packInfo.versionName != getVersionName || packInfo.longVersionCode != getVersionCode.toLong()) {
+        //任一标识不一致都说明当前进程仍是旧代码，退出模块避免界面与逻辑错位
         exitModule()
     }
 }
@@ -689,11 +739,13 @@ fun closeScreen(context: Context) {
     }.invoke(SystemClock.uptimeMillis())
 }
 
+/** 将当前 logcat 快照导出到 [file]；创建文件或执行命令失败时记日志并返回 false。 */
 fun logcatToFile(file: File): Boolean {
     return try {
         if (!file.exists()) file.createNewFile()
         ShellUtils.fastCmdResult("${CommandUtils.logcat} -d -f ${file.absolutePath}")
     } catch (e: Exception) {
+        //导出失败不向上抛，由调用方按返回值提示
         LogUtils.e("logcatToFile", "logcat", "$e", true)
         false
     }
@@ -751,6 +803,7 @@ fun JSONArray.toStringList(): ArrayList<String> {
     if (length() <= 0) return list
     for (i in 0 until length()) {
         val str = optString(i)
+        //跳过空白项，避免生成空标题
         if (str.isNotBlank()) list.add(str)
     }
     return list
@@ -764,12 +817,14 @@ fun JSONArray.toStringList(): ArrayList<String> {
 fun String.convertList(): ArrayList<String> {
     val list = ArrayList<String>()
     if (startsWith("[") && endsWith("]")) {
+        //仅接受 [a, b] 形式的字符串；其它文本返回空列表
         val tmp = replaceSpace.removePrefix("[").removeSuffix("]").split(",")
         list.addAll(tmp)
     }
     return list
 }
 
+/** 取 manifest 版本号末两段拼成展示文本；输入为空或不足两段时返回空串。 */
 fun getManifestEndVersion(string: String?): String {
     if (string.isNullOrBlank()) return ""
     string.split(".").apply {
@@ -785,13 +840,14 @@ fun getManifestEndVersion(string: String?): String {
 fun startMirageWindow(intent: Intent?): Int = MirageHangUpUtils.startMirageWindow(intent)
 
 /**
- * 把充电技术名称绘制成 drawable
+ * 按官方技术图标的尺寸把充电技术名称绘制成 drawable
  *
- * 官方技术图标是固定高度的矢量图 (如 os15_charge_tech_super_vooc_en 为 78x12dp),
- * 直接按字号绘制会比它高出半个字, 把下面的瓦数胶囊顶得更低; 这里按墨迹高度缩放到
- * [heightDp], 让 drawable 的占位与官方图标一致.
+ * 官方技术图标是固定尺寸的矢量图 (如 os15_charge_tech_super_vooc_en 为 78x12dp),
+ * 它决定这一行的占位与瓦数胶囊的位置; 模块取到的名称长短不一, 所以 drawable 固定为
+ * [width]x[height], 字号按两个方向中较小的一档缩放, 名称再长也只往里缩, 不撑开这一行.
+ * [width] 或 [height] 传 0 表示没有官方图标可参考, 此时退化为按墨迹尺寸绘制.
  */
-fun createTextDrawable(context: Context, text: String, heightDp: Float = 12F): Drawable {
+fun createTextDrawable(context: Context, text: String, width: Int, height: Int): Drawable {
     val paint = TextPaint().apply {
         color = Color.WHITE // 技术名称与官方图标同为白色
         textSize = 14F.dp
@@ -799,25 +855,33 @@ fun createTextDrawable(context: Context, text: String, heightDp: Float = 12F): D
         textAlign = Paint.Align.LEFT
     }
 
-    //先量一次墨迹高度, 再按目标高度反推字号
+    //先按初始字号量墨迹, 再按目标尺寸反推字号
     val ink = Rect()
     paint.getTextBounds(text, 0, text.length, ink)
-    if (ink.height() > 0) paint.textSize = paint.textSize * heightDp.dp / ink.height()
+    val padding = 1F.dp //留出抗锯齿与官方图标四周的空白
+    val boxWidth = width.takeIf { it > 0 } ?: (paint.measureText(text) + padding * 2).toInt()
+    val boxHeight = height.takeIf { it > 0 } ?: (ink.height() + padding * 2).toInt()
+    val contentWidth = boxWidth - padding * 2
+    val contentHeight = boxHeight - padding * 2
+    if (ink.width() > 0 && ink.height() > 0 && contentWidth > 0 && contentHeight > 0) {
+        paint.textSize *= minOf(
+            contentWidth / ink.width(),
+            contentHeight / ink.height()
+        )
+    }
 
-    val textWidth = paint.measureText(text)
     paint.getTextBounds(text, 0, text.length, ink)
-    val padding = 0.5F.dp //只留抗锯齿所需的留白
-
-    val bitmapWidth = (textWidth + padding * 2).toInt()
-    val bitmapHeight = (ink.height() + padding * 2).toInt()
-    val bitmap = createBitmap(bitmapWidth, bitmapHeight)
+    val bitmap = createBitmap(boxWidth.coerceAtLeast(1), boxHeight.coerceAtLeast(1))
     val canvas = Canvas(bitmap)
-    //按墨迹左上角对齐, 墨迹之外的空白不带进 drawable
-    canvas.drawText(text, padding - ink.left, padding - ink.top, paint)
+    //整体居中: 墨迹宽高之外的空白两侧对称, 换文案也不会左右跳
+    val x = (boxWidth - paint.measureText(text)) / 2F - ink.left
+    val y = (boxHeight - ink.height()) / 2F - ink.top
+    canvas.drawText(text, x, y, paint)
 
     return bitmap.toDrawable(context.resources)
 }
 
+/** 判断该包是否系统应用（FLAG_SYSTEM）；缺少 applicationInfo 时返回 false。 */
 fun PackageInfo.isSystem(): Boolean {
     val appInfo = applicationInfo ?: return false
     return appInfo.flags and ApplicationInfo.FLAG_SYSTEM == 1

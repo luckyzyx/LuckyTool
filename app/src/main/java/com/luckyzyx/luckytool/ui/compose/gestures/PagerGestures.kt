@@ -34,6 +34,7 @@ internal val PagerSnapSpring = spring<Float>(
  * 用于拖拽已由 [crossAxisPagerDrag] 接管的分页器，避免两套手势同时改页面位置。
  */
 internal object VerticalScrollOnlyConnection : NestedScrollConnection {
+    /** 只把纵向剩余速度交还子级滚动，横向速度清零，让分页器独占横向手势。 */
     override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity =
         Velocity(available.x, 0f)
 }
@@ -57,6 +58,7 @@ internal fun Modifier.crossAxisPagerDrag(
 ): Modifier {
     if (!enabled) return this
     return pointerInput(pagerState, rtl) {
+            // 触摸阈值用于区分点击/纵向滚动与横向翻页；速度阈值决定松手是翻页还是就近落位
             val touchSlop = viewConfiguration.touchSlop
             val minimumVelocity = PagerMinimumFlingVelocity.toPx()
             awaitEachGesture {
@@ -69,10 +71,12 @@ internal fun Modifier.crossAxisPagerDrag(
                 while (true) {
                     val event = awaitPointerEvent(PointerEventPass.Initial)
                     val change = event.changes.fastFirstOrNull { it.id == pointerId } ?: break
+                    // 事件已被子级消费（如子列表自己接管了滑动），本次分页手势退出
                     if (change.isConsumed) break
                     if (!change.pressed) {
                         val replacement = event.changes.fastFirstOrNull { it.pressed }
                         if (replacement != null) {
+                            // 主指针抬起但还有别的手指按着：把拖拽身份交给新指针并重置速度采样，避免手势中断
                             pointerId = replacement.id
                             tracker.resetTracking()
                             tracker.addPointerInputChange(replacement)
@@ -81,6 +85,7 @@ internal fun Modifier.crossAxisPagerDrag(
                         tracker.addPointerInputChange(change)
                         if (dragging) {
                             change.consume()
+                            // 横向甩动按布局方向换算符号后交给分页器落位；速度不足时 settle 自行就近选择目标页
                             val sign = pagerState.scrollSign(rtl)
                             val velocity = tracker.calculateVelocity().x * sign
                             scope.launch { pagerState.settle(velocity, minimumVelocity) }
@@ -93,6 +98,7 @@ internal fun Modifier.crossAxisPagerDrag(
                     if (!dragging) {
                         val dx = abs(accumulated.x)
                         val dy = abs(accumulated.y)
+                        // 超过触摸阈值且横向位移占优才认定为翻页拖拽
                         if (dx > touchSlop && dx > dy) {
                             dragging = true
                             change.consume()
@@ -104,6 +110,7 @@ internal fun Modifier.crossAxisPagerDrag(
                             break
                         }
                     } else {
+                        // 已进入翻页拖拽：每个 move 直接驱动分页偏移，不再等待分页器自家手势判定
                         change.consume()
                         pagerState.dispatchRawDelta(delta.x * pagerState.scrollSign(rtl))
                     }

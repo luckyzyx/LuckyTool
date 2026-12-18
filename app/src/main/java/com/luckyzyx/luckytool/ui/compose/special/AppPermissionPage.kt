@@ -47,6 +47,7 @@ import kotlinx.coroutines.withContext
  */
 object AppPermissionPage {
 
+    /** 设置页入口的页面规格：注册 pageKey 与设置页内容，作用域为空、不提供重启；阻塞态不走这里。 */
     val spec = PageSpec(
         pageKey = "app_permission",
         prefsName = SettingsPrefs,
@@ -65,12 +66,21 @@ object AppPermissionPage {
 }
 
 /** 权限行的查询状态快照（[PermissionUtils] 的纯查询结果） */
-private data class PermissionRowState(val granted: Boolean, val doNotAskAgain: Boolean)
+/** 权限行查询状态：是否已授权、是否被永久拒绝 */
+private data class PermissionRowState(
+    /** 系统是否已授予该权限 */
+    val granted: Boolean,
+    /** 是否被用户勾选「不再询问」永久拒绝，决定入口是重新申请还是跳系统设置 */
+    val doNotAskAgain: Boolean,
+)
 
 /** Root / LSPosed 只读信息（查询要起 shell，放 IO 线程） */
 private data class RootInfo(
+    /** 是否已取得 Root 权限 */
     val rooted: Boolean,
+    /** Root 实现来源描述（未就绪时由界面显示占位符） */
     val rootVersion: String,
+    /** Xposed 框架版本描述（未就绪时由界面显示占位符） */
     val frameworkVersion: String,
 )
 

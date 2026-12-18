@@ -26,6 +26,8 @@
     <string name="dark_theme_on">Always on</string>
     <string name="dark_theme_follow_system" translatable="false">@string/follow_system</string>
     <string name="dark_theme_on_amoled">Deep dark (AMOLED)</string>
+    <string name="dark_theme_deep_black">Pure black in dark mode</string>
+    <string name="dark_theme_deep_black_summary">Use pure black for dark backgrounds (AMOLED). Also applies when following the system; no effect in light mode.</string>
     <string name="theme_palette">Theme palette</string>
     <string name="theme_palette_summary">Theme color, palette style and color spec</string>
     <string name="theme_color_title">Theme color</string>
@@ -74,6 +76,30 @@
     <string name="privacy_agreement">Privacy Agreement</string>
     <string name="auto_check_update">Automatically check for updates</string>
     <string name="auto_check_update_summary">Automatically check for updates when opening the module home page</string>
+    <string name="update_settings_title">Update</string>
+    <string name="check_update_now">Check now</string>
+    <string name="check_update_last">Last checked: %s</string>
+    <string name="check_update_never">never</string>
+    <string name="check_update_latest">Already on the latest version</string>
+    <string name="check_update_failed">Update check failed, please check your network</string>
+    <string name="proxy_mode_title">Proxy mode</string>
+    <string name="proxy_mode_summary">Current: %s</string>
+    <string name="proxy_mode_system">Follow system</string>
+    <string name="proxy_mode_off">Direct connection</string>
+    <string name="proxy_mode_manual">Manual</string>
+    <string name="proxy_type_title">Proxy type</string>
+    <string name="proxy_host_title">Proxy host</string>
+    <string name="proxy_port_title">Proxy port</string>
+    <string name="proxy_user_title">Proxy username (optional)</string>
+    <string name="proxy_password_title">Proxy password (optional)</string>
+    <string name="download_sources_title">Download sources</string>
+    <string name="download_sources_summary">%1$s · %2$d sources</string>
+    <string name="download_sources_builtin">Built-in list</string>
+    <string name="download_sources_remote">Remote list</string>
+    <string name="download_sources_refresh_done">Download sources updated</string>
+    <string name="download_sources_refresh_failed">Refresh failed, still using the current list</string>
+    <string name="download_sources_speed_failed">Unreachable</string>
+    <string name="download_sources_fastest">Fastest: %1$s · %2$d ms</string>
     <string name="enable_biometric_unlock_verification">Enable biometric unlock verification</string>
     <string name="tile_auto_start">Allow built-in tiles to start automatically</string>
     <string name="tile_auto_start_summary">Enabled tile features will be automatically triggered after the screen is unlocked.\nIf the trigger fails,please restart the scope and check Root permissions</string>
@@ -164,25 +190,25 @@
     <string name="cancel">Cancel</string>
     <string name="menu_settings">Set menu</string>
     <string name="restart_scope">Restart scoped processes</string>
-    <string name="reload_hooker">Reload processes hooker</string>
+    <string name="reload_hooker">Hot reload hooker</string>
     <string name="re_optimize_dex">Re-optimize Dex</string>
     <string name="need_restart_scope">Need to restart scope</string>
     <string name="need_restart_system">Need to restart system</string>
-    <string name="restart_scope_message">Are you sure you want to restart all scoped processes except the system framework?\nUse this if the module isn\'t working!\nMake sure all the relevant scopes are checked!</string>
-    <string name="reload_hooker_message">Are you sure you want to reload all scoped processes? It can be used after the module is updated!</string>
-    <string name="re_optimize_dex_message">Re-optimize all scope Dex?</string>
+    <string name="restart_scope_message">Are you sure you want to restart all scoped processes except the system framework?\nThey are force-stopped and the module is injected again on their next start.\nUse this after changing scopes or updating the module, and make sure every relevant scope is checked.</string>
+    <string name="reload_hooker_message">Are you sure you want to hot reload the hooker in all scopes?\nThe scoped processes reload the module code in place, so the host apps do not restart.\nUse this after updating the module; only hooker instances are rebuilt, existing views and object state are left as they are.\nHot reload requires framework support.</string>
+    <string name="re_optimize_dex_message">Are you sure you want to re-optimize Dex for all scopes?\nIt clears the profile data of the scoped apps and forces their Dex to be recompiled.\nUse this when some apps (System UI, for example) still run stale compiled code after a system or module update and the module does not take effect.\nApps are recompiled one by one, so it takes a while.</string>
     <string name="re_optimize_dex_completed">Optimization completed, it is recommended to restart the scope or system</string>
     <string name="re_optimize_dex_failed">Optimization failed</string>
     <string name="re_optimize_dex_optimizing">Optimizing</string>
     <string name="re_optimize_dex_faile_message">The following application optimization failed\n%1$s\nWhether to re-optimize?</string>
-    <string name="optimize_dex_after_system_update">Dex must be optimized after system update</string>
-    <string name="optimize_only_this_page_scope">Optimize only this page scope</string>
+    <string name="optimize_dex_after_system_update">Re-optimize Dex after a system update, or some apps may not take effect</string>
+    <string name="optimize_only_this_page_scope">Optimize this page scope only</string>
     <string name="restart_only_this_page_scope">Restart only this page scope</string>
-    <string name="reload_only_this_page_hooker">Reload only this page hooker</string>
+    <string name="reload_only_this_page_hooker">Hot reload this page hooker</string>
     <string name="reboot">Restart System</string>
     <string name="fast_reboot">Fast reboot</string>
     <string name="reboot_message">Restart the system now?\nThe device restarts immediately and anything unsaved is lost.</string>
-    <string name="fast_reboot_message">Fast restart now?\nAll apps are closed and the system restarts without a full reboot.</string>
+    <string name="fast_reboot_message">Fast restart now?\nOnly the zygote process is terminated and the system brings the Android framework back up, closing all apps.\nThe kernel keeps running, so it is faster than a full restart.</string>
     <string name="menu_versioninfo">Version Information</string>
     <string name="back">Back</string>
     <string name="clear">Clear</string>
@@ -210,6 +236,7 @@
     <string name="enable_full_brightness_refresh_rate_minimum_one">Enable full brightness refresh rate minimum 1</string>
     <string name="enable_full_brightness_refresh_rate_minimum_one_summary">Some models may conflict with Game Assistant, causing the screen to flicker.</string>
     <string name="disable_long_press_home_key_start_speech_asssist">Disable long press HOME key to start speech assistant</string>
+    <string name="disable_vpn_monitor_dialog">Disable VPN weak network monitor dialog</string>
     
     <!-- CorePatch -->
     <string name="ColorOSCorePatchTip">The official ColorOS installer needs to be used with Core Patch</string>
@@ -314,6 +341,8 @@
     <string name="remove_notification_pin_number_limit">Remove the limit on the number of pinned notifications</string>
     <string name="enable_keep_notification_when_app_stop">Enable keep notifications when the application stops</string>
     <string name="enable_global_notification_simple_banner_mode">Enable global notifications simple banner mode</string>
+    <string name="notification_icon_pack_enabled">Notification icon follows icon pack</string>
+    <string name="notification_icon_pack_enabled_summary">Use the icon the current desktop icon pack draws for the app; restart System UI after switching packs</string>
     
     <string name="remove_small_window_reply_whitelist">Remove small window reply whitelist</string>
     <string name="set_small_window_reply_blacklist">Set small window reply blacklist</string>
@@ -322,6 +351,10 @@
     <string name="disable_music_fluid_cloud_display">Disable music fluid cloud display</string>
     <string name="set_custom_music_fluid_cloud_whitelist">Set up music fluid cloud whitelist</string>
     <string name="disable_media_music_fluid_cloud_blacklist">Disable music fluid cloud blacklist</string>
+    <string name="show_media_card_in_notification_panel">Show the media player in the notification panel</string>
+    <string name="show_media_card_in_notification_panel_summary">Shows the lock screen media player at the top of the pulled-down notification panel too</string>
+    <string name="block_dismissing_media_card_when_paused">Block swiping away the media player when paused</string>
+    <string name="block_dismissing_media_card_when_paused_summary">A paused player can normally be swiped away, which also hides it from the lock screen until playback starts again</string>
     <string name="force_enable_media_music_fluid_cloud_ripple">Force enable media music fluid cloud ripple</string>
     
     <!--StatusBarIcon-->
@@ -342,6 +375,8 @@
     
     <string name="StatusBarBluetoothIcon">Bluetooth Icon</string>
     <string name="hide_icon_when_bluetooth_not_connected">Hide icon when not connected to bluetooth</string>
+    <string name="hide_bluetooth_icon_ignore_wearables">Ignore smartwatches</string>
+    <string name="hide_bluetooth_icon_ignore_wearables_summary">Wearables such as smartwatches do not count as a connected device</string>
     
     <string name="StatusBarOtherIcon">Other Icon</string>
     <string name="remove_high_performance_mode_icon">Remove high performance mode icon</string>
@@ -569,6 +604,8 @@
     <string name="remove_72hour_password_verification_summary">Removed the security restriction of not using a password to unlock within 72 hours after booting,Effective after system restart</string>
     <string name="keep_seen_lock_screen_notifications">Keep seen notifications</string>
     <string name="keep_seen_lock_screen_notifications_summary">Keep showing notifications on the lock screen after you unlock and lock again. By default ColorOS only shows notifications posted since the last lock</string>
+    <string name="lock_screen_third_party_widgets">Third-party lock screen widgets</string>
+    <string name="lock_screen_third_party_widgets_summary">Add 1x1 and 2x1 third-party Android widgets to the native lock screen widget picker and grid. Requires enabling Wallpapers in LSPosed scope</string>
     
     <!--AlarmClock-->
     <string name="alarmclock_widget_redone_mode">Clock widget red one mode</string>
@@ -755,6 +792,8 @@
     
     
     <string name="remove_access_device_log_dialog">Remove access device log dialog</string>
+    <string name="remove_anti_root_dialog">Remove security warning dialog</string>
+    <string name="remove_anti_root_dialog_summary">Remove the “Security warning” dialog shown after the system blocks a destructive operation</string>
     <string name="run_floating_window_tasks_in_foreground">Run floating window tasks in the foreground</string>
     <string name="custom_volume_dialog_background_transparency">Custom volume dialog background transparency</string>
     <string name="reduce_power_menu_display_delay">Reduce power menu display delay</string>
@@ -872,6 +911,8 @@
     <string name="force_display_disabled_apps_manager">Force display of disabled apps manager</string>
     <string name="auto_unlock_restricted_settings">Auto unlock restricted settings</string>
     <string name="auto_jump_accessibility_settings">Auto jump to accessibility settings</string>
+    <string name="fix_developer_tile_long_press">Fix developer tile long-press</string>
+    <string name="fix_developer_tile_long_press_summary">Long-pressing a developer tile opens its page: Wireless debugging opens its page, and the other developer tiles open Developer options scrolled to the matching switch, instead of just bringing Settings to the front</string>
     <string name="auto_unlock_restricted_settings_summary">This restriction is automatically lifted when clicking on the gray option</string>
     <string name="enable_dedicated_ram_for_games">Enable dedicated RAM for games</string>
     
@@ -1020,6 +1061,9 @@
     <string name="remove_game_voice_changer_whitelist">Remove game voice changer whitelist</string>
     <string name="remove_game_assistant_temperature_detection">Remove Game Assistant temperature detection</string>
     <string name="remove_game_assistant_temperature_detection_summary">Mainly solves the problem of excessive temperature in X mode</string>
+    <string name="disable_game_volume_bar_takeover">Disable game assistant volume bar takeover</string>
+    <string name="disable_game_volume_bar_takeover_summary">Volume keys in games go back to the system volume bar; the game assistant no longer shows its own volume panel</string>
+    <string name="enable_game_volume_bar_percent_display">Enable game assistant volume bar percentage display</string>
     <string name="custom_barrage_notification_whitelist">Custom barrage notification whitelist</string>
     <string name="custom_barrage_notification_whitelist_message">Add applications based on the original whitelist</string>
     
@@ -1078,7 +1122,9 @@
     <string name="custom_aon_gesture_video_whitelist">Custom video gesture whitelist</string>
     <string name="custom_aon_gesture_whitelist_tips">Fill in the package name that needs to be added to the whitelist</string>
     <string name="enable_volume_key_control_flashlight">Enable the volume keys to control the flashlight</string>
-    <string name="enable_volume_key_control_flashlight_summary">Support power button to turn off flashlight</string>
+    <string name="enable_volume_key_control_flashlight_summary">Long press the volume down key to turn the flashlight on or off when the screen is off</string>
+    <string name="enable_power_key_turn_off_flashlight">Enable the power button to turn off the flashlight</string>
+    <string name="enable_power_key_turn_off_flashlight_summary">Press the power button to turn off the flashlight while it is on</string>
     
     <!--FullScreenGestureRelated-->
     <string name="FullScreenGestureRelated">Full screen gesture related</string>
@@ -1302,8 +1348,8 @@
     <string name="very_dark_mode">Very dark mode</string>
     <string name="extra_dim_enable">Enable very dark mode</string>
     <string name="extra_dim_enable_summary">Dims the display below the system minimum brightness by applying a color filter</string>
-    <string name="extra_dim_level">Intensity</string>
-    <string name="extra_dim_level_follow_min">No level set yet — the system uses its weakest level until you drag the slider</string>
+    <string name="extra_dim_level">Brightness</string>
+    <string name="extra_dim_level_follow_min">No level set yet — the slider shows 100% for the weakest system level until you drag it</string>
     <string name="extra_dim_persist">Keep after reboot</string>
     <string name="extra_dim_persist_summary">When off, very dark mode turns itself off again after a reboot</string>
     <string name="extra_dim_unsupported">This device does not accelerate the display color transform, so very dark mode cannot be enabled — doing so would black out the screen.</string>
@@ -1490,6 +1536,7 @@
     <string name="net_host_error">Unable to find the specified server host</string>
     <string name="net_connect_timeout_error">Connection to server timed out, %s</string>
     <string name="net_download_error">An error occurred during the download</string>
+    <string name="download_verify_failed">Downloaded package is incomplete or corrupted, try another download source</string>
     <string name="net_no_cache_error">Read cache failed</string>
     <string name="net_parse_error">An exception occurred while parsing the data</string>
     <string name="request_failure">Request failed</string>
@@ -1670,4 +1717,8 @@
     <string name="metis_rule_heytap_http_summary">Redirect cards that point to com.heytap.browser with a valid http(s) link</string>
     <string name="metis_rule_browser_card">Other browser http(s) cards (experimental)</string>
     <string name="metis_rule_browser_card_summary">Redirect cards that point to another browser with a valid http(s) link. Experimental: cards that need their own app to handle the link may break</string>
+    <string name="back_during_app_launch_goes_to_app">Back gesture during app opening stays in the app</string>
+    <string name="back_during_app_launch_goes_to_app_summary">While an app is still opening, swiping back goes back a page in the app instead of returning to the home screen</string>
+    <string name="hide_floating_window_in_recents">Hide floating windows in recent tasks</string>
+    <string name="hide_floating_window_in_recents_summary">Floating-window tasks stay hidden from recent tasks while floating and reappear after returning to fullscreen. Changes take effect immediately.</string>
 </resources>

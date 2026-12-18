@@ -35,10 +35,20 @@ import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.SDK
 import com.luckyzyx.luckytool.utils.getOSVersionCode
 
+/**
+ * 桌面进程的装载入口。
+ * 先无条件覆盖全局特性配置，再按开关加载 Docker 背景显示；需要按混淆结果定位的桌面 hooker
+ * 统一在一个 DexKit 桥回调内加载，其余不依赖 DexKit 桥的功能在桥外按 oplus OS 版本与偏好开关加载。
+ */
 object HookLauncher : YukiBaseHooker() {
+    /**
+     * 读取 oplus OS 版本与开关，分批加载全局特性、DexKit 定位与常规桌面 hooker。
+     * DexKit 桥只在 create 回调内有效，所有需要桥的子 hooker 都在该回调里完成定位。
+     */
     override fun onHook() {
         val osCode = getOSVersionCode
 
+        //覆盖桌面进程的特性配置
         loadHooker(HookGlobalFeatureConfig)
 
         //启用Docker背景显示（模糊没有背景可模糊，所以只开模糊时也加载它补建）
@@ -52,6 +62,7 @@ object HookLauncher : YukiBaseHooker() {
 
         DexkitUtils.create(appInfo.sourceDir) { dexKitBridge ->
 
+            //以下 hooker 都依赖 DexKit 定位宿主类，必须在桥回调返回前完成查询与拦截
             loadHooker(HookGlobalFeatureProvider(dexKitBridge))
 
             //HookLauncherFeature
@@ -87,6 +98,11 @@ object HookLauncher : YukiBaseHooker() {
             if (osCode >= 26 && dockerBackgroundBlurEnabled) {
                 loadHooker(ForceEnableDockerBackgroundBlur(dexKitBridge))
             }
+
+            //移除最近任务列表底部APP图标（可读方法名、堆叠模式分支与 DexKit 混淆定位分层适配）
+            if (preferences(ModulePrefs).getBoolean("remove_bottom_app_icon_of_recent_task_list", false)) {
+                loadHooker(RemoveBottomAppIconOfRecentTaskList(dexKitBridge))
+            }
         }
 
         //HookLauncherFeatureFlags
@@ -117,10 +133,6 @@ object HookLauncher : YukiBaseHooker() {
         //最近任务列表长按APP图标打开应用详情
         if (preferences(ModulePrefs).getBoolean("long_press_app_icon_open_app_details", false)) {
             loadHooker(LongPressAppIconOpenAppDetails)
-        }
-        //移除最近任务列表底部APP图标
-        if (preferences(ModulePrefs).getBoolean("remove_bottom_app_icon_of_recent_task_list", false)) {
-            loadHooker(RemoveBottomAppIconOfRecentTaskList)
         }
         //移除App更新圆点
         if (osCode >= 33) loadHooker(RemoveAppUpdateGreenDot)

@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.composables.icons.lucide.R as LucideR
+import com.itos.coui.icon.Icon as CouiIcon
 import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text as CouiText
@@ -254,6 +255,7 @@ object StatusBarIconSlots {
         else -> null
     }
 
+    /** 取槽位展示名；未收录的槽位直接回落到槽位名。 */
     fun label(context: Context, slot: String): String =
         labelRes(slot)?.let { context.getString(it) } ?: slot
 
@@ -275,6 +277,7 @@ internal fun zoneSplit(leftRaw: String, rightRaw: String): Pair<List<String>, Li
     val known = StatusBarIconSlots.defaultOrder
     val clock = STATUS_BAR_ICON_ORDER_CLOCK_ITEM
     val notify = STATUS_BAR_ICON_ORDER_NOTIFY_ITEM
+    // 解析并过滤单区偏好值：去空白、去重，仅保留锚点与已收录槽位
     fun parse(raw: String) = raw.split(',')
         .map { it.trim() }
         .filter { it.isNotEmpty() && (it == clock || it == notify || it in known) }
@@ -378,8 +381,8 @@ internal fun extrapolateRowTops(
         }
     } else {
         val anchor = items.indices.firstOrNull { items[it] in snapshot }
-        if (anchor != null && from in items.indices) {
-            val anchorTop = snapshot[items[anchor]]!!
+        val anchorTop = anchor?.let { snapshot[items[it]] }
+        if (anchor != null && anchorTop != null && from in items.indices) {
             estimatedTargetTop = anchorTop + (from - anchor) * step
             for (i in items.indices) {
                 if (items[i] !in snapshot) {
@@ -387,6 +390,7 @@ internal fun extrapolateRowTops(
                 }
             }
         } else {
+            // 锚点缺失或坐标未就绪时回落到目标行旧坐标，避免拖动计算因空值崩溃
             estimatedTargetTop = rowTops[targetItem] ?: 0f
         }
     }
@@ -511,6 +515,7 @@ fun StatusBarIconOrderZones(
         }
     }
 
+    /** 清理拖动状态：结束高亮、重置位移与累计滚动量，不改动列表。 */
     fun resetDrag() {
         draggingItem = null
         dragFrom = -1
@@ -839,6 +844,7 @@ private fun OrderItemRow(
     }
 }
 
+/** Material 线的条目行：固定行高、拖拽时提升绘制层级，并按状态切换拖起/落位底色。 */
 @Composable
 private fun MaterialOrderItemRow(
     number: Int,
@@ -954,7 +960,7 @@ private fun CouiOrderItemRow(
                 .then(handleDragModifier),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
+            CouiIcon(
                 painter = painterResource(LucideR.drawable.lucide_ic_menu),
                 contentDescription = null,
                 tint = CouiTheme.colorScheme.onSurface,

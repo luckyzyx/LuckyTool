@@ -26,6 +26,8 @@ object DonateUtils {
      * 内容槽排在正文之后，二维码不会被说明挤到上面；横向留白由弹窗外壳补，
      * 这里只负责居中与两段内容的间距。标题为空时（type 不在 0..2）不传标题，
      * 避免画出一条空白标题。只有一个「确定」按钮，放确认位。
+     * @param type 捐赠渠道：0 为 QQ、1 为微信、2 为支付宝，其余值无标题且不显示二维码
+     * @param onDismiss 关闭弹窗的回调（取消与确定共用）
      */
     @Composable
     fun DonateQRDialog(type: Int, onDismiss: () -> Unit) {

@@ -40,6 +40,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.R as LucideR
+import com.itos.coui.icon.Icon as CouiIcon
 import com.luckyzyx.luckytool.ui.compose.components.coui.CouiIconsExt
 import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.scroll.rememberCouiOverscrollEffect
@@ -67,8 +68,11 @@ private const val FUNCTION_SUMMARY_MAX_LINES = 2
 
 @Immutable
 internal data class FunctionRow(
+    /** 功能页在 PageRegistry 中的注册键，同时作为列表项的稳定 key */
     val pageKey: String,
+    /** 行标题（页面标题） */
     val title: String,
+    /** 该页前三个功能标题拼成的摘要；页面无条目时为 null，不显示副标题 */
     val summary: String?,
     /** null = 分类页（应用相关/状态栏相关/…），渲染 [categoryBadges] 徽标而不是 App 图标 */
     val packName: String?,
@@ -134,6 +138,7 @@ internal fun FunctionList(
     }
 }
 
+/** 行首图标：分类页画分类徽标，应用页画该 App 图标。 */
 @Composable
 private fun FunctionRowIcon(row: FunctionRow) {
     Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
@@ -146,6 +151,7 @@ private fun FunctionRowIcon(row: FunctionRow) {
     }
 }
 
+/** 应用图标：按 48dp 尺寸读 AppIconCache 位图，加载完成后淡入，未就绪时不占位。 */
 @Composable
 private fun AppIcon(packName: String) {
     val context = LocalContext.current
@@ -199,7 +205,7 @@ private fun CategoryBadgeIcon(badge: CategoryBadge?) {
         contentAlignment = Alignment.Center,
     ) {
         if (LocalUiMode.current == UiMode.Coui) {
-            Icon(
+            CouiIcon(
                 painter = painterResource(badge?.lucideRes ?: LucideR.drawable.lucide_ic_layout_grid),
                 contentDescription = null,
                 tint = foreground,

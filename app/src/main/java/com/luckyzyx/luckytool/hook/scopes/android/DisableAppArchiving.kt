@@ -7,6 +7,7 @@ import com.highcapable.kavaref.extension.classOf
 import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
+import com.highcapable.yukihookapi.hook.log.YLog
 import com.luckyzyx.luckytool.utils.ModulePrefs
 
 /**
@@ -28,8 +29,10 @@ import com.luckyzyx.luckytool.utils.ModulePrefs
  */
 object DisableAppArchiving : YukiBaseHooker() {
 
+    /** 日志前缀，用于标注包归档判定中的异常与缺失字段 */
     private const val TAG = "LuckyTool_DisableAppArchiving"
 
+    /** 读取开关并拦截应用的归档豁免判定，把默认态也视为豁免。 */
     override fun onHook() {
         var isEnable = preferences(ModulePrefs).getBoolean("disable_app_archiving", true)
         dataChannel.wait<Boolean>("disable_app_archiving") { isEnable = it }
@@ -40,8 +43,12 @@ object DisableAppArchiving : YukiBaseHooker() {
                 if (!isEnable) return@intercept proceed()
                 val packageName = arg<String>(0) ?: return@intercept proceed()
                 val uid = arg<Int>(1) ?: return@intercept proceed()
-                val context = firstField { type = Context::class }.of(instance).get<Context>()
-                    ?: return@intercept proceed()
+                //取不到 Context 字段时放行原判定，不能因 hook 依赖缺失影响包管理流程
+                val context = firstFieldOrNull { type = Context::class }?.of(instance)
+                    ?.get<Context>() ?: run {
+                    YLog.error("$TAG Context field not found, fallback")
+                    return@intercept proceed()
+                }
                 val appOps =
                     context.getSystemService(classOf<AppOpsManager>()) ?: return@intercept proceed()
                 //默认态(3)与显式关闭(1)均豁免，仅用户明确打开(0)才允许归档
@@ -49,8 +56,10 @@ object DisableAppArchiving : YukiBaseHooker() {
                     appOps.checkOpNoThrow(
                         "android:auto_revoke_permissions_if_unused", uid, packageName
                     ) != AppOpsManager.MODE_ALLOWED
-                } catch (_: Throwable) {
-                    proceed()  //异常兜底：默认关闭
+                } catch (t: Throwable) {
+                    //查询失败时回退宿主原判定，避免把未知状态当成允许归档
+                    YLog.error("$TAG checkOpNoThrow failed, fallback", t)
+                    proceed()
                 }
             }
         }

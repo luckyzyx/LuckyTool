@@ -7,7 +7,14 @@ import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
 
+/**
+ * 忽略常规音频焦点请求。
+ * 运行在 system_server 的音频焦点服务中：除语音通信外，其它用途的音频焦点请求一律直接授予，
+ * 避免多个应用争抢焦点时互相打断；语音通信保持原实现，保证通话优先级不被破坏。
+ */
 object DisableAudioFocus : YukiBaseHooker() {
+
+    /** 拦截音频焦点请求入口，非语音通信用途直接返回授予成功。 */
     override fun onHook() {
         //Source MediaFocusControl
         "com.android.server.audio.MediaFocusControl".toClass().resolve().apply {
@@ -17,6 +24,7 @@ object DisableAudioFocus : YukiBaseHooker() {
             }.hook {
                 before {
                     val audioAttributes = firstArg().get<AudioAttributes>() ?: return@before
+                    //仅对语音通信用途之外的请求直接授予焦点，语音通信仍走原实现
                     if (audioAttributes.usage != AudioAttributes.USAGE_VOICE_COMMUNICATION) {
                         result = AudioManager.AUDIOFOCUS_REQUEST_GRANTED
                     }

@@ -10,6 +10,7 @@ import com.luckyzyx.luckytool.hook.scopes.android.ADBInstallConfirm
 import com.luckyzyx.luckytool.hook.scopes.android.ActionButtonKeyInterceptor
 import com.luckyzyx.luckytool.hook.scopes.android.AllowUntrustedTouch
 import com.luckyzyx.luckytool.hook.scopes.android.AppSplashScreen
+import com.luckyzyx.luckytool.hook.scopes.android.BackDuringAppLaunch
 import com.luckyzyx.luckytool.hook.scopes.android.BatteryOptimizationWhitelist
 import com.luckyzyx.luckytool.hook.scopes.android.DarkModeService
 import com.luckyzyx.luckytool.hook.scopes.android.DisableAccessibilityWarningDialog
@@ -20,6 +21,7 @@ import com.luckyzyx.luckytool.hook.scopes.android.EnableKeepNotificationWhenAppS
 import com.luckyzyx.luckytool.hook.scopes.android.EnableVideoMemcFrameInsertion
 import com.luckyzyx.luckytool.hook.scopes.android.ForceAllAppsSupportSplitScreen
 import com.luckyzyx.luckytool.hook.scopes.android.ForceEnable32BitSupport
+import com.luckyzyx.luckytool.hook.scopes.android.HideFloatingRecents
 import com.luckyzyx.luckytool.hook.scopes.android.HookFloatMirageWindow
 import com.luckyzyx.luckytool.hook.scopes.android.HookGMSRestrict
 import com.luckyzyx.luckytool.hook.scopes.android.HookIPackageManager
@@ -44,15 +46,26 @@ import com.luckyzyx.luckytool.hook.scopes.android.SystemEnableVolumeKeyControlFl
 import com.luckyzyx.luckytool.hook.scopes.android.UsbDebuggingAutoAuthorize
 import com.luckyzyx.luckytool.hook.scopes.android.ZoomWindowConfig
 import com.luckyzyx.luckytool.utils.A13
+import com.luckyzyx.luckytool.utils.A16
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.SDK
 import com.luckyzyx.luckytool.utils.getOSVersionCode
 
+/**
+ * Android 系统框架（system_server 等系统进程）相关功能的装载入口。
+ * 先无条件加载全局特性、系统属性、包管理特性与系统配置覆盖，再按 oplus OS 版本（osCode）
+ * 与模块偏好开关逐个装配系统服务、窗口、音量、应用管理与包管理等子 hooker；具体配置与宿主定位由子 hooker 处理。
+ */
 object HookAndroid : YukiBaseHooker() {
 
+    /**
+     * 读取 oplus OS 版本并加载全部系统框架 hooker。
+     * 版本门槛只决定是否安装对应子 hooker，各子 hooker 自身的开关与缺失降级独立处理。
+     */
     override fun onHook() {
         val osCode = getOSVersionCode
 
+        //无条件覆盖全局特性、系统属性、PMS 特性与系统配置，供后续各子 hooker 读取
         loadHooker(HookGlobalFeatureConfig)
         loadHooker(HookGlobalSystemProperties)
         loadHooker(HookGlobalPmsFeature)
@@ -103,6 +116,9 @@ object HookAndroid : YukiBaseHooker() {
         //浮窗
         loadHooker(ZoomWindowConfig())
 
+        //最近任务隐藏小窗
+        if (osCode >= 30) loadHooker(HideFloatingRecents)
+
         //全景工作台（平板三分屏）
         if (preferences(ModulePrefs).getBoolean("panorama_work_station", false)) {
             loadHooker(PanoramaWorkStation)
@@ -150,18 +166,25 @@ object HookAndroid : YukiBaseHooker() {
         //App图标更新圆点
         if (osCode >= 33) loadHooker(SetAppUpdateDotDisplayMode)
 
+        //小窗后台运行（前台化处理）
         loadHooker(HookFloatMirageWindow)
 
+        //伪装系统 Root 状态
         loadHooker(ReplaceSystemRootStateDetection)
 
+        //强制允许安装 32 位应用
         if (SDK >= A13) loadHooker(ForceEnable32BitSupport)
 
+        //移除系统对 GMS 的使用限制
         loadHooker(HookGMSRestrict)
 
+        //应用被强行停止后保留通知
         loadHooker(EnableKeepNotificationWhenAppStop)
 
+        //自定义应用可处理的 Intent 列表
         loadHooker(HookIPackageManager())
 
+        //清理“始终允许应用自启动”授权列表
         loadHooker(RemoveAlwaysAllowAppStartList)
 
         //禁用风险应用拦截
@@ -172,6 +195,11 @@ object HookAndroid : YukiBaseHooker() {
         //禁用无障碍警告对话框
         if (preferences(ModulePrefs).getBoolean("disable_accessibility_warning_dialog", false)) {
             if (osCode >= 38) loadHooker(DisableAccessibilityWarningDialog)
+        }
+
+        //应用打开动画期间返回手势交给应用（不直接返回桌面）
+        if (preferences(ModulePrefs).getBoolean("back_during_app_launch_goes_to_app", false)) {
+            if (SDK >= A16) loadHooker(BackDuringAppLaunch)
         }
 
         //禁用音频焦点

@@ -12,19 +12,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -38,16 +31,22 @@ import com.itos.coui.shape.CouiShape
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text as CouiText
 import com.itos.coui.theme.CouiTheme
+import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.ui.compose.components.DialogStyle
+import com.luckyzyx.luckytool.ui.compose.components.MenuAnchor
 import com.luckyzyx.luckytool.ui.compose.components.coui.CouiAlertDialog
 import com.luckyzyx.luckytool.ui.compose.components.coui.CouiProgressDialog
 import com.luckyzyx.luckytool.ui.compose.components.coui.CouiTextField
 import com.luckyzyx.luckytool.ui.compose.components.rememberSyncedTextFieldState
-import kotlinx.coroutines.flow.first
 
 /** COUI 弹窗：按钮行由库按自身规范绘制，主操作是 Primary 样式 */
 internal object CouiDialogStyle : DialogStyle {
 
+    /**
+     * 弹出 COUI 确认弹窗：主操作走 Primary 动作，次级操作走默认动作样式。
+     *
+     * 两个按钮都为 null 时退回无按钮的 [ButtonlessCard]；`dismissible = false` 时吞掉返回键与外部点击。
+     */
     @Composable
     override fun Alert(
         onDismissRequest: () -> Unit,
@@ -62,12 +61,19 @@ internal object CouiDialogStyle : DialogStyle {
         secondaryEnabled: Boolean,
         dismissible: Boolean,
         bodyScrollable: Boolean,
+        confirmAnchor: MenuAnchor?,
         content: (@Composable ColumnScope.() -> Unit)?,
     ) {
+        val confirmClick = onConfirm ?: onDismissRequest
         val confirmAction = confirmLabel?.let { label ->
             CouiDialogAction(
                 text = label,
-                onClick = onConfirm ?: onDismissRequest,
+                // 有菜单要按点击位置展开时经锚点转交点击：先把这次触点复制成菜单锚点再执行原动作
+                onClick = if (confirmAnchor != null) {
+                    { confirmAnchor.open(confirmClick) }
+                } else {
+                    confirmClick
+                },
                 enabled = confirmEnabled,
                 style = CouiDialogActionStyle.Primary,
                 // Primary 样式必须显式给按钮配色，构造时缺 colors 会直接抛异常
@@ -89,15 +95,17 @@ internal object CouiDialogStyle : DialogStyle {
             )
             return
         }
+        // 确认位是库的必填参数：只剩一个次级操作时由它补位，用默认（次级）样式；两者皆无已在上方走 ButtonlessCard
+        val requiredConfirmAction = confirmAction ?: dismissAction ?: return
         CouiAlertDialog(
             // 库只在返回键/点击外部时回调 onDismissRequest，空实现即等于不可取消
             onDismissRequest = { if (dismissible) onDismissRequest() },
             modifier = modifier,
             title = title,
             message = message,
-            // 只剩一个次级操作时占住必填的确认位，用默认（次级）样式而不是主操作样式
-            confirmAction = confirmAction ?: dismissAction!!,
+            confirmAction = requiredConfirmAction,
             dismissAction = if (confirmAction == null) null else dismissAction,
+            menuAnchor = confirmAnchor,
             // 库只给标题与正文加 24dp 内边距，content 槽是裸 ColumnScope：自定义内容自己补留白，
             // 否则两条外观线共用外壳时 COUI 侧内容会贴着卡片边缘（material 的 text 槽自带 24dp）
             content = if (content == null) {
@@ -113,11 +121,13 @@ internal object CouiDialogStyle : DialogStyle {
         )
     }
 
+    /** 加载中弹窗：转圈与说明文字由 COUI 进度弹窗绘制，不提供关闭入口。 */
     @Composable
     override fun Busy(title: String, modifier: Modifier, message: String) {
         CouiProgressDialog(title = title, modifier = modifier, message = message)
     }
 
+    /** 弹窗正文：按 COUI 搜索正文样式渲染，上下各留 16dp 空白。 */
     @Composable
     override fun BodyText(text: String, modifier: Modifier) {
         CouiText(
@@ -128,6 +138,11 @@ internal object CouiDialogStyle : DialogStyle {
         )
     }
 
+    /**
+     * 输入弹窗：单行走 COUI 自带的输入弹窗，多行改走 [MultilineInputDialog] 以支持换行输入。
+     *
+     * 单行时 `clearContentDescription` 必须非空，缺省退回通用「清除」文案。
+     */
     @Composable
     override fun Input(
         title: String,
@@ -162,8 +177,7 @@ internal object CouiDialogStyle : DialogStyle {
         }
         // COUI 的输入弹窗固定单行，多行内容走 MultilineInputDialog
         CouiInputDialog(
-            value = TextFieldValue(value),
-            onValueChange = { onValueChange(it.text) },
+            state = rememberSyncedTextFieldState(value, onValueChange),
             onDismissRequest = onDismissRequest,
             confirmAction = CouiDialogAction(
                 text = confirmLabel,
@@ -171,8 +185,8 @@ internal object CouiDialogStyle : DialogStyle {
                 style = CouiDialogActionStyle.Primary,
                 colors = CouiDialogDefaults.primaryActionColors(CouiTheme.colorScheme.accent),
             ),
-            // 库的清空键描述不接受 null，缺省给空串（清空键仍可用，只是没有朗读文本）
-            clearContentDescription = clearContentDescription.orEmpty(),
+            // 库要求清空键的无障碍描述非空，空串会直接抛 IllegalArgumentException；调用方没给时退回通用「清除」
+            clearContentDescription = clearContentDescription ?: stringResource(R.string.clear),
             title = title,
             message = message,
             placeholder = hint,
@@ -209,16 +223,8 @@ private fun MultilineInputDialog(
     maxLines: Int,
 ) {
     val field = rememberSyncedTextFieldState(value, onValueChange)
-    val focusRequester = remember { FocusRequester() }
-    val keyboard = LocalSoftwareKeyboardController.current
-    val windowInfo = LocalWindowInfo.current
-    // 弹窗是独立窗口：窗口拿到焦点前请求焦点不会接上输入法，所以先等窗口焦点，再请求焦点并显式拉起键盘
-    LaunchedEffect(Unit) {
-        snapshotFlow { windowInfo.isWindowFocused }.first { it }
-        if (focusRequester.requestFocus()) keyboard?.show()
-    }
-    // 多行输入框比键盘高：让弹窗窗口随输入法缩高，输入区才不会被键盘整个盖住；同时直接要求输入法弹出，
-    // 个别 ROM 上只 requestFocus 不会自动弹键盘
+    // 多行输入框比键盘高：让弹窗窗口随输入法缩高，输入区才不会被键盘整个盖住；
+    // 聚焦与拉起键盘交给输入框的 autoFocus（等窗口获焦再请求焦点，与库输入弹窗同一套时序）
     val view = LocalView.current
     SideEffect {
         (view.parent as? DialogWindowProvider)?.window?.setSoftInputMode(
@@ -249,11 +255,11 @@ private fun MultilineInputDialog(
                     .fillMaxWidth()
                     .padding(horizontal = CouiDialogDefaults.contentPadding)
                     .padding(bottom = 18.dp),
-                fieldModifier = Modifier.focusRequester(focusRequester),
                 placeholder = hint,
                 singleLine = false,
                 maxLines = maxLines,
                 keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+                autoFocus = true,
             )
         },
     )

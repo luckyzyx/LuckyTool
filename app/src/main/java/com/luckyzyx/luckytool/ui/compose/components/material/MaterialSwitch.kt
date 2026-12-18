@@ -49,6 +49,7 @@ fun MaterialSwitch(
     )
 }
 
+/** 开关配色：选中与未选中图标的着色，以及各禁用态下的拇指、轨道、边框与图标颜色。 */
 @Composable
 fun materialSwitchColors(
     checkedIconColor: Color = MaterialTheme.colorScheme.primary,

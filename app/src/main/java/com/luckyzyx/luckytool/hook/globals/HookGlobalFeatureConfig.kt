@@ -11,9 +11,18 @@ import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.SDK
 import com.luckyzyx.luckytool.utils.getOSVersionCode
 
+/**
+ * 全局特性开关覆写的 hook 入口：按模块设置把需要强制开启/关闭的宿主特性收集到布尔映射，
+ * 再交给 [HookFeatureConfigManager] 在目标进程里覆写 OplusFeatureConfigManager 的查询结果。
+ * 每个特性项只在对应设置开启时写入；带版本条件的项还需宿主版本满足，未开启的设置不改变宿主默认特性。
+ */
 object HookGlobalFeatureConfig : YukiBaseHooker() {
+
+    /** 读取宿主版本与各设置项，组装特性覆写映射并加载 [HookFeatureConfigManager]。 */
     override fun onHook() {
+        //宿主版本号，用于区分只在特定 ColorOS 版本上存在的特性
         val osCode = getOSVersionCode
+        //特性名到强制开关值的映射，只收集已开启设置对应的项
         val list = ArrayMap<String, Boolean>().apply {
             //Android
 //            put("oplus.software.audio.alert_slider", false)
@@ -49,6 +58,11 @@ object HookGlobalFeatureConfig : YukiBaseHooker() {
                 put("oplus.software.radio.hfp_comm_shared_support", true)
                 put("oplus.software.radio.hfp_sms_shared_not_support", false)
                 put("oplus.software.radio.hfp_call_shared_not_support", false)
+            }
+
+            //Source NAS OplusNetworkModule initNetworkAvailable VPN 弱网监控弹窗
+            if (preferences(ModulePrefs).getBoolean("disable_vpn_monitor_dialog", false)) {
+                put("oplus.software.radio.vpn_monitor", false)
             }
 
             //Source SystemUI 强制启用高斯模糊
@@ -135,26 +149,18 @@ object HookGlobalFeatureConfig : YukiBaseHooker() {
                 if (osCode >= 37) put("oplus.software.systemui.pin_task", true)
             }
 
-            //Source Mms 移除验证码悬浮窗 FeatureOption.java / com.oplus.common -> C12
-            if (preferences(ModulePrefs).getBoolean(
-                    "remove_verification_code_floating_window", false
-                )
-            ) {
-                put("oplus.software.inputmethod.verify_code_enable", false)
-            }
-
             //Source Gestures 启用隔空手势
             if (preferences(ModulePrefs).getBoolean("force_enable_aon_gestures", false)) {
                 put("oplus.software.aon_enable", true)
                 put("oplus.software.aon_gestureui_enable", true)
             }
             //Source Gestures 启用音量键控制手电筒
-            if (preferences(ModulePrefs).getBoolean(
-                    "enable_volume_key_control_flashlight", false
-                )
-            ) {
-                put("oplus.software.powerkey_disbale_turnoff_torch", false)
+            if (preferences(ModulePrefs).getBoolean("enable_volume_key_control_flashlight", false)) {
                 put("oplus.software.key_quickoperate_torch", true)
+            }
+            //Source PhoneWindowManagerExtImpl 启用电源键关闭手电筒
+            if (preferences(ModulePrefs).getBoolean("enable_power_key_turn_off_flashlight", false)) {
+                put("oplus.software.powerkey_disbale_turnoff_torch", false)
             }
 
             //Source PermissionController 解锁默认桌面限制

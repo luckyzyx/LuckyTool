@@ -12,6 +12,10 @@ import com.luckyzyx.luckytool.utils.checkPackName
  */
 object OplusRiderModePage {
 
+    /**
+     * 页面声明：注册键 oplus_rider_mode，通知目标为 system、作用域为 system 与 com.oplus.riderMode，
+     * 标题与图标取自 com.oplus.riderMode，仅在安装该应用时展示。
+     */
     val spec = PageSpec(
         pageKey = "oplus_rider_mode",
         prefsName = ModulePrefs,
@@ -19,7 +23,7 @@ object OplusRiderModePage {
         displayPackName = "com.oplus.riderMode",
         scopes = arrayOf("system", "com.oplus.riderMode"),
         restartEnabled = true,
-        isVisible = { checkPackName("com.oplus.riderMode") },
+        isVisible = { checkPackName("com.oplus.riderMode") }, // 未安装高能户外模式时不显示本页
     ) {
         val c = requireNotNull(context) { "PageScreen 未注入 Context" }
 

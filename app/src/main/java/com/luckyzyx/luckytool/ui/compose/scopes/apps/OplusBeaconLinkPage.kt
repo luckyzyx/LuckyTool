@@ -12,6 +12,7 @@ import com.luckyzyx.luckytool.utils.getOSVersionCode
  */
 object OplusBeaconLinkPage {
 
+    /** 一碰互联页配置：宿主包 com.oplus.beaconlink，仅 osCode >= 33 且已安装宿主时页面可见。 */
     val spec = PageSpec(
         pageKey = "oplus_beacon_link",
         prefsName = ModulePrefs,
@@ -21,6 +22,7 @@ object OplusBeaconLinkPage {
         isVisible = { getOSVersionCode >= 33 && checkPackName("com.oplus.beaconlink") },
     ) {
         val c = requireNotNull(context) { "PageScreen 未注入 Context" }
+        // 时长限制项依赖 ColorOS 33 起的宿主接口，低版本不渲染
         if (getOSVersionCode >= 33) {
             switch(
                 key = "remove_beacon_link_time_limit",
