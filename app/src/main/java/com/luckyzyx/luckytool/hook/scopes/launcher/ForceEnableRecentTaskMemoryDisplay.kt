@@ -51,13 +51,12 @@ class ForceEnableRecentTaskMemoryDisplay(val dexKitBridge: DexKitBridge) : YukiB
             return
         }
 
-        // 旧版：两个展示开关都是无参 boolean 方法，命中 needMemoryDetail 说明走旧版路径
+        // 旧版：两个展示开关都是无参 boolean 方法，命中 needMemoryDetail 说明走旧版路径；
+        // 新版宿主已把开关合并成字段，查不到是正常情况，只走新路径，不按 error 记录
         val legacy = classList.findMethod {
             matcher {
                 name("needMemoryDetail")
             }
-        }.apply {
-            checkDataList("ForceEnableRecentTaskMemoryDisplay needMemoryDetail")
         }
         if (legacy.isNotEmpty()) {
             legacy.singleOrNull()?.getMethodInstance(loader)?.intercept { true }
