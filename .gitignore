@@ -1,5 +1,7 @@
 #keystore
-keystore
+keystore/*
+# 混淆字典是构建输入（app/proguard-rules.pro 的 -obfuscationdictionary 指向它），CI 也要用，跟着仓库走
+!keystore/proguard-custom.txt
 # Crowdin
 crowdin.properties
 crowdin.yml
