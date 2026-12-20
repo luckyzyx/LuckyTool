@@ -3,9 +3,11 @@ package com.luckyzyx.luckytool.hook.statusbar
 import android.content.Context
 import android.graphics.Typeface
 import android.os.Handler
+import android.os.Looper
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.widget.TextView
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.extension.VariousClass
@@ -24,82 +26,188 @@ import com.luckyzyx.luckytool.utils.isZh
 import com.luckyzyx.luckytool.utils.safeOfNull
 import java.util.Calendar
 import java.util.Date
-import java.util.Timer
-import java.util.TimerTask
+import java.util.WeakHashMap
+
+/**
+ * 热重载安全的秒级刷新调度器。
+ *
+ * 使用 [WeakHashMap] 持有目标视图引用，避免内存泄漏；通过外部注入的调度/取消回调驱动单一定时任务，
+ * 在目标集合清空或模块热重载 [dispose] 时立即停止调度。所有方法均线程安全，回调在锁外执行。
+ */
+internal class ClockTickerController<T : Any>(
+    private val nowMs: () -> Long = { System.currentTimeMillis() },
+    private val isActive: (T) -> Boolean,
+    private val refresh: (T) -> Unit,
+    private val schedule: (delayMs: Long) -> Unit,
+    private val cancel: () -> Unit,
+) {
+    /** 调度器常量。 */
+    companion object {
+        /** 计算距下一整秒边界的延迟（毫秒），限制在 1..1000ms 内，避免零延迟自旋。 */
+        fun nextSecondDelayMs(nowMs: Long): Long {
+            val offset = Math.floorMod(nowMs, 1000L)
+            return (1000L - offset).coerceIn(1L, 1000L)
+        }
+    }
+
+    /** 保护 [tracked]、[scheduled] 与 [disposed] 状态转换的互斥锁。 */
+    private val lock = Any()
+    /** 已登记的目标实例（弱引用键，自动随 GC 回收）。 */
+    private val tracked = WeakHashMap<T, Unit>()
+    /** 是否已有待执行的下一次 tick。 */
+    private var scheduled = false
+    /** 是否已销毁（热重载卸载后不再接受登记或重新调度）。 */
+    private var disposed = false
+
+    /**
+     * 登记目标实例并在需要时启动秒级调度。
+     * @return 若本次为该实例的新增登记返回 true，已登记或调度器已销毁时返回 false。
+     */
+    fun register(target: T): Boolean {
+        val shouldSchedule: Boolean
+        val isNew: Boolean
+        synchronized(lock) {
+            if (disposed) return false
+            isNew = tracked.put(target, Unit) == null
+            shouldSchedule = !scheduled
+            if (shouldSchedule) scheduled = true
+        }
+        if (shouldSchedule) schedule(nextSecondDelayMs(nowMs()))
+        return isNew
+    }
+
+    /** 注销目标实例；集合为空时取消待执行 tick。 */
+    fun unregister(target: T) {
+        val shouldCancel: Boolean
+        synchronized(lock) {
+            tracked.remove(target)
+            shouldCancel = scheduled && tracked.isEmpty()
+            if (shouldCancel) scheduled = false
+        }
+        if (shouldCancel) cancel()
+    }
+
+    /** 执行一次 tick：在锁外刷新当前活跃目标，并在仍有已登记目标时对齐下一秒重新调度。 */
+    fun onTick() {
+        val snapshot: List<T>
+        synchronized(lock) {
+            if (disposed) return
+            scheduled = false
+            snapshot = tracked.keys.toList()
+        }
+        snapshot.forEach { target ->
+            if (isActive(target)) refresh(target)
+        }
+        val shouldSchedule: Boolean
+        synchronized(lock) {
+            if (disposed || tracked.isEmpty()) return
+            shouldSchedule = !scheduled
+            if (shouldSchedule) scheduled = true
+        }
+        if (shouldSchedule) schedule(nextSecondDelayMs(nowMs()))
+    }
+
+    /** 销毁调度器：标记停用、清空目标并取消待执行回调。 */
+    fun dispose() {
+        val shouldCancel: Boolean
+        synchronized(lock) {
+            if (disposed) return
+            disposed = true
+            tracked.clear()
+            shouldCancel = scheduled
+            scheduled = false
+        }
+        if (shouldCancel) cancel()
+    }
+}
 
 /**
  * 状态栏时钟 hooker：在 SystemUI 进程内拦截状态栏 Clock 的文本生成与测量流程，
  * 按模块配置替换日期/时间格式、字号、内边距与农历文案，并修正多排时钟的测量宽度。
+ *
+ * 热重载友好：所有偏好读取放在 [onHook] 内执行；秒级刷新改由单一代次级 [ClockTickerController]
+ * 在主线程 Handler 上驱动，并在构造、挂载、`getSmallTime`、`onMeasure` 四个入口补挂已存在的 Clock，
+ * 模块卸载时经 [disposeTickers] 停止旧代定时器。
  */
 class StatusBarClock : YukiBaseHooker() {
 
-    /** 时钟 hooker 的常量定义，集中存放日志前缀。 */
+    /** 时钟 hooker 的常量与跨代次清理入口。 */
     companion object {
         /** 日志前缀，用于记录可选符号缺失与定时任务异常。 */
         private const val TAG = "StatusBarClock"
+        /** 保护 [activeTicker] 替换与清理的锁。 */
+        private val tickerLock = Any()
+        /** 当前代次正在运行的秒级刷新调度器。 */
+        private var activeTicker: ClockTickerController<TextView>? = null
+
+        /** 替换当前代次调度器，并先销毁上一代调度器，防止重复 tick。 */
+        private fun replaceActiveTicker(next: ClockTickerController<TextView>) {
+            val previous = synchronized(tickerLock) {
+                activeTicker.also { activeTicker = next }
+            }
+            previous?.dispose()
+        }
+
+        /** 热重载卸载旧代代码时调用，立即停止主线程定时器并释放视图引用。 */
+        fun disposeTickers() {
+            val previous = synchronized(tickerLock) {
+                activeTicker.also { activeTicker = null }
+            }
+            previous?.dispose()
+        }
     }
 
     /** 时钟显示模式："0" 关闭，"1" 日期时间组合，"2" 自定义格式；onHook 时读取。 */
-    val clockMode = preferences(ModulePrefs).getString("statusbar_clock_mode", "0")
+    var clockMode = "0"
     /** 是否在日期行显示年。 */
-    val isYear = preferences(ModulePrefs).getBoolean("statusbar_clock_show_year", false)
+    var isYear = false
     /** 是否在日期行显示月。 */
-    val isMonth = preferences(ModulePrefs).getBoolean("statusbar_clock_show_month", false)
+    var isMonth = false
     /** 是否在日期行显示日。 */
-    val isDay = preferences(ModulePrefs).getBoolean("statusbar_clock_show_day", false)
+    var isDay = false
     /** 是否在日期行显示星期。 */
-    val isWeek = preferences(ModulePrefs).getBoolean("statusbar_clock_show_week", false)
+    var isWeek = false
     /** 是否在时间前显示时段（凌晨/上午等）。 */
-    val isPeriod = preferences(ModulePrefs).getBoolean("statusbar_clock_show_period", false)
+    var isPeriod = false
     /** 是否在时间前显示地支时辰。 */
-    val isDoubleHour =
-        preferences(ModulePrefs).getBoolean("statusbar_clock_show_double_hour", false)
-    /** 是否在时间中显示秒。 */
-    val isSecond = preferences(ModulePrefs).getBoolean("statusbar_clock_show_second", false)
+    var isDoubleHour = false
+    /** 是否在时间中显示秒；由 dataChannel 实时更新。 */
+    var isSecond = false
     /** 是否去掉日期与时间之间的空格。 */
-    val isHideSpace = preferences(ModulePrefs).getBoolean("statusbar_clock_hide_spaces", false)
+    var isHideSpace = false
     /** 是否为双排显示（日期与时间分成两行）。 */
-    val isDoubleRow = preferences(ModulePrefs).getBoolean("statusbar_clock_show_doublerow", false)
+    var isDoubleRow = false
 
     /** 多排时钟的水平对齐方式（left/center/right），由 dataChannel 实时更新。 */
-    var clockAlignment =
-        preferences(ModulePrefs).getString("statusbar_clock_text_alignment", "center")
+    var clockAlignment = "center"
 
     /** 单排模式用户字号（dp），0 表示不覆盖系统字号；由 dataChannel 更新。 */
-    var singleRowFontSize =
-        preferences(ModulePrefs).getInt("statusbar_clock_singlerow_fontsize", 0)
+    var singleRowFontSize = 0
     /** 双排模式用户字号（dp），0 表示不覆盖系统字号；由 dataChannel 更新。 */
-    var doubleRowFontSize =
-        preferences(ModulePrefs).getInt("statusbar_clock_doublerow_fontsize", 0)
+    var doubleRowFontSize = 0
 
     /** 自定义格式字符串，支持 N/NNN 农历、FF 时段、GG 地支等占位符；由 dataChannel 更新。 */
-    var customFormat =
-        preferences(ModulePrefs).getString("statusbar_clock_custom_format", "HH:mm:ss")
+    var customFormat = "HH:mm:ss"
     /** 自定义格式模式下的用户字号（dp），0 表示不覆盖；由 dataChannel 更新。 */
-    var customFontsize = preferences(ModulePrefs).getInt("statusbar_clock_custom_fontsize", 0)
+    var customFontsize = 0
     /** 时钟最小宽度（单位为 0.1dp，写入时乘 10），0 表示不限制；由 dataChannel 更新。 */
-    var customMinimumWidth =
-        preferences(ModulePrefs).getInt("statusbar_clock_custom_minimum_width", 0)
+    var customMinimumWidth = 0
 
     /** 是否使用用户选择的字体样式（默认/粗体）。 */
-    val userTypeface = preferences(ModulePrefs).getBoolean("statusbar_clock_user_typeface", false)
+    var userTypeface = false
     /** 用户字体样式下是否使用粗体；由 dataChannel 更新。 */
-    var useBoldFont =
-        preferences(ModulePrefs).getBoolean("statusbar_clock_use_bold_font_style", false)
+    var useBoldFont = false
 
     /** 是否启用自定义内边距。 */
-    val customPadding = preferences(ModulePrefs).getBoolean("statusbar_clock_custom_padding", false)
+    var customPadding = false
     /** 自定义上内边距（dp），0 表示保留宿主原值；由 dataChannel 更新。 */
-    var customTopPadding = preferences(ModulePrefs).getInt("statusbar_clock_custom_top_padding", 0)
+    var customTopPadding = 0
     /** 自定义下内边距（dp），0 表示保留宿主原值；由 dataChannel 更新。 */
-    var customBottomPadding =
-        preferences(ModulePrefs).getInt("statusbar_clock_custom_bottom_padding", 0)
+    var customBottomPadding = 0
     /** 自定义左内边距（dp），0 表示保留宿主原值；由 dataChannel 更新。 */
-    var customLeftPadding =
-        preferences(ModulePrefs).getInt("statusbar_clock_custom_left_padding", 0)
+    var customLeftPadding = 0
     /** 自定义右内边距（dp），0 表示保留宿主原值；由 dataChannel 更新。 */
-    var customRightPadding =
-        preferences(ModulePrefs).getInt("statusbar_clock_custom_right_padding", 0)
+    var customRightPadding = 0
 
     /** 农历辅助类实例缓存；首次生成农历文案时创建，运行期复用。 */
     var lunarInstance: Any? = null
@@ -108,15 +216,53 @@ class StatusBarClock : YukiBaseHooker() {
     /** 上次已记录的测量目标宽度，用于避免同一宽度重复输出调试日志。 */
     private var lastLoggedWidth = -1
 
+    /** 在 hooker 完成绑定后集中读取模块偏好，避免在构造期读取导致异常或拿到默认状态。 */
+    private fun loadPreferences() {
+        val prefs = preferences(ModulePrefs)
+        clockMode = prefs.getString("statusbar_clock_mode", "0")
+        isYear = prefs.getBoolean("statusbar_clock_show_year", false)
+        isMonth = prefs.getBoolean("statusbar_clock_show_month", false)
+        isDay = prefs.getBoolean("statusbar_clock_show_day", false)
+        isWeek = prefs.getBoolean("statusbar_clock_show_week", false)
+        isPeriod = prefs.getBoolean("statusbar_clock_show_period", false)
+        isDoubleHour = prefs.getBoolean("statusbar_clock_show_double_hour", false)
+        isSecond = prefs.getBoolean("statusbar_clock_show_second", false)
+        isHideSpace = prefs.getBoolean("statusbar_clock_hide_spaces", false)
+        isDoubleRow = prefs.getBoolean("statusbar_clock_show_doublerow", false)
+        clockAlignment = prefs.getString("statusbar_clock_text_alignment", "center")
+        singleRowFontSize = prefs.getInt("statusbar_clock_singlerow_fontsize", 0)
+        doubleRowFontSize = prefs.getInt("statusbar_clock_doublerow_fontsize", 0)
+        customFormat = prefs.getString("statusbar_clock_custom_format", "HH:mm:ss")
+        customFontsize = prefs.getInt("statusbar_clock_custom_fontsize", 0)
+        customMinimumWidth = prefs.getInt("statusbar_clock_custom_minimum_width", 0)
+        userTypeface = prefs.getBoolean("statusbar_clock_user_typeface", false)
+        useBoldFont = prefs.getBoolean("statusbar_clock_use_bold_font_style", false)
+        customPadding = prefs.getBoolean("statusbar_clock_custom_padding", false)
+        customTopPadding = prefs.getInt("statusbar_clock_custom_top_padding", 0)
+        customBottomPadding = prefs.getInt("statusbar_clock_custom_bottom_padding", 0)
+        customLeftPadding = prefs.getInt("statusbar_clock_custom_left_padding", 0)
+        customRightPadding = prefs.getInt("statusbar_clock_custom_right_padding", 0)
+    }
+
+    /** 判断目标视图是否为状态栏主时钟（资源项名为 `clock`）。 */
+    private fun isStatusBarClockView(view: TextView): Boolean =
+        safeOfNull { view.resources.getResourceEntryName(view.id) } == "clock"
+
     /**
-     * 订阅时钟配置变更，并安装状态栏 Clock 的文本生成/测量 hook 与 StatClock 的刷新/测量 hook。
-     * clockMode 为 0 或空时直接退出，不接管系统默认时钟。
+     * 读取偏好并订阅变更，安装状态栏 Clock 的文本生成/测量/生命周期 hook 与 StatClock 的刷新/测量 hook。
+     * clockMode 为 0 或空时清理旧调度器后直接退出，不接管系统默认时钟。
      */
     override fun onHook() {
         val osCode = getOSVersionCode
+        loadPreferences()
 
-        // 关闭自定义时钟时不安装任何 hook，避免影响宿主默认表现
-        if (clockMode.isBlank() || clockMode == "0") return
+        // 关闭自定义时钟时不安装任何 hook，同时停掉可能遗留的旧代调度器
+        if (clockMode.isBlank() || clockMode == "0") {
+            disposeTickers()
+            YLog.debug("$TAG statusbar_clock_mode=$clockMode，跳过装载")
+            return
+        }
+        dataChannel.wait<Boolean>("statusbar_clock_show_second") { isSecond = it }
         dataChannel.wait<String>("statusbar_clock_text_alignment") { clockAlignment = it }
         dataChannel.wait<String>("statusbar_clock_custom_format") { customFormat = it }
         dataChannel.wait<Int>("statusbar_clock_custom_fontsize") { customFontsize = it }
@@ -129,46 +275,109 @@ class StatusBarClock : YukiBaseHooker() {
         dataChannel.wait<Int>("statusbar_clock_custom_left_padding") { customLeftPadding = it }
         dataChannel.wait<Int>("statusbar_clock_custom_right_padding") { customRightPadding = it }
 
+        //Source StatClock（提前解析类与 mShowSeconds，供已有 Clock 补挂时同步秒显示标志）
+        val statClockResolver = VariousClass(
+            "com.oplusos.systemui.statusbar.widget.StatClock", //C12 C13
+            "com.oplus.systemui.statusbar.widget.StatClock" //C14
+        ).toClass().resolve()
+        val showSecondsField = if (osCode >= 33) {
+            statClockResolver.firstFieldOrNull { name = "mShowSeconds"; superclass() }
+        } else null
+
         //Source Clock
-        "com.android.systemui.statusbar.policy.Clock".toClass().resolve().apply {
-            // 预解析定时刷新方法：Timer/Handler 回调属于运行期，只能在安装期查找
-            val updateClockMethod = firstMethodOrNull { name = "updateClock" }
-            if (updateClockMethod == null) {
-                YLog.debug("$TAG updateClock 方法缺失，跳过秒级刷新")
+        val clockClass = "com.android.systemui.statusbar.policy.Clock".toClass()
+        val clockResolver = clockClass.resolve()
+        // 预解析定时刷新方法：Handler 回调属于运行期，只能在安装期查找
+        val updateClockMethod = clockResolver.firstMethodOrNull {
+            name = "updateClock"
+            emptyParameters()
+        } ?: clockResolver.firstMethodOrNull { name = "updateClock" }
+        if (updateClockMethod == null) {
+            YLog.debug("$TAG updateClock 方法缺失，跳过秒级刷新")
+        }
+
+        val mainHandler = Handler(Looper.getMainLooper())
+        lateinit var ticker: ClockTickerController<TextView>
+        val tickRunnable = Runnable { ticker.onTick() }
+
+        /** 调用宿主 updateClock 刷新单个时钟视图；异常兜底避免拖垮 SystemUI。 */
+        fun refreshClock(clockView: TextView) {
+            runCatching {
+                updateClockMethod?.copy()?.of(clockView)?.invoke()
+            }.onFailure {
+                YLog.error("$TAG updateClock 调用失败", it)
             }
+        }
+
+        /** 确保 StatClock 的 mShowSeconds 为 true，避免热重载后测量宽度仍按无秒计算。 */
+        fun ensureShowSeconds(target: Any) {
+            val field = showSecondsField ?: return
+            runCatching {
+                val bound = field.copy().of(target)
+                if (bound.get<Boolean>() != true) bound.set(true)
+            }.onFailure {
+                YLog.error("$TAG mShowSeconds 写入失败", it)
+            }
+        }
+
+        ticker = ClockTickerController(
+            isActive = { it.isAttachedToWindow },
+            refresh = ::refreshClock,
+            schedule = { delayMs -> mainHandler.postDelayed(tickRunnable, delayMs) },
+            cancel = { mainHandler.removeCallbacks(tickRunnable) },
+        )
+        replaceActiveTicker(ticker)
+
+        /**
+         * 登记状态栏时钟视图并启动秒级调度。
+         * 热重载后已有 Clock 不会重走构造器，首次从 onAttachedToWindow/getSmallTime/onMeasure 命中时
+         * 立即补挂，并在视图已挂载时异步刷新一次（避免在 onMeasure 内同步修改视图）。
+         */
+        fun attachClock(clockView: TextView, scheduleImmediateRefresh: Boolean = true) {
+            val isNew = ticker.register(clockView)
+            if (isNew) {
+                YLog.info(
+                    "$TAG attached mode=$clockMode attached=${clockView.isAttachedToWindow} " +
+                        "hasShowSeconds=${showSecondsField != null} hasUpdateClock=${updateClockMethod != null} " +
+                        "text=${clockView.text}"
+                )
+                if (osCode >= 33) ensureShowSeconds(clockView)
+                if (scheduleImmediateRefresh && clockView.isAttachedToWindow) {
+                    mainHandler.post {
+                        if (clockView.isAttachedToWindow) refreshClock(clockView)
+                    }
+                }
+            }
+        }
+
+        clockResolver.apply {
             firstConstructor { parameterCount = 3 }.hook {
                 after {
-                    val clockView = instance<TextView>().apply {
-                        val clockName = safeOfNull { resources.getResourceEntryName(id) }
-                        if (clockName != "clock") return@after
-                    }
-
-                    // 定时线程与主线程回调都必须兜住异常，避免拖垮 SystemUI
-                    runCatching {
-                        Timer().schedule(object : TimerTask() {
-                            override fun run() {
-                                runCatching {
-                                    Handler(clockView.context.mainLooper).post {
-                                        runCatching {
-                                            // 缺失时安装期已记录日志，这里直接跳过刷新
-                                            updateClockMethod?.copy()?.of(clockView)?.invoke()
-                                        }.onFailure {
-                                            YLog.error("$TAG updateClock 调用失败", it)
-                                        }
-                                    }
-                                }.onFailure { YLog.error("$TAG 时钟定时任务失败", it) }
-                            }
-                        }, 1000 - System.currentTimeMillis() % 1000, 1000)
-                    }.onFailure { YLog.error("$TAG 创建时钟定时器失败", it) }
+                    val clockView = instanceOrNull<TextView>() ?: return@after
+                    if (!isStatusBarClockView(clockView)) return@after
+                    attachClock(clockView, scheduleImmediateRefresh = false)
+                }
+            }
+            firstMethodOrNull { name = "onAttachedToWindow" }?.hook {
+                after {
+                    val clockView = instanceOrNull<TextView>() ?: return@after
+                    if (!isStatusBarClockView(clockView)) return@after
+                    attachClock(clockView)
+                }
+            }
+            firstMethodOrNull { name = "onDetachedFromWindow" }?.hook {
+                after {
+                    val clockView = instanceOrNull<TextView>() ?: return@after
+                    if (!isStatusBarClockView(clockView)) return@after
+                    ticker.unregister(clockView)
                 }
             }
             firstMethod { name = "getSmallTime"; returnType = CharSequence::class }.intercept {
                 val original = proceed()
-                val clockView = instance<TextView>().apply {
-                    val clockName = safeOfNull { resources.getResourceEntryName(id) }
-                    if (clockName != "clock") return@intercept original
-                    initView()
-                }
+                val clockView = instance<TextView>()
+                if (!isStatusBarClockView(clockView)) return@intercept original
+                attachClock(clockView, scheduleImmediateRefresh = false)
+                clockView.initView()
                 val context = clockView.context
                 // mCalendar 为运行期按实例读取的字段；缺失时回退原实现文本，避免抛错式查找
                 val mCalendar = firstFieldOrNull { name = "mCalendar" }
@@ -187,10 +396,8 @@ class StatusBarClock : YukiBaseHooker() {
             }
             firstMethodOrNull { name = "onMeasure" }?.hook {
                 before {
-                    val clockView = instance<TextView>().apply {
-                        val clockName = safeOfNull { resources.getResourceEntryName(id) }
-                        if (clockName != "clock") return@before
-                    }
+                    val clockView = instanceOrNull<TextView>() ?: return@before
+                    if (!isStatusBarClockView(clockView)) return@before
                     if (customMinimumWidth > 0) {
                         clockView.minWidth = customMinimumWidth * 10
                         clockView.minimumWidth = customMinimumWidth * 10
@@ -200,10 +407,7 @@ class StatusBarClock : YukiBaseHooker() {
         }
 
         //Source StatClock
-        VariousClass(
-            "com.oplusos.systemui.statusbar.widget.StatClock", //C12 C13
-            "com.oplus.systemui.statusbar.widget.StatClock" //C14
-        ).toClass().resolve().apply {
+        statClockResolver.apply {
             firstMethod {
                 name { it.startsWith("onConfig") && it.endsWith("Changed") }
             }.intercept { null }
@@ -238,12 +442,12 @@ class StatusBarClock : YukiBaseHooker() {
                     return textWidth + clockView.paddingStart + padEnd
                 }
 
-                firstMethodOrNull { name = "onMeasure" }?.intercept {
+                val statOnMeasure = firstMethodOrNull { name = "onMeasure" }
+                statOnMeasure?.intercept {
                     val clockView = instanceOrNull<TextView>()
                         ?: return@intercept proceed()
-                    val clockName =
-                        safeOfNull { clockView.resources.getResourceEntryName(clockView.id) }
-                    if (clockName != "clock") return@intercept proceed()
+                    if (!isStatusBarClockView(clockView)) return@intercept proceed()
+                    attachClock(clockView)
                     if (customMinimumWidth > 0) {
                         clockView.minWidth = customMinimumWidth * 10
                         clockView.minimumWidth = customMinimumWidth * 10
@@ -273,7 +477,8 @@ class StatusBarClock : YukiBaseHooker() {
                 }
                 //流体云胶囊出现/消失时走 setHideSecBySeeding -> refreshWidth，会把上报宽度改回整串测量值；
                 //用户设置了最小宽度时在这里再写回一次，避免胶囊一出现时钟就被判成相交。
-                firstMethodOrNull { name = "refreshWidth" }?.hook {
+                val refreshWidthMethod = firstMethodOrNull { name = "refreshWidth" }
+                refreshWidthMethod?.hook {
                     after {
                         if (customMinimumWidth <= 0) return@after
                         val targetWidth = customMinimumWidth * 10
@@ -284,22 +489,88 @@ class StatusBarClock : YukiBaseHooker() {
                         instanceOrNull<View>()?.requestLayout()
                     }
                 }
-                // 预解析秒显示字段；运行期只绑定实例，缺失时跳过并保留宿主行为
-                val showSecondsField = firstFieldOrNull { name = "mShowSeconds"; superclass() }
-                firstMethodOrNull { name = "updateMinWidth" }?.hook {
+                val updateMinWidthMethod = firstMethodOrNull { name = "updateMinWidth" }
+                updateMinWidthMethod?.hook {
                     before {
-                        val field = showSecondsField
-                        if (field == null) {
+                        if (showSecondsField == null) {
                             YLog.error("$TAG mShowSeconds 字段缺失，跳过秒显示注入")
                         } else {
-                            runCatching { field.copy().of(instance).set(true) }
-                                .onFailure { YLog.error("$TAG mShowSeconds 写入失败", it) }
+                            ensureShowSeconds(instance)
                         }
                     }
                 }
+                YLog.info(
+                    "$TAG loaded os=$osCode mode=$clockMode format=$customFormat " +
+                        "isSecond=$isSecond hasShowSeconds=${showSecondsField != null} " +
+                        "hasUpdateClock=${updateClockMethod != null} " +
+                        "hasStatOnMeasure=${statOnMeasure != null} " +
+                        "hasRefreshWidth=${refreshWidthMethod != null} " +
+                        "hasUpdateMinWidth=${updateMinWidthMethod != null}"
+                )
+            } else {
+                YLog.info(
+                    "$TAG loaded os=$osCode mode=$clockMode format=$customFormat " +
+                        "isSecond=$isSecond hasUpdateClock=${updateClockMethod != null}"
+                )
+            }
+        }
+
+        // 热重载后已有 Clock 不会立刻重走构造/onMeasure/getSmallTime，否则秒数会卡到下一个整分钟；
+        // 在主线程主动扫描 WindowManagerGlobal 中的窗口树，立即补挂已挂载的 Clock 并刷新一次。
+        mainHandler.post {
+            if (synchronized(tickerLock) { activeTicker !== ticker }) return@post
+            val attachedCount = attachExistingClocks(clockClass) { view ->
+                attachClock(view, scheduleImmediateRefresh = true)
+            }
+            if (attachedCount > 0) {
+                YLog.info("$TAG attached existing clocks count=$attachedCount")
+            } else {
+                YLog.debug("$TAG no existing clocks found on hook")
             }
         }
     }
+
+    /**
+     * 迭代扫描 [android.view.WindowManagerGlobal] 当前持有的根视图，
+     * 找出已挂载且匹配 [clockClass] 与状态栏主时钟 id 的 [TextView] 并交给 [onFound] 登记。
+     */
+    private fun attachExistingClocks(
+        clockClass: Class<*>,
+        onFound: (TextView) -> Unit,
+    ): Int = runCatching {
+        val wmgClass = Class.forName("android.view.WindowManagerGlobal")
+        val wmg = wmgClass.getDeclaredMethod("getInstance").invoke(null) ?: return@runCatching 0
+        val viewsField = wmgClass.getDeclaredField("mViews").apply { isAccessible = true }
+        val lockField = runCatching {
+            wmgClass.getDeclaredField("mLock").apply { isAccessible = true }
+        }.getOrNull()
+        val lock = lockField?.get(wmg)
+        val roots = if (lock != null) {
+            synchronized(lock) { (viewsField.get(wmg) as? List<*>)?.filterIsInstance<View>().orEmpty() }
+        } else {
+            (viewsField.get(wmg) as? List<*>)?.filterIsInstance<View>().orEmpty()
+        }
+        val queue = ArrayDeque<View>()
+        roots.forEach(queue::addLast)
+        var count = 0
+        while (queue.isNotEmpty()) {
+            val view = queue.removeFirst()
+            if (view is TextView && view.isAttachedToWindow &&
+                clockClass.isInstance(view) && isStatusBarClockView(view)
+            ) {
+                onFound(view)
+                count++
+            }
+            if (view is ViewGroup) {
+                for (i in 0 until view.childCount) {
+                    view.getChildAt(i)?.let(queue::addLast)
+                }
+            }
+        }
+        count
+    }.onFailure {
+        YLog.error("$TAG 扫描已有 Clock 失败", it)
+    }.getOrDefault(0)
 
     /**
      * 生成指定等级的农历日期文本（1 最简，4 最详）。
