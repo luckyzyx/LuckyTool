@@ -48,8 +48,9 @@ object StatusBarClockPage {
                     c.getString(R.string.statusbar_clock_show_double_hour)
                 )
                 switch(
-                    "statusbar_clock_show_second",
-                    c.getString(R.string.statusbar_clock_show_second)
+                    key = "statusbar_clock_show_second",
+                    title = c.getString(R.string.statusbar_clock_show_second),
+                    notify = true,
                 )
                 switch(
                     "statusbar_clock_hide_spaces",

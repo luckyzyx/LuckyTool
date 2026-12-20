@@ -8,6 +8,7 @@ import com.highcapable.yukihookapi.hook.factory.configure
 import com.highcapable.yukihookapi.hook.factory.encase
 import com.highcapable.yukihookapi.hook.log.YLog
 import com.highcapable.yukihookapi.hook.xposed.YukiHookXposedModule
+import com.highcapable.yukihookapi.hook.xposed.reload.lifecycle.registerModuleLifecycle
 import com.luckyzyx.luckytool.hook.hookers.HookAlarmClock
 import com.luckyzyx.luckytool.hook.hookers.HookAndroid
 import com.luckyzyx.luckytool.hook.hookers.HookAudioEffectCenter
@@ -73,6 +74,7 @@ import com.luckyzyx.luckytool.hook.scopes.otherapp.HookADM
 import com.luckyzyx.luckytool.hook.scopes.otherapp.HookAlphaBackupPro
 import com.luckyzyx.luckytool.hook.scopes.otherapp.HookFakeGpsJoyStick
 import com.luckyzyx.luckytool.hook.scopes.otherapp.HookKsWeb
+import com.luckyzyx.luckytool.hook.statusbar.StatusBarClock
 import java.io.File
 
 /**
@@ -179,6 +181,12 @@ class MainHook : YukiHookXposedModule {
         // YLog 的 level setter 会把 KavaRef.logLevel 同步为 DEBUG，这里单独降到 INFO，
         // 只屏蔽 KavaRef 每次解析成员时输出的 [FILTER] 调试日志，模块自身 YLog.debug 不受影响
         KavaRef.logLevel = KavaRefRuntime.LogLevel.INFO
+        registerModuleLifecycle {
+            onDispose {
+                runCatching { StatusBarClock.disposeTickers() }
+                    .onFailure { YLog.error("dispose StatusBarClock tickers failed", it) }
+            }
+        }
     }
 
     /** 模块级常量与总开关检查。 */
