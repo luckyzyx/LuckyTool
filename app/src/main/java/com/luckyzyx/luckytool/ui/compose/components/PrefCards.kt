@@ -1,5 +1,6 @@
 package com.luckyzyx.luckytool.ui.compose.components
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -13,7 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -143,10 +143,10 @@ internal val PageInset = 16.dp
 /** 按 [PageInset] 给内容加左右内缩，使非分组内容与分组卡片边界对齐。 */
 internal fun Modifier.pageInset(): Modifier = padding(horizontal = PageInset)
 
-/** 设置入口的单色图标：COUI 线用 [painter]（Lucide 资源），Material 线用 [icon]；二者至少提供一个。 */
+/** 设置行图标。COUI 使用 [couiIcon] 对应的 Lucide 资源，Material 使用 [icon]。行尾操作保留原尺寸。 */
 @Composable
-fun PrefIcon(icon: ImageVector? = null, painter: Painter? = null) {
-    currentPrefStyle().Icon(icon = icon, painter = painter)
+fun PrefIcon(icon: ImageVector, @DrawableRes couiIcon: Int? = null, isLeading: Boolean = true) {
+    currentPrefStyle().Icon(icon = icon, couiIcon = couiIcon, isLeading = isLeading)
 }
 
 /** 行尾颜色预览的边长：与行尾图片缩略图 PrefImagePreview 的行高同取 40dp */

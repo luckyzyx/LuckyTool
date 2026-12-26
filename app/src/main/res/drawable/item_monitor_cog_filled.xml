@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lucide Studio · monitor-cog · Fill -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M12.601 2H4A3 3 0 0 0 1 5V15A3 3 0 0 0 4 18H20A3 3 0 0 0 23 15V10.233L22.437 10.438A3 3 0 0 1 18 12.275
+            A3 3 0 0 1 13.562 10.437A3 3 0 0 1 11.725 6A3 3 0 0 1 12.601 2Z" />
+    <path
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M12 17V21
+            M8 21H16" />
+    <path
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M14.305 7.53L15.228 7.148
+            M15.228 4.852L14.305 4.469
+            M16.852 3.228L16.469 2.304
+            M16.852 8.772L16.469 9.695
+            M19.148 3.228L19.531 2.304
+            M19.53 9.696L19.148 8.772
+            M20.772 4.852L21.696 4.469
+            M20.772 7.148L21.696 7.531" />
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M14 6A4 4 0 1 0 22 6A4 4 0 1 0 14 6Z
+            M16 6A2 2 0 1 0 20 6A2 2 0 1 0 16 6Z" />
+</vector>

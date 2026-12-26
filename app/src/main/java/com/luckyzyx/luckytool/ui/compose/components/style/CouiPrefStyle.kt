@@ -1,5 +1,6 @@
 package com.luckyzyx.luckytool.ui.compose.components.style
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -57,6 +59,7 @@ import com.luckyzyx.luckytool.ui.compose.components.CouiRowSummary
 import com.luckyzyx.luckytool.ui.compose.components.CouiRowTitle
 import com.luckyzyx.luckytool.ui.compose.components.CouiRowValue
 import com.luckyzyx.luckytool.ui.compose.components.CouiRowsColumn
+import com.luckyzyx.luckytool.ui.compose.components.LocalCouiRowEdge
 import com.luckyzyx.luckytool.ui.compose.components.PrefCardRow
 import com.luckyzyx.luckytool.ui.compose.components.PrefRow
 import com.luckyzyx.luckytool.ui.compose.components.PrefStyle
@@ -70,6 +73,7 @@ import com.luckyzyx.luckytool.ui.compose.components.coui.CouiTextField
 import com.luckyzyx.luckytool.ui.compose.components.coui.CouiIconButton
 import com.luckyzyx.luckytool.ui.compose.components.coui.CouiIconsExt
 import com.luckyzyx.luckytool.ui.compose.components.coui.CouiTextButton
+import com.luckyzyx.luckytool.ui.compose.components.couiLeadingIcon
 import com.luckyzyx.luckytool.ui.compose.components.couiTrailingIconTint
 import com.luckyzyx.luckytool.ui.compose.components.pageInset
 import com.luckyzyx.luckytool.ui.compose.components.snapToStep
@@ -112,17 +116,15 @@ internal object CouiPrefStyle : PrefStyle {
         )
     }
 
-    /** 设置行左侧图标：painter 优先，其次把 ImageVector 记成 painter；两者都无时不占位。 */
+    /** 按需加载 COUI 资源，未指定时沿用传入的矢量图标。 */
     @Composable
-    override fun Icon(icon: ImageVector?, painter: Painter?) {
-        val resolved = painter ?: icon?.let { rememberVectorPainter(it) }
-        if (resolved != null) {
-            Icon(
-                painter = resolved,
-                contentDescription = null,
-                tint = CouiTheme.colorScheme.onSurface,
-            )
-        }
+    override fun Icon(icon: ImageVector, @DrawableRes couiIcon: Int?, isLeading: Boolean) {
+        Icon(
+            modifier = if (isLeading) Modifier.couiLeadingIcon() else Modifier,
+            painter = couiIcon?.let { painterResource(it) } ?: rememberVectorPainter(icon),
+            contentDescription = null,
+            tint = CouiTheme.colorScheme.onSurface,
+        )
     }
 
     /** 说明/错误提示文本：Summary 用 COUI 说明色，Error 退回正文色（COUI 色板无 error 角色）。 */
@@ -206,7 +208,9 @@ internal object CouiPrefStyle : PrefStyle {
         // 外部值变化时同步回页内值；拖动期间 value 不变，因此不会覆盖用户手势
         LaunchedEffect(value) { if (!dragging) dragValue = value.toFloat() }
         val shown = if (dragging) dragValue else value.toFloat()
-        Column(modifier = modifier.fillMaxWidth()) {
+        // 滑条行由标题与轨道组成，首尾留白放在整行两端。
+        val edge = LocalCouiRowEdge.current
+        Column(modifier = modifier.fillMaxWidth().padding(top = edge?.top ?: 0.dp, bottom = edge?.bottom ?: 0.dp)) {
             // 标题行：标题 + 当前值，行高与开关行一致
             CouiItem(
                 title = { CouiRowTitle(title, enabled, pageColors) },

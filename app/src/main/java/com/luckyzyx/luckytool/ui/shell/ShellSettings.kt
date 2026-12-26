@@ -11,10 +11,22 @@ import com.luckyzyx.luckytool.utils.SettingsPrefs
 import com.luckyzyx.luckytool.utils.getBoolean
 import com.luckyzyx.luckytool.utils.getFloat
 import com.luckyzyx.luckytool.utils.getString
+import kotlin.math.roundToInt
 
-/** 界面缩放下限 / 上限。 */
+/** 界面缩放默认跟随系统显示大小。 */
+const val PageScaleDefault = 1f
+
+/** 界面缩放下限。 */
 const val PageScaleMin = 0.8f
+/** 界面缩放上限。 */
 const val PageScaleMax = 1.1f
+
+/** 连续滑条按整数百分比显示。读旧偏好和拖动时，显示为 100% 的值都精确回到系统大小。 */
+internal fun normalizePageScale(value: Float): Float {
+    if (!value.isFinite()) return PageScaleDefault
+    val scale = value.coerceIn(PageScaleMin, PageScaleMax)
+    return if ((scale * 100).roundToInt() == 100) PageScaleDefault else scale
+}
 
 /** 悬浮底栏样式及其持久化值。 */
 enum class FloatingBottomBarStyle(val value: String) {
@@ -60,7 +72,7 @@ data class ShellSettings(
     /** 是否启用预测性返回手势 */
     val predictiveBack: Boolean = true,
     /** 全局界面缩放：0.8~1.1，1.0 为原始大小。 */
-    val pageScale: Float = 0.9f,
+    val pageScale: Float = PageScaleDefault,
     /** 顶栏 / 底栏背景模糊（需 isRenderEffectSupported()，API 31+） */
     val enableBlur: Boolean = false,
     /** 只显示图标的悬浮底栏，适用于两种外观。 */
@@ -94,8 +106,7 @@ object ShellSettingsController {
     fun get(context: Context): ShellSettings = ShellSettings(
         navigationBadge = context.getBoolean(SettingsPrefs, KEY_NAVIGATION_BADGE, true),
         predictiveBack = context.getBoolean(SettingsPrefs, KEY_PREDICTIVE_BACK, true),
-        pageScale = context.getFloat(SettingsPrefs, KEY_PAGE_SCALE, 0.9f)
-            .coerceIn(PageScaleMin, PageScaleMax),
+        pageScale = normalizePageScale(context.getFloat(SettingsPrefs, KEY_PAGE_SCALE, PageScaleDefault)),
         enableBlur = context.getBoolean(SettingsPrefs, KEY_ENABLE_BLUR, false),
         enableFloatingBottomBar = context.getBoolean(SettingsPrefs, KEY_FLOATING_BOTTOM_BAR, false),
         floatingBottomBarStyle = floatingBottomBarStyle(context),

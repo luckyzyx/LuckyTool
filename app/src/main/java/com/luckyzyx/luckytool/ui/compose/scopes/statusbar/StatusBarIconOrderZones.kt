@@ -701,7 +701,8 @@ private fun OrderResetRow(onReset: () -> Unit) {
         // 行尾图标：两条线各有一套资源，两份一起交给样式位，由它取自己那套
         PrefIcon(
             icon = Icons.Filled.RestartAlt,
-            painter = painterResource(LucideR.drawable.lucide_ic_rotate_ccw),
+            couiIcon = LucideR.drawable.lucide_ic_rotate_ccw,
+            isLeading = false,
         )
     }
 }

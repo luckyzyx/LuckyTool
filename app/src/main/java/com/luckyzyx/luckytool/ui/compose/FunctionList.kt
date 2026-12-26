@@ -39,7 +39,6 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.composables.icons.lucide.R as LucideR
 import com.itos.coui.icon.Icon as CouiIcon
 import com.luckyzyx.luckytool.ui.compose.components.coui.CouiIconsExt
 import com.itos.coui.layout.CouiPageDefaults
@@ -47,12 +46,14 @@ import com.itos.coui.scroll.rememberCouiOverscrollEffect
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text as CouiText
 import com.itos.coui.theme.CouiTheme
+import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.ui.compose.components.material.LocalShellBottomInset
 import com.luckyzyx.luckytool.ui.compose.components.AppItem
 import com.luckyzyx.luckytool.ui.compose.components.AppListItem
 import com.luckyzyx.luckytool.ui.compose.components.PrefRowChevron
 import com.luckyzyx.luckytool.ui.compose.components.PrefRowSummary
 import com.luckyzyx.luckytool.ui.compose.components.PrefRowTitle
+import com.luckyzyx.luckytool.ui.compose.components.couiLeadingIcon
 import com.luckyzyx.luckytool.ui.compose.components.currentPrefStyle
 import com.luckyzyx.luckytool.ui.compose.components.currentUiStyle
 import com.luckyzyx.luckytool.ui.shell.LocalCategoryBadgeColors
@@ -179,7 +180,7 @@ private fun AppIcon(packName: String) {
  */
 private val CategoryBadgeSize = 42.dp
 
-/** 徽标内部图形：沿用 42dp × 2/3 的比例（与应用图标可见内容的占比一致） */
+/** 徽标内的图标槽占外框的 2/3，COUI 图形在槽内按行首比例缩放。 */
 private val CategoryBadgeGlyphSize = 28.dp
 
 /** 徽标圆角：随外框等比缩放 */
@@ -206,10 +207,10 @@ private fun CategoryBadgeIcon(badge: CategoryBadge?) {
     ) {
         if (LocalUiMode.current == UiMode.Coui) {
             CouiIcon(
-                painter = painterResource(badge?.lucideRes ?: LucideR.drawable.lucide_ic_layout_grid),
+                painter = painterResource(badge?.lucideRes ?: R.drawable.nav_layout_grid_filled),
                 contentDescription = null,
                 tint = foreground,
-                modifier = Modifier.size(CategoryBadgeGlyphSize),
+                modifier = Modifier.size(CategoryBadgeGlyphSize).couiLeadingIcon(),
             )
         } else {
             Icon(

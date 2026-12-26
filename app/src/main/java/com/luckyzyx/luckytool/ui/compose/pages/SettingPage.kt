@@ -30,9 +30,9 @@ import androidx.compose.material.icons.rounded.Feedback
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.SaveAlt
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.SystemUpdateAlt
 import androidx.compose.material.icons.rounded.Translate
@@ -56,15 +56,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.composables.icons.lucide.R as LucideR
 import com.itos.coui.dialog.CouiDialogAction
 import com.itos.coui.dialog.CouiDialogActionStyle
 import com.itos.coui.dialog.CouiDialogDefaults
+import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.theme.CouiTheme
 import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.ui.activity.MainActivity
@@ -72,7 +71,7 @@ import com.luckyzyx.luckytool.ui.compose.components.ActionListDialog
 import com.luckyzyx.luckytool.ui.compose.components.ChoiceItem
 import com.luckyzyx.luckytool.ui.compose.components.ConfirmDialog
 import com.luckyzyx.luckytool.ui.compose.components.DataResultDialog
-import com.luckyzyx.luckytool.ui.compose.components.LocalCouiPrefIconSize
+import com.luckyzyx.luckytool.ui.compose.components.LocalCouiPrefDividerStart
 import com.luckyzyx.luckytool.ui.compose.components.LocalPageTopInset
 import com.luckyzyx.luckytool.ui.compose.components.PageScaffold
 import com.luckyzyx.luckytool.ui.compose.components.PageScreen
@@ -283,7 +282,9 @@ fun SettingPage(activity: MainActivity, onOpenTheme: () -> Unit = {}) {
             val appPermissionSummary = stringResource(R.string.app_permission_summary)
             CompositionLocalProvider(
                 LocalPageTopInset provides topInset,
-                LocalCouiPrefIconSize provides 20.dp,
+                // 设置行都使用 Item 默认图标槽，分隔线从标题处开始。
+                LocalCouiPrefDividerStart provides
+                    (CouiPageDefaults.rowPadding + CouiPageDefaults.iconSize + CouiPageDefaults.iconSpacing),
             ) {
                 PageScreen(
                     state = settings,
@@ -308,7 +309,7 @@ fun SettingPage(activity: MainActivity, onOpenTheme: () -> Unit = {}) {
                         entryValues = selectableUiModes.map { it.value }.toTypedArray(),
                         default = UiMode.DEFAULT_VALUE,
                         summary = settingsUiModeSummary,
-                        leading = { PrefIcon(Icons.Rounded.DisplaySettings, painter = painterResource(LucideR.drawable.lucide_ic_monitor_cog)) },
+                        leading = { PrefIcon(Icons.Rounded.DisplaySettings, couiIcon = R.drawable.item_monitor_cog_filled) },
                         onChange = { ThemePrefs.notifyChanged() },
                     )
                     if (!couiAvailable) {
@@ -316,14 +317,14 @@ fun SettingPage(activity: MainActivity, onOpenTheme: () -> Unit = {}) {
                             title = "COUI",
                             summary = settingsUiModeCouiUnavailable,
                             enabled = false,
-                            leading = { PrefIcon(Icons.Rounded.DisplaySettings, painter = painterResource(LucideR.drawable.lucide_ic_monitor_cog)) },
+                            leading = { PrefIcon(Icons.Rounded.DisplaySettings, couiIcon = R.drawable.item_monitor_cog_filled) },
                         )
                     }
                     // 导航入口用箭头，不暴露内部色板名称。
                     click(
                         title = themeSettingsTitle,
                         summary = themePaletteSummary,
-                        leading = { PrefIcon(Icons.Rounded.Palette, painter = painterResource(LucideR.drawable.lucide_ic_palette)) },
+                        leading = { PrefIcon(Icons.Rounded.Palette, couiIcon = R.drawable.item_palette_filled) },
                         value = "",
                         trailing = { PrefRowChevron() },
                         onClick = onOpenTheme,
@@ -339,13 +340,13 @@ fun SettingPage(activity: MainActivity, onOpenTheme: () -> Unit = {}) {
                         title = autoCheckUpdateTitle,
                         summary = autoCheckUpdateSummary,
                         default = true,
-                        leading = { PrefIcon(Icons.Rounded.SystemUpdate, painter = painterResource(LucideR.drawable.lucide_ic_refresh_cw)) },
+                        leading = { PrefIcon(Icons.Rounded.SystemUpdate, couiIcon = R.drawable.item_cloud_sync_filled) },
                     )
                     click(
                         title = checkUpdateNowTitle,
                         summary = lastCheckSummary,
                         enabled = !checkingUpdate,
-                        leading = { PrefIcon(Icons.Rounded.Update, painter = painterResource(LucideR.drawable.lucide_ic_refresh_cw)) },
+                        leading = { PrefIcon(Icons.Rounded.Update, couiIcon = R.drawable.item_cloud_check_filled) },
                         value = "",
                         trailing = {
                             if (checkingUpdate) {
@@ -371,7 +372,7 @@ fun SettingPage(activity: MainActivity, onOpenTheme: () -> Unit = {}) {
                         ),
                         default = NetProxy.DEFAULT_MODE,
                         summary = proxyModeSummary,
-                        leading = { PrefIcon(Icons.Rounded.Speed, painter = painterResource(LucideR.drawable.lucide_ic_signal)) },
+                        leading = { PrefIcon(Icons.Rounded.Route, couiIcon = R.drawable.item_route_filled) },
                         // 改完就地重建 OkHttpClient，之后发起的检测与下载直接用新代理
                         onChange = { NetProxy.apply(context) },
                     )
@@ -382,16 +383,16 @@ fun SettingPage(activity: MainActivity, onOpenTheme: () -> Unit = {}) {
                             entries = arrayOf("HTTP", "SOCKS"),
                             entryValues = arrayOf(NetProxy.TYPE_HTTP, NetProxy.TYPE_SOCKS),
                             default = NetProxy.DEFAULT_TYPE,
-                            leading = { PrefIcon(Icons.Rounded.Settings, painter = painterResource(LucideR.drawable.lucide_ic_sliders_horizontal)) },
+                            leading = { PrefIcon(Icons.Rounded.Settings, couiIcon = R.drawable.item_network_filled) },
                             onChange = { NetProxy.apply(context) },
                         )
                         // 主机 / 端口 / 账号密码统一走输入弹窗：值写回 prefs 后立刻重建 OkHttpClient
                         listOf(
-                            proxyHostTitle to NetProxy.KEY_HOST,
-                            proxyPortTitle to NetProxy.KEY_PORT,
-                            proxyUserTitle to NetProxy.KEY_USER,
-                            proxyPasswordTitle to NetProxy.KEY_PASSWORD,
-                        ).forEach { (title, key) ->
+                            Triple(proxyHostTitle, NetProxy.KEY_HOST, R.drawable.item_server_filled),
+                            Triple(proxyPortTitle, NetProxy.KEY_PORT, R.drawable.item_ethernet_port_filled),
+                            Triple(proxyUserTitle, NetProxy.KEY_USER, R.drawable.item_user_round_filled),
+                            Triple(proxyPasswordTitle, NetProxy.KEY_PASSWORD, R.drawable.item_key_round_filled),
+                        ).forEach { (title, key, iconRes) ->
                             val stored = settings.getString(key).orEmpty()
                             click(
                                 title = title,
@@ -401,7 +402,7 @@ fun SettingPage(activity: MainActivity, onOpenTheme: () -> Unit = {}) {
                                     key == NetProxy.KEY_PASSWORD -> "••••••"
                                     else -> stored
                                 },
-                                leading = { PrefIcon(Icons.Rounded.Settings, painter = painterResource(LucideR.drawable.lucide_ic_sliders_horizontal)) },
+                                leading = { PrefIcon(Icons.Rounded.Settings, couiIcon = iconRes) },
                                 value = "",
                                 trailing = { PrefRowChevron() },
                                 onClick = {
@@ -414,7 +415,7 @@ fun SettingPage(activity: MainActivity, onOpenTheme: () -> Unit = {}) {
                     click(
                         title = downloadSourcesTitle,
                         summary = downloadSourcesSummary,
-                        leading = { PrefIcon(Icons.Rounded.SystemUpdateAlt, painter = painterResource(LucideR.drawable.lucide_ic_hard_drive_download)) },
+                        leading = { PrefIcon(Icons.Rounded.SystemUpdateAlt, couiIcon = R.drawable.item_hard_drive_download_filled) },
                         value = "",
                         trailing = { PrefRowChevron() },
                         onClick = { showSourcesDialog = true },
@@ -426,7 +427,7 @@ fun SettingPage(activity: MainActivity, onOpenTheme: () -> Unit = {}) {
                         switch(
                             key = "enable_biometric_unlock_verification",
                             title = biometricUnlockTitle,
-                            leading = { PrefIcon(Icons.Rounded.Fingerprint, painter = painterResource(LucideR.drawable.lucide_ic_fingerprint_pattern)) },
+                            leading = { PrefIcon(Icons.Rounded.Fingerprint, couiIcon = R.drawable.item_shield_keyhole_filled) },
                             beforeApply = { enable, apply ->
                                 if (enable) {
                                     // 验证通过才真正写入（取消或失败则不写）
@@ -444,13 +445,13 @@ fun SettingPage(activity: MainActivity, onOpenTheme: () -> Unit = {}) {
                         title = tileAutoStartTitle,
                         summary = tileAutoStartSummary,
                         default = true,
-                        leading = { PrefIcon(Icons.Rounded.Widgets, painter = painterResource(LucideR.drawable.lucide_ic_shapes)) },
+                        leading = { PrefIcon(Icons.Rounded.Widgets, couiIcon = R.drawable.item_shapes_filled) },
                     )
                     switch(
                         key = "hide_desktop_module_icon",
                         title = hideModuleIconTitle,
                         summary = hideModuleIconSummary,
-                        leading = { PrefIcon(Icons.Rounded.VisibilityOff, painter = painterResource(LucideR.drawable.lucide_ic_eye_off)) },
+                        leading = { PrefIcon(Icons.Rounded.VisibilityOff, couiIcon = R.drawable.item_eye_off_filled) },
                         onChange = { value ->
                             AppUtils(context).setComponentDisabled(
                                 ComponentName(
@@ -466,7 +467,7 @@ fun SettingPage(activity: MainActivity, onOpenTheme: () -> Unit = {}) {
                     click(
                         title = appPermissionTitle,
                         summary = appPermissionSummary,
-                        leading = { PrefIcon(Icons.Rounded.AdminPanelSettings, painter = painterResource(LucideR.drawable.lucide_ic_user_cog)) },
+                        leading = { PrefIcon(Icons.Rounded.AdminPanelSettings, couiIcon = R.drawable.item_user_cog_filled) },
                         value = "",
                         trailing = { PrefRowChevron() },
                         onClick = {
@@ -479,12 +480,12 @@ fun SettingPage(activity: MainActivity, onOpenTheme: () -> Unit = {}) {
                 group {
                     click(
                         title = backupDataTitle,
-                        leading = { PrefIcon(Icons.Rounded.SaveAlt, painter = painterResource(LucideR.drawable.lucide_ic_download)) },
+                        leading = { PrefIcon(Icons.Rounded.SaveAlt, couiIcon = R.drawable.item_archive_arrow_down_filled) },
                         onClick = { showBackupDialog = true },
                     )
                     click(
                         title = restoreDataTitle,
-                        leading = { PrefIcon(Icons.Rounded.Restore, painter = painterResource(LucideR.drawable.lucide_ic_history)) },
+                        leading = { PrefIcon(Icons.Rounded.Restore, couiIcon = R.drawable.item_archive_arrow_up_filled) },
                         onClick = {
                             FileUtils.checkDownloadDir(context, "LuckyTool").apply {
                                 if (isFile) delete()
@@ -496,7 +497,7 @@ fun SettingPage(activity: MainActivity, onOpenTheme: () -> Unit = {}) {
                     click(
                         title = clearAllDataTitle,
                         summary = clearAllDataSummary,
-                        leading = { PrefIcon(Icons.Rounded.Delete, painter = painterResource(LucideR.drawable.lucide_ic_trash_2)) },
+                        leading = { PrefIcon(Icons.Rounded.Delete, couiIcon = R.drawable.item_trash_filled) },
                         onClick = { showClearDialog = true },
                     )
 
@@ -506,19 +507,19 @@ fun SettingPage(activity: MainActivity, onOpenTheme: () -> Unit = {}) {
                     click(
                         title = donateTitle,
                         summary = donateSummary,
-                        leading = { PrefIcon(Icons.Rounded.FavoriteBorder, painter = painterResource(LucideR.drawable.lucide_ic_heart)) },
+                        leading = { PrefIcon(Icons.Rounded.FavoriteBorder, couiIcon = R.drawable.item_heart_filled) },
                         onClick = { showDonateList = true },
                     )
                     click(
                         title = feedbackDownloadTitle,
                         summary = feedbackDownloadSummary,
-                        leading = { PrefIcon(Icons.Rounded.Feedback, painter = painterResource(LucideR.drawable.lucide_ic_message_square_warning)) },
+                        leading = { PrefIcon(Icons.Rounded.Feedback, couiIcon = R.drawable.item_message_square_exclamation_point_filled) },
                         onClick = { showFeedbackDialog = true },
                     )
                     click(
                         title = participateTranslationTitle,
                         summary = participateTranslationSummary,
-                        leading = { PrefIcon(Icons.Rounded.Translate, painter = painterResource(LucideR.drawable.lucide_ic_languages)) },
+                        leading = { PrefIcon(Icons.Rounded.Translate, couiIcon = R.drawable.item_globe_filled) },
                         onClick = {
                             context.openUrl("https://github.com/luckyzyx/LuckyTool-Localization")
                         },

@@ -143,7 +143,7 @@ fun OtherPage(activity: MainActivity, isCurrentPage: Boolean = true) {
                             leading = {
                                 PrefIcon(
                                     Icons.AutoMirrored.Rounded.OpenInNew,
-                                    painter = painterResource(LucideR.drawable.lucide_ic_square_arrow_out_up_right)
+                                    couiIcon = R.drawable.item_square_arrow_up_right_exit_filled
                                 )
                             },
                             value = "",
@@ -159,7 +159,7 @@ fun OtherPage(activity: MainActivity, isCurrentPage: Boolean = true) {
                                 leading = {
                                     PrefIcon(
                                         Icons.Rounded.GridView,
-                                        painter = painterResource(LucideR.drawable.lucide_ic_layout_grid)
+                                        couiIcon = R.drawable.nav_layout_grid_filled
                                     )
                                 },
                                 onClick = {
@@ -174,7 +174,7 @@ fun OtherPage(activity: MainActivity, isCurrentPage: Boolean = true) {
                             leading = {
                                 PrefIcon(
                                     Icons.AutoMirrored.Rounded.AddToHomeScreen,
-                                    painter = painterResource(LucideR.drawable.lucide_ic_square_plus)
+                                    couiIcon = R.drawable.item_square_plus_filled
                                 )
                             },
                             onClick = { showShortcutDialog = true },
@@ -185,7 +185,7 @@ fun OtherPage(activity: MainActivity, isCurrentPage: Boolean = true) {
                             leading = {
                                 PrefIcon(
                                     Icons.Rounded.Speed,
-                                    painter = painterResource(LucideR.drawable.lucide_ic_gauge)
+                                    couiIcon = R.drawable.item_circle_gauge_filled
                                 )
                             },
                             value = "",
@@ -203,7 +203,7 @@ fun OtherPage(activity: MainActivity, isCurrentPage: Boolean = true) {
                             leading = {
                                 PrefIcon(
                                     Icons.Rounded.TouchApp,
-                                    painter = painterResource(LucideR.drawable.lucide_ic_hand)
+                                    couiIcon = R.drawable.item_hand_filled
                                 )
                             },
                             itemKey = "other_touch",
@@ -216,7 +216,7 @@ fun OtherPage(activity: MainActivity, isCurrentPage: Boolean = true) {
                             leading = {
                                 PrefIcon(
                                     Icons.Rounded.Adb,
-                                    painter = painterResource(LucideR.drawable.lucide_ic_terminal)
+                                    couiIcon = R.drawable.item_square_terminal_filled
                                 )
                             },
                             itemKey = "other_adb",

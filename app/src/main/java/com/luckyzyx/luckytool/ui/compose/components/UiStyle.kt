@@ -825,9 +825,6 @@ internal fun RootScaffold(content: @Composable (PaddingValues) -> Unit) {
 /** kit 在菜单两侧预留的附件位：每侧 56dp 圆 + 12dp 间距，不挂附件也照样占位。 */
 private val CouiBarAttachmentSpace = 136.dp
 
-/** 底栏单个页签的目标宽度：kit 的设计基准 70dp 铺满时过于扁平，取更紧凑的一档。 */
-private val CouiBarItemWidth = 52.dp
-
 /**
  * COUI 底栏：能构造出背景渲染器时用悬浮胶囊，否则退回同一套配色的平铺底栏。
  *
@@ -843,18 +840,13 @@ private fun CouiTabsBar(
     val tabs = MainTab.entries
     val showUpdateBadge = LocalEnableNavigationBadge.current && ShellBadgeState.updateAvailable
     if (renderer != null && LocalCouiTabsBarSlot.current) {
-        // kit 的菜单宽 = 可用宽 - 136dp（两端附件位），5 个页签只剩每项约 37dp。
-        // 这里按页签目标宽度反推菜单宽，再把这 136dp 加回去：kit 扣完正好落在目标宽度上，
-        // 胶囊宽度因此不随屏宽浮动，页签也拿到设计宽度；溢出的部分落在屏幕外，不参与绘制。
+        // 底栏没有左右附件，只补回库预留的附件宽度。屏幕边距和大屏最大宽度由 NavigationBar 处理。
         BoxWithConstraints(
             modifier = Modifier.fillMaxWidth(),
             contentAlignment = Alignment.BottomCenter,
         ) {
-            // 窄屏兜底：菜单不超过整条可用宽（屏宽减去 kit 左右各 16dp 的内边距）。
-            val menuWidth = (24.dp + CouiBarItemWidth * tabs.size + 8.dp * (tabs.size - 1))
-                .coerceAtMost(maxWidth - 32.dp)
             CouiNavigationBar(
-                modifier = Modifier.requiredWidth(menuWidth + CouiBarAttachmentSpace + 32.dp),
+                modifier = Modifier.requiredWidth(maxWidth + CouiBarAttachmentSpace),
                 renderer = renderer,
                 // 两态在图形上就分开（未选中描边、选中实心），文字透明度只是附加区分。
                 items = tabs.map { tab ->

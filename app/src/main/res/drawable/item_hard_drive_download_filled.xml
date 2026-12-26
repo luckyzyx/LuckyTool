@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lucide Studio · hard-drive-download · Fill -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M12 2V10
+            M8 6L12 10L16 6" />
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M4 13H20A3 3 0 0 1 23 16V20A3 3 0 0 1 20 23H4A3 3 0 0 1 1 20V16A3 3 0 0 1 4 13Z
+            M5 18A1 1 0 1 0 7 18A1 1 0 1 0 5 18Z
+            M9 18A1 1 0 1 0 11 18A1 1 0 1 0 9 18Z" />
+</vector>

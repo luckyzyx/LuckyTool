@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lucide Studio · user-cog · Fill -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M4 7A5 5 0 1 0 14 7A5 5 0 1 0 4 7Z" />
+    <path
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M10 15H6A4 4 0 0 0 2 19V21" />
+    <path
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M14.305 16.53L15.228 16.148
+            M15.228 13.852L14.305 13.469
+            M16.852 12.228L16.469 11.305
+            M16.852 17.772L16.469 18.696
+            M19.148 12.228L19.531 11.305
+            M19.53 18.696L19.148 17.772
+            M20.772 13.852L21.696 13.469
+            M20.772 16.148L21.696 16.531" />
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M14 15A4 4 0 1 0 22 15A4 4 0 1 0 14 15Z
+            M16 15A2 2 0 1 0 20 15A2 2 0 1 0 16 15Z" />
+</vector>

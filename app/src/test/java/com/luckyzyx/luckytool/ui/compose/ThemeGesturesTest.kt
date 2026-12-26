@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Density
 import com.luckyzyx.luckytool.ui.compose.pages.ThemeScreen
 import com.luckyzyx.luckytool.ui.shell.FloatingBottomBarStyle
@@ -22,6 +24,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -33,6 +36,28 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [35], application = Application::class, qualifiers = "zh-rCN-w411dp-h880dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ThemeGesturesTest {
+    /** 实际操作缩放滑条，检查两种外观的显示、偏好与应用密度同步，系统字体缩放不变。 */
+    @Test
+    fun `both appearances start at system size and return to it when the slider reads 100 percent`() {
+        for (mode in UiMode.entries) {
+            val system = Density(2f, fontScale = 1.3f)
+            ThemeHost(mode, ColorMode.LIGHT, systemDensity = system).use { h ->
+                assertSame(system, h.appliedDensity)
+                h.scrollTo("100%")
+                h.setPageScale(0.90f)
+                assertNotNull(h.ui.textNode("90%"))
+                assertEquals(1.8f, h.appliedDensity.density, 0.0001f)
+                assertEquals(system.fontScale, h.appliedDensity.fontScale, 0f)
+                h.setPageScale(0.998f)
+                assertSame(system, h.appliedDensity)
+                val prefs = h.ui.activity.appPrefs(SettingsPrefs)
+                assertEquals(1f, prefs.getFloat(ShellSettingsController.KEY_PAGE_SCALE, 0f), 0f)
+                // 放大后末行可能被推到视口外，重新滚到缩放行检查当前读数。
+                h.scrollTo("100%")
+            }
+        }
+    }
+
     @Test
     // 需要「低于预测性返回 API」的系统环境，返回手势才以开关呈现而不是系统提示。
     @Config(sdk = [32])
@@ -109,8 +134,15 @@ class ThemeGesturesTest {
         }
     }
 
-    private class ThemeHost(mode: UiMode, color: ColorMode, saved: Bundle? = null) : AutoCloseable {
+    private class ThemeHost(
+        mode: UiMode,
+        color: ColorMode,
+        saved: Bundle? = null,
+        systemDensity: Density = Density(2f),
+    ) : AutoCloseable {
         val ui = ComposeGestureHost(saved)
+        /** 主题实际给界面提供的密度。 */
+        lateinit var appliedDensity: Density
         var floatingStyle = FloatingBottomBarStyle.Classic
         var blur = false
 
@@ -123,11 +155,13 @@ class ThemeGesturesTest {
                     .commit()
             }
             ui.setContent {
-                CompositionLocalProvider(LocalDensity provides Density(2f)) {
+                CompositionLocalProvider(LocalDensity provides systemDensity) {
                     AppTheme {
+                        val density = LocalDensity.current
                         val style = LocalFloatingBottomBarStyle.current
                         val blurEnabled = LocalEnableBlur.current
                         SideEffect {
+                            appliedDensity = density
                             floatingStyle = style
                             blur = blurEnabled
                         }
@@ -137,6 +171,13 @@ class ThemeGesturesTest {
                     }
                 }
             }
+            ui.advance()
+        }
+
+        /** 走滑条的无障碍操作，覆盖松手写入和主题重组。 */
+        fun setPageScale(value: Float) {
+            val change = ui.nodes().firstNotNullOf { it.config.getOrNull(SemanticsActions.SetProgress)?.action }
+            assertTrue(change(value))
             ui.advance()
         }
 

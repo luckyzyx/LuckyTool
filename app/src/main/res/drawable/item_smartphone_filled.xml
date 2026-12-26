@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lucide Studio · smartphone · Fill -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M7 1H17A3 3 0 0 1 20 4V20A3 3 0 0 1 17 23H7A3 3 0 0 1 4 20V4A3 3 0 0 1 7 1Z
+            M11 18A1 1 0 1 0 13 18A1 1 0 1 0 11 18Z" />
+</vector>

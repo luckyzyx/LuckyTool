@@ -9,6 +9,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
@@ -78,28 +80,41 @@ import com.itos.coui.switch.Switch as CouiSwitch
  * 自己决定。需要在行内自行拼内容的场景直接用 material 或 COUI 的原语，不经过本文件。
  */
 
-/** 行在 COUI 分组卡片中的位置；null 表示独立成卡（行自己画卡片背景与圆角）。 */
-private data class CouiRowSlot(
-    /** 组内序号，0 为首行（首行不画上分隔线） */
-    val index: Int,
-    /** 是否位于分组容器内 */
-    val inGroup: Boolean,
-)
+/** 沿用 KernelSU 设置行与矢量图的两层比例。只缩放行首图形，24dp 图标槽内约显示 21dp。 */
+internal fun Modifier.couiLeadingIcon(): Modifier = scale(0.95f * 0.92f)
 
-/** 当前行所在的 COUI 分组槽位；null 表示不在分组内 */
-private val LocalCouiRowSlot = compositionLocalOf<CouiRowSlot?> { null }
+/** 多行卡片只在首尾各增加 2dp。留白放在交互区域内，让按压反馈覆盖到圆角边缘。 */
+internal enum class CouiRowEdge(val top: Dp = 0.dp, val bottom: Dp = 0.dp) {
+    None,
+    First(top = 2.dp),
+    Last(bottom = 2.dp);
 
-/**
- * 祖先是否已经画好卡片背景。[CouiSegmentCard] 这类分段容器在自己这一层铺底色与圆角，
- * 行容器据此不要再补一层同色卡片，否则会出现「外层分段卡 + 内层整卡」的双层底色。
- *
- * 分组渲染的唯一实现（[PrefSectionRows] 的 COUI 线）也用它：卡片由分组画，行只需要正文与分隔线。
- */
-internal val LocalCouiRowFramed = compositionLocalOf { false }
+    /** 单行文字也要撑出首尾留白，最小高度在反馈和手势之前生效。 */
+    val minHeight = CouiPageDefaults.rowMinHeight + top + bottom
+
+    /** 与 COUI Item 共用默认的水平和垂直留白。 */
+    val contentPadding = PaddingValues(
+        start = CouiPageDefaults.rowPadding,
+        top = CouiPageDefaults.contentPadding + top,
+        end = CouiPageDefaults.rowPadding,
+        bottom = CouiPageDefaults.contentPadding + bottom,
+    )
+}
+
+/** 按当前可见顺序确定首尾，单项卡片沿用默认尺寸。 */
+internal fun couiRowEdge(index: Int, count: Int): CouiRowEdge = when {
+    count <= 1 -> CouiRowEdge.None
+    index == 0 -> CouiRowEdge.First
+    index == count - 1 -> CouiRowEdge.Last
+    else -> CouiRowEdge.None
+}
+
+/** 非空时由外层容器负责卡片与分隔线，行只绘制内容。 */
+internal val LocalCouiRowEdge = compositionLocalOf<CouiRowEdge?> { null }
 
 /**
  * 行是否不要自己的卡片。[AppFlatRows] 给 true：material 线的行据此把容器色换成透明，
- * COUI 线的行没有底色可去（走 [LocalCouiRowFramed]）。
+ * COUI 线的行没有底色可去（走 [LocalCouiRowEdge]）。
  */
 private val LocalFlatRows = compositionLocalOf { false }
 
@@ -114,7 +129,7 @@ private val LocalFlatRows = compositionLocalOf { false }
 fun AppFlatRows(content: @Composable () -> Unit) {
     CompositionLocalProvider(
         LocalFlatRows provides true,
-        LocalCouiRowFramed provides true,
+        LocalCouiRowEdge provides CouiRowEdge.None,
         content = content,
     )
 }
@@ -123,30 +138,20 @@ fun AppFlatRows(content: @Composable () -> Unit) {
 private val isCouiAppearance: Boolean
     @Composable get() = LocalUiMode.current == UiMode.Coui
 
-/**
- * COUI 行容器，按祖先状态决定行自己要不要画卡片：
- * - 分组内（[LocalCouiRowSlot] 的 inGroup 为 true）：透明行，首行之外画分隔线，末行的线由分组卡负责；
- * - 祖先已画好卡片（[LocalCouiRowFramed] 为 true）：只占满宽度，底色与分段线都归祖先；
- * - 其余情况：行自己成卡。
- */
+/** 分组内沿用父级的卡片与首尾留白，独立行自行绘制单项卡片。 */
 @Composable
-private fun CouiRowFrame(content: @Composable () -> Unit) {
-    val slot = LocalCouiRowSlot.current
-    val colors = CouiPageDefaults.themeColors()
-    when {
-        slot != null && slot.inGroup -> Column(modifier = Modifier.fillMaxWidth()) {
-            if (slot.index > 0) CouiDivider()
-            content()
-        }
-        // 分段卡只给首尾画圆角、行间画线，行内再铺一层卡片就会叠出两块圆角与两层底色
-        LocalCouiRowFramed.current -> Column(modifier = Modifier.fillMaxWidth()) { content() }
-        else -> Box(
+private fun CouiRowFrame(content: @Composable (CouiRowEdge) -> Unit) {
+    val edge = LocalCouiRowEdge.current
+    if (edge != null) {
+        Column(modifier = Modifier.fillMaxWidth()) { content(edge) }
+    } else {
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(CouiPageDefaults.shape)
-                .background(colors.card),
+                .background(CouiPageDefaults.themeColors().card),
         ) {
-            content()
+            content(CouiRowEdge.None)
         }
     }
 }
@@ -167,14 +172,8 @@ fun AppItem(
         MaterialItem(index = index, count = count, content = content)
         return
     }
-    if (LocalCouiRowSlot.current?.inGroup == true) {
-        CompositionLocalProvider(LocalCouiRowSlot provides CouiRowSlot(index, inGroup = true)) {
-            content()
-        }
-        return
-    }
     // 祖先（分组渲染的唯一实现）已经画好卡片：只出正文，圆角、底色与行间线都归那一层
-    if (LocalCouiRowFramed.current) {
+    if (LocalCouiRowEdge.current != null) {
         Column(modifier = Modifier.fillMaxWidth()) { content() }
         return
     }
@@ -184,7 +183,7 @@ fun AppItem(
 }
 
 /** 分段卡片的圆角：与 COUI 分组卡片的 24dp 圆角同一取值。 */
-private val CouiSegmentCorner = 24.dp
+private val CouiSegmentCorner = CouiPageDefaults.shape.radius
 
 /** 平铺行的分段卡片：组首圆上两角、组尾圆下两角、组内直边，行间由除末行外的切片绘制分隔线。 */
 @Composable
@@ -200,7 +199,7 @@ private fun CouiSegmentCard(index: Int, count: Int, content: @Composable () -> U
 
         else -> RectangleShape
     }
-    CompositionLocalProvider(LocalCouiRowFramed provides true) {
+    CompositionLocalProvider(LocalCouiRowEdge provides couiRowEdge(index, count)) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -228,7 +227,7 @@ fun AppListItem(
     leadingContent: @Composable (() -> Unit)? = null,
     trailingContent: @Composable (() -> Unit)? = null,
     /** COUI 行首图标槽边长，默认与 CouiItem 一致；Material 线不使用 */
-    iconSize: Dp = LocalCouiPrefIconSize.current ?: CouiPageDefaults.iconSize,
+    iconSize: Dp = CouiPageDefaults.iconSize,
 ) {
     if (!isCouiAppearance) {
         MaterialListItem(
@@ -253,10 +252,11 @@ fun AppListItem(
             headlineContent()
         }
     }
-    CouiRowFrame {
+    CouiRowFrame { edge ->
         // CouiItem 只装点击；需要长按时按同一排版自建行，保证两条路径的间距与反馈一致
         if (onLongClick != null) {
             CouiLongPressItem(
+                edge = edge,
                 modifier = modifier,
                 onClick = onClick,
                 onLongClick = onLongClick,
@@ -269,7 +269,8 @@ fun AppListItem(
             )
         } else {
             CouiItem(
-                modifier = modifier,
+                contentPadding = edge.contentPadding,
+                modifier = modifier.defaultMinSize(minHeight = edge.minHeight),
                 icon = leadingContent,
                 iconSize = iconSize,
                 title = title,
@@ -286,6 +287,7 @@ fun AppListItem(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CouiLongPressItem(
+    edge: CouiRowEdge,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)?,
     onLongClick: (() -> Unit)?,
@@ -301,7 +303,7 @@ private fun CouiLongPressItem(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = CouiPageDefaults.rowMinHeight)
+            .defaultMinSize(minHeight = edge.minHeight)
             .couiButtonFeedback(
                 dark = dark,
                 interactionSource = source,
@@ -315,10 +317,7 @@ private fun CouiLongPressItem(
                 onClick = { onClick?.invoke() },
                 onLongClick = onLongClick,
             )
-            .padding(
-                horizontal = CouiPageDefaults.rowPadding,
-                vertical = CouiPageDefaults.contentPadding
-            ),
+            .padding(edge.contentPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leading != null) {
@@ -369,9 +368,10 @@ fun AppSwitchItem(
     val pageColors = CouiPageDefaults.themeColors()
     val dark = CouiTheme.isDark
     val source = remember { MutableInteractionSource() }
-    CouiRowFrame {
+    CouiRowFrame { edge ->
         CouiItem(
-            modifier = Modifier.toggleable(
+            contentPadding = edge.contentPadding,
+            modifier = Modifier.defaultMinSize(minHeight = edge.minHeight).toggleable(
                 value = checked,
                 interactionSource = source,
                 indication = null,
@@ -379,7 +379,6 @@ fun AppSwitchItem(
                 role = Role.Switch,
                 onValueChange = onCheckedChange,
             ),
-            iconSize = LocalCouiPrefIconSize.current ?: CouiPageDefaults.iconSize,
             icon = leading ?: when {
                 painter != null -> {
                     {
@@ -442,9 +441,10 @@ fun AppCheckItem(
     }
     val pageColors = CouiPageDefaults.themeColors()
     val source = remember { MutableInteractionSource() }
-    CouiRowFrame {
+    CouiRowFrame { edge ->
         CouiItem(
-            modifier = Modifier.toggleable(
+            contentPadding = edge.contentPadding,
+            modifier = Modifier.defaultMinSize(minHeight = edge.minHeight).toggleable(
                 value = checked,
                 interactionSource = source,
                 indication = null,
@@ -489,9 +489,10 @@ fun AppRadioItem(
     }
     val pageColors = CouiPageDefaults.themeColors()
     val source = remember { MutableInteractionSource() }
-    CouiRowFrame {
+    CouiRowFrame { edge ->
         CouiItem(
-            modifier = Modifier.selectable(
+            contentPadding = edge.contentPadding,
+            modifier = Modifier.defaultMinSize(minHeight = edge.minHeight).selectable(
                 selected = selected,
                 interactionSource = source,
                 indication = null,
@@ -547,10 +548,12 @@ fun AppDropdownItem(
     val menuItems = items.mapIndexed { index, text ->
         CouiMenuItem(value = index, text = text, selected = index == safeIndex)
     }
-    CouiRowFrame {
+    CouiRowFrame { edge ->
         Box {
             CouiItem(
+                contentPadding = edge.contentPadding,
                 modifier = Modifier
+                    .defaultMinSize(minHeight = edge.minHeight)
                     .couiMenuAnchor(anchor)
                     .couiButtonFeedback(
                         dark = dark,
@@ -569,7 +572,6 @@ fun AppDropdownItem(
                         onClick?.invoke()
                         anchor.open { expanded = true }
                     },
-                iconSize = LocalCouiPrefIconSize.current ?: CouiPageDefaults.iconSize,
                 icon = leading ?: when {
                     painter != null -> {
                         {

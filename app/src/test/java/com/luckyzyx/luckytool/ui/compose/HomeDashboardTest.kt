@@ -16,6 +16,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import com.itos.coui.layout.CouiPageDefaults
 import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.ui.compose.pages.HomeDashboard
 import com.luckyzyx.luckytool.ui.compose.pages.HomeDashboardState
@@ -71,6 +72,14 @@ class HomeDashboardTest {
             for (color in listOf(ColorMode.LIGHT, ColorMode.DARK)) {
                 HomeHost(mode, color).use { h ->
                     assertNotNull(h.ui.textNode("模块已激活"))
+                    if (mode == UiMode.Coui) {
+                        // 状态、设备与操作行均使用 Kit 自带图标槽，正文起点应一致。
+                        val inset = with(CouiPageDefaults) { horizontalMargin + rowPadding + iconSize + iconSpacing }
+                        val expected = with(Density(2f)) { inset.toPx() }
+                        for (label in listOf("模块已激活", "型号", "支持开发")) {
+                            assertEquals(label, expected, requireNotNull(h.ui.textNode(label)).boundsInRoot.left, 1f)
+                        }
+                    }
                     assertNull(h.ui.textNode("RMX5200_17.0.0.106(CN01) 97 b45da55c"))
                     h.scrollTo(model)
                     val body = h.layout(model)

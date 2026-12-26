@@ -3,6 +3,7 @@ package com.luckyzyx.luckytool.ui.compose.components.style
 import com.luckyzyx.luckytool.ui.compose.components.IconBadgeColors
 import com.luckyzyx.luckytool.ui.compose.components.NoteTone
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -133,16 +134,14 @@ internal object MaterialPrefStyle : PrefStyle {
         )
     }
 
-    /** 行首图标：只接 ImageVector（painter 留给 COUI 自有图标集），着色取正文色。 */
+    /** Material 的行图标只使用自身的矢量资源和默认尺寸。 */
     @Composable
-    override fun Icon(icon: ImageVector?, painter: Painter?) {
-        if (icon != null) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurface,
-            )
-        }
+    override fun Icon(icon: ImageVector, @DrawableRes couiIcon: Int?, isLeading: Boolean) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurface,
+        )
     }
 
     /** 说明/错误提示：Summary 用次要内容色，Error 用主题 error 色；对齐缺省起始。 */

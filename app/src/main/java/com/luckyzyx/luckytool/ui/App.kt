@@ -1,20 +1,34 @@
 package com.luckyzyx.luckytool.ui
 
 import com.highcapable.yukihookapi.hook.xposed.application.ModuleApplication
+import com.itos.coui.material3.CouiMaterial3Style
+import com.itos.coui.theme.Coui
 import com.luckyzyx.luckytool.ui.service.XposedServiceBridge
 import com.luckyzyx.luckytool.ui.shell.ShellSettingsController
+import com.luckyzyx.luckytool.ui.theme.UiMode
 import com.luckyzyx.luckytool.utils.NetProxy
 import com.luckyzyx.luckytool.utils.PredictiveBackUtils
 
 /**
- * 模块进程的 Application 入口：在进程启动时初始化 Xposed 激活检测桥、同步预测性返回手势开关，
+ * 模块进程的 Application 入口：初始化 COUI 默认样式和 Xposed 激活检测桥、同步预测性返回手势开关，
  * 并在 Net 初始化完成后覆盖出网代理配置。
  */
 class App : ModuleApplication() {
 
-    /** 进程创建回调：按顺序完成三项与界面无关的初始化，顺序依赖见各步注释。 */
+    private companion object {
+        /** Application 在主线程创建，同一进程内重建实例时沿用已注册的样式。 */
+        var couiInitialized = false
+    }
+
+    /** 进程创建时完成一次性初始化，顺序依赖见各步注释。 */
     override fun onCreate() {
         super.onCreate()
+
+        // 仅注册一次 M3 适配策略。切换外观和取色只改变 Compose 主题作用域。
+        if (UiMode.Coui.isAvailable && !couiInitialized) {
+            Coui.initialize(defaultStyle = CouiMaterial3Style())
+            couiInitialized = true
+        }
 
         // 激活检测走 XposedServiceBridge（订阅 YukiHook 的框架 service 观察）：
         // XposedServiceHelper 只有一个监听槽，YukiHook 的 LibXposedService 在 super.onCreate()

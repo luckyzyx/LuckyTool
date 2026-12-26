@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lucide Studio · key-round · Fill -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M2.586 17.414A2 2 0 0 0 2 18.828V21A1 1 0 0 0 3 22H6A1 1 0 0 0 7 21V20A1 1 0 0 1 8 19H9A1 1 0 0 0 10 18V17
+            A1 1 0 0 1 11 16H11.172A2 2 0 0 0 12.586 15.414L13.4 14.6A6.5 6.5 0 1 0 9.4 10.6Z
+            M15 7.5A1.5 1.5 0 1 0 18 7.5A1.5 1.5 0 1 0 15 7.5Z" />
+    <path
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M2.586 17.414A2 2 0 0 0 2 18.828V21A1 1 0 0 0 3 22H6A1 1 0 0 0 7 21V20A1 1 0 0 1 8 19H9A1 1 0 0 0 10 18V17
+            A1 1 0 0 1 11 16H11.172A2 2 0 0 0 12.586 15.414L13.4 14.6A6.5 6.5 0 1 0 9.4 10.6Z" />
+</vector>

@@ -80,9 +80,12 @@ import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text as CouiText
 import com.itos.coui.theme.CouiTheme
 import com.luckyzyx.luckytool.R
+import com.luckyzyx.luckytool.ui.compose.components.AppCard
+import com.luckyzyx.luckytool.ui.compose.components.CouiRowEdge
 import com.luckyzyx.luckytool.ui.compose.components.HomeTopBarActions
 import com.luckyzyx.luckytool.ui.compose.components.PageScaffold
-import com.luckyzyx.luckytool.ui.compose.components.AppCard
+import com.luckyzyx.luckytool.ui.compose.components.couiLeadingIcon
+import com.luckyzyx.luckytool.ui.compose.components.couiRowEdge
 import com.luckyzyx.luckytool.ui.compose.components.material.materialBottomInset
 import com.luckyzyx.luckytool.ui.theme.LocalUiMode
 import com.luckyzyx.luckytool.ui.theme.UiMode
@@ -131,6 +134,9 @@ internal fun HomeDashboard(
     var detailsExpanded by rememberSaveable { mutableStateOf(false) }
     val isCoui = LocalUiMode.current == UiMode.Coui
     val colors = if (isCoui) couiHomeColors() else homeColors()
+    // 首页自己画卡片，COUI 线沿用 Group 的页边距和组间距，只在列表外层留一次。
+    val horizontalMargin = if (isCoui) CouiPageDefaults.horizontalMargin else 16.dp
+    val cardSpacing = if (isCoui) CouiPageDefaults.groupSpacing else 12.dp
     val bottomPadding = materialBottomInset(24.dp)
     PageScaffold(
         title = stringResource(R.string.app_name),
@@ -152,12 +158,12 @@ internal fun HomeDashboard(
                 state = listState,
                 modifier = Modifier.widthIn(max = 720.dp).fillMaxSize(),
                 contentPadding = PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = padding.calculateTopPadding() + 12.dp,
+                    start = horizontalMargin,
+                    end = horizontalMargin,
+                    top = padding.calculateTopPadding() + cardSpacing,
                     bottom = bottomPadding,
                 ),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(cardSpacing),
                 // COUI 线用跟手回弹，Material 线保持平台默认的拉伸效果。
                 overscrollEffect = if (isCoui) rememberCouiOverscrollEffect() else rememberOverscrollEffect(),
             ) {
@@ -246,11 +252,15 @@ private fun HomeStatusCard(state: HomeDashboardState, colors: HomeColors, onLong
         onLongClick = onLongClick,
     ) {
         Column(Modifier.fillMaxWidth().padding(if (isCoui) CouiPageDefaults.rowPadding else 20.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            // 状态标题与下方设备信息、操作卡的标题共用同一条起始线。
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(if (isCoui) CouiPageDefaults.iconSpacing else 12.dp),
+            ) {
                 HomeIcon(
                     symbol = if (state.moduleActive) HomeSymbol.Active else HomeSymbol.Inactive,
                     tint = if (state.moduleActive) (if (tonal) foreground else colors.accent) else colors.error,
-                    modifier = Modifier.size(if (isCoui) 24.dp else 28.dp),
+                    modifier = if (isCoui) Modifier.size(CouiPageDefaults.iconSize).couiLeadingIcon() else Modifier.size(28.dp),
                 )
                 HomeText(
                     text = stringResource(if (state.moduleActive) R.string.module_isactivated else R.string.module_is_disabled),
@@ -356,6 +366,9 @@ private fun HomeDeviceCard(
     val rowGap = if (isCoui) 0.dp else 20.dp
     val primary = entries?.filter { it.labelRes in listOf(R.string.model, R.string.system, R.string.version) }
     val details = entries?.filterNot { it.labelRes in listOf(R.string.model, R.string.system, R.string.version) }
+    // 展开按钮始终排在可见明细之后，切换时按实际可见项数计算卡片首尾。
+    val detailCount = details.orEmpty().size
+    val rowCount = primary.orEmpty().size + (if (expanded) detailCount else 0) + (if (detailCount > 0) 1 else 0)
     HomeCard(colors.card, colors.foreground, onLongClick = onCopy) {
         Column(Modifier.fillMaxWidth().padding(rowGap)) {
             // 读完设备信息时用淡入淡出换掉占位文案，OTA 变化后的刷新也走同一过渡，
@@ -376,25 +389,28 @@ private fun HomeDeviceCard(
                             Modifier.padding(if (isCoui) CouiPageDefaults.rowPadding else 0.dp),
                         )
                     } else {
-                        rows.forEach { HomeDeviceRow(it, colors) }
+                        rows.forEachIndexed { index, entry -> HomeDeviceRow(entry, colors, index, rowCount) }
                     }
                 }
             }
             AnimatedVisibility(visible = expanded && !details.isNullOrEmpty()) {
                 Column(Modifier.padding(top = rowGap), verticalArrangement = Arrangement.spacedBy(rowGap)) {
-                    details.orEmpty().forEach { HomeDeviceRow(it, colors) }
+                    details.orEmpty().forEachIndexed { index, entry ->
+                        HomeDeviceRow(entry, colors, primary.orEmpty().size + index, rowCount)
+                    }
                 }
             }
         }
         // 没有可展开的明细时不画展开按钮
         if (!details.isNullOrEmpty()) {
             val label = stringResource(if (expanded) R.string.home_device_details_hide else R.string.home_device_details_show)
+            val edge = if (isCoui) couiRowEdge(rowCount - 1, rowCount) else null
             Row(
                 modifier = Modifier.fillMaxWidth()
+                    .defaultMinSize(minHeight = edge?.minHeight ?: 48.dp)
                     .semantics { stateDescription = label }
                     .clickable(role = Role.Button, onClick = onExpandedChange)
-                    .defaultMinSize(minHeight = 48.dp)
-                    .padding(horizontal = if (isCoui) CouiPageDefaults.rowPadding else 20.dp, vertical = 12.dp),
+                    .padding(edge?.contentPadding ?: PaddingValues(horizontal = 20.dp, vertical = 12.dp)),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -402,7 +418,7 @@ private fun HomeDeviceCard(
                 HomeIcon(
                     if (expanded) HomeSymbol.Collapse else HomeSymbol.Expand,
                     tint = colors.secondary,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(if (isCoui) CouiPageDefaults.iconSize else 20.dp),
                 )
             }
         }
@@ -411,7 +427,7 @@ private fun HomeDeviceCard(
 
 /** 单条设备信息行：按标题资源匹配图标，标题在上、值在下；未识别的标题退回信息图标。 */
 @Composable
-private fun HomeDeviceRow(entry: DeviceInfoEntry, colors: HomeColors) {
+private fun HomeDeviceRow(entry: DeviceInfoEntry, colors: HomeColors, index: Int, count: Int) {
     val symbol = when (entry.labelRes) {
         R.string.model -> HomeSymbol.Phone
         R.string.system -> HomeSymbol.System
@@ -421,7 +437,7 @@ private fun HomeDeviceRow(entry: DeviceInfoEntry, colors: HomeColors) {
     }
     val label = stringResource(entry.labelRes)
     if (LocalUiMode.current == UiMode.Coui) {
-        CouiHomeRow(label, entry.value, symbol, colors.foreground, colors.secondary)
+        CouiHomeRow(label, entry.value, symbol, colors.foreground, colors.secondary, couiRowEdge(index, count))
         return
     }
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -433,6 +449,7 @@ private fun HomeDeviceRow(entry: DeviceInfoEntry, colors: HomeColors) {
     }
 }
 
+/** COUI 设备信息及操作行沿用 Item 默认图标槽、间距和行高，点击与长按交给外层卡片。 */
 @Composable
 private fun CouiHomeRow(
     title: String,
@@ -440,12 +457,13 @@ private fun CouiHomeRow(
     symbol: HomeSymbol,
     foreground: Color,
     secondary: Color,
+    edge: CouiRowEdge = CouiRowEdge.None,
     trailing: @Composable () -> Unit = {},
 ) {
-    // 点击和长按由外层卡片处理。
     CouiItem(
-        iconSize = 20.dp,
-        icon = { HomeIcon(symbol, foreground, Modifier.fillMaxSize()) },
+        modifier = Modifier.defaultMinSize(minHeight = edge.minHeight),
+        contentPadding = edge.contentPadding,
+        icon = { HomeIcon(symbol, foreground, Modifier.fillMaxSize().couiLeadingIcon()) },
         title = { HomeText(title, HomeTextRole.Title, foreground) },
         summary = { HomeText(summary, HomeTextRole.Body, secondary) },
         trailing = trailing,
@@ -466,7 +484,7 @@ private fun HomeActionCard(
     HomeCard(colors.card, colors.foreground, onClick, onLongClick) {
         if (LocalUiMode.current == UiMode.Coui) {
             CouiHomeRow(title, summary, symbol, if (accent) colors.accent else colors.foreground, colors.secondary) {
-                HomeIcon(HomeSymbol.Forward, colors.secondary, Modifier.padding(start = 8.dp).size(18.dp))
+                HomeIcon(HomeSymbol.Forward, colors.secondary, Modifier.padding(start = 8.dp).size(CouiPageDefaults.iconSize))
             }
             return@HomeCard
         }
@@ -667,15 +685,15 @@ private enum class HomeSymbol {
 private fun HomeIcon(symbol: HomeSymbol, tint: Color, modifier: Modifier) {
     if (LocalUiMode.current == UiMode.Coui) {
         val res = when (symbol) {
-            HomeSymbol.Active -> LucideR.drawable.lucide_ic_circle_check
-            HomeSymbol.Inactive -> LucideR.drawable.lucide_ic_triangle_alert
-            HomeSymbol.Phone -> LucideR.drawable.lucide_ic_smartphone
-            HomeSymbol.System -> LucideR.drawable.lucide_ic_settings
-            HomeSymbol.Version -> LucideR.drawable.lucide_ic_refresh_cw
-            HomeSymbol.Hardware -> LucideR.drawable.lucide_ic_memory_stick
-            HomeSymbol.Info -> LucideR.drawable.lucide_ic_info
-            HomeSymbol.Support -> LucideR.drawable.lucide_ic_heart
-            HomeSymbol.Update -> LucideR.drawable.lucide_ic_hard_drive_download
+            HomeSymbol.Active -> R.drawable.item_circle_check_filled
+            HomeSymbol.Inactive -> R.drawable.item_triangle_exclamation_point_filled
+            HomeSymbol.Phone -> R.drawable.item_smartphone_filled
+            HomeSymbol.System -> R.drawable.item_settings_filled
+            HomeSymbol.Version -> R.drawable.item_tag_filled
+            HomeSymbol.Hardware -> R.drawable.item_memory_stick_filled
+            HomeSymbol.Info -> R.drawable.item_info_filled
+            HomeSymbol.Support -> R.drawable.item_heart_filled
+            HomeSymbol.Update -> R.drawable.item_hard_drive_download_filled
             HomeSymbol.Forward ->
                 if (LocalLayoutDirection.current == LayoutDirection.Rtl) LucideR.drawable.lucide_ic_chevron_left
                 else LucideR.drawable.lucide_ic_chevron_right

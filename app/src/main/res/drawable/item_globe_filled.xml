@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lucide Studio · globe · Fill -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M1.045 11A11 11 0 0 1 9.96 1.19Q11.4 1 10.48 2.25A15.5 15.5 0 0 0 6.93 11Z
+            M22.955 11A11 11 0 0 0 14.04 1.19Q12.6 1 13.52 2.25A15.5 15.5 0 0 1 17.07 11Z
+            M12 3.71A13.5 13.5 0 0 0 9.18 11H14.82A13.5 13.5 0 0 0 12 3.71Z
+            M1.045 13A11 11 0 0 0 9.96 22.81Q11.4 23 10.48 21.75A15.5 15.5 0 0 1 6.93 13Z
+            M22.955 13A11 11 0 0 1 14.04 22.81Q12.6 23 13.52 21.75A15.5 15.5 0 0 0 17.07 13Z
+            M12 20.29A13.5 13.5 0 0 1 9.18 13H14.82A13.5 13.5 0 0 1 12 20.29Z" />
+</vector>

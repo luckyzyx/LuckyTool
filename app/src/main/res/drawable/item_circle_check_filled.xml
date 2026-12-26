@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lucide Studio · circle-check · Fill -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M1 12A11 11 0 1 0 23 12A11 11 0 1 0 1 12Z
+            M15.293 8.293A1 1 0 0 1 16.707 9.707L11.207 15.207A1 1 0 0 1 9.793 15.207L7.293 12.707A1 1 0 0 1 8.707 11.293
+            L10.5 13.086Z" />
+</vector>

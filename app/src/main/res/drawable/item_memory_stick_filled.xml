@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lucide Studio · memory-stick · Fill -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M1 10V8A3 3 0 0 1 4 5H20A3 3 0 0 1 23 8V10H20.5A1 1 0 0 0 20.5 12H23V14A3 3 0 0 1 20 17H4A3 3 0 0 1 1 14V12H3.5
+            A1 1 0 0 0 3.5 10Z
+            M8 9H8A1 1 0 0 1 9 10V12A1 1 0 0 1 8 13H8A1 1 0 0 1 7 12V10A1 1 0 0 1 8 9Z
+            M12 9H12A1 1 0 0 1 13 10V12A1 1 0 0 1 12 13H12A1 1 0 0 1 11 12V10A1 1 0 0 1 12 9Z
+            M16 9H16A1 1 0 0 1 17 10V12A1 1 0 0 1 16 13H16A1 1 0 0 1 15 12V10A1 1 0 0 1 16 9Z" />
+    <path
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M12 18V16
+            M16 18V16
+            M20 18V16
+            M4 18V16
+            M8 18V16" />
+</vector>
