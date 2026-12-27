@@ -32,6 +32,7 @@ import com.composables.icons.lucide.R as LucideR
 import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.ui.activity.MainActivity
 import com.luckyzyx.luckytool.ui.activity.PageActivity
+import com.luckyzyx.luckytool.ui.compose.components.DialogHost
 import com.luckyzyx.luckytool.ui.compose.components.GateDialog
 import com.luckyzyx.luckytool.ui.compose.components.RootScaffold
 import com.luckyzyx.luckytool.ui.compose.components.currentUiStyle
@@ -135,7 +136,7 @@ fun MainShell(activity: MainActivity) {
                     }
                 }
             }
-            activity.gateDialog?.let { spec ->
+            DialogHost(request = activity.gateDialog) { spec ->
                 GateDialog(
                     spec = spec,
                     onConfirm = { exitProcess(0) },

@@ -1,26 +1,21 @@
 package com.luckyzyx.luckytool.ui.compose.components.coui
 
-import android.os.Build
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogWindowProvider
-import com.itos.coui.backdrop.couiBackdrop
-import com.itos.coui.backdrop.rememberCouiBackdrop
+import com.itos.coui.backdrop.CouiBackdrop
 import com.itos.coui.button.Button
 import com.itos.coui.button.CouiButtonStyle
-import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text as CouiText
-import com.luckyzyx.luckytool.ui.compose.components.LocalCouiRowEdge
-import com.luckyzyx.luckytool.ui.compose.components.LocalFlatRows
+
+/** 仅向正文同级的操作槽提供背景，弹窗内的按钮沿用所在面板的材质。 */
+internal val LocalActionBackdrop = compositionLocalOf<CouiBackdrop?> { null }
 
 @Composable
 internal fun CouiTextButton(
@@ -50,22 +45,14 @@ private fun CouiActionButton(
     enabled: Boolean,
     style: CouiButtonStyle,
 ) {
-    val view = LocalView.current
-    // 弹窗与平铺列表中的按钮透出父面板，避免在已模糊的窗口中再次采样。
-    val useMaterial = Build.VERSION.SDK_INT >= 34 && view.isHardwareAccelerated &&
-        view.parent !is DialogWindowProvider && !LocalFlatRows.current
-    Box(modifier, propagateMinConstraints = true) {
-        val source = if (useMaterial) {
-            val colors = CouiPageDefaults.themeColors()
-            val surface = if (LocalCouiRowEdge.current == null) colors.background else colors.card
-            val backdrop = rememberCouiBackdrop()
-            // 只录制按钮所在的页面或卡片底色，按钮本身不进入背景源。
-            Box(Modifier.matchParentSize().couiBackdrop(backdrop).background(surface))
-            backdrop
-        } else null
-        Button(onClick = onClick, enabled = enabled, style = style, backdrop = source) {
-            CouiText(text = text, kind = CouiTextKind.Button)
-        }
+    Button(
+        modifier = modifier,
+        onClick = onClick,
+        enabled = enabled,
+        style = style,
+        backdrop = LocalActionBackdrop.current,
+    ) {
+        CouiText(text = text, kind = CouiTextKind.Button)
     }
 }
 

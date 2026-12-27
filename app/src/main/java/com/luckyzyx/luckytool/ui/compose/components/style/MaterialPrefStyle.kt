@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -419,6 +420,7 @@ internal object MaterialPrefStyle : PrefStyle {
         isError: Boolean,
         keyboardOptions: KeyboardOptions,
         textStyle: TextStyle?,
+        contentPadding: PaddingValues?,
     ) {
         OutlinedTextField(
             value = value,

@@ -3,6 +3,7 @@ package com.luckyzyx.luckytool.ui.compose.components
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
@@ -183,6 +184,7 @@ internal interface PrefStyle {
      * [readOnly] 用于值只由别的控件改写的格子：COUI 线目前不把该参数转给输入框，只作语义声明。
      * [isError] 标出格式不合法的输入；[textStyle] 只对 material 线生效（例如十六进制框要等宽字体，
      * COUI 的字体由库统一决定）。[trailingIcon] 放清空键、筛选入口这类行尾控件。
+     * [contentPadding] 可覆盖 COUI 输入行默认的卡片内边距，供已留白的弹窗正文使用。
      */
     @Composable
     fun TextField(
@@ -199,6 +201,7 @@ internal interface PrefStyle {
         isError: Boolean = false,
         keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
         textStyle: TextStyle? = null,
+        contentPadding: PaddingValues? = null,
     )
 
     /** 顶部分段切换：Material 线是带下划线的次级 Tab 行，COUI 线是库的分段选择器 */

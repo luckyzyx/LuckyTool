@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -143,13 +144,13 @@ internal object CouiPrefStyle : PrefStyle {
         )
     }
 
-    /** 等宽文本：在 COUI Search 字号基础上换成等宽字体与正文色，用于展示需要对齐的字符串。 */
+    /** 短命令使用说明字号和等宽字体，长地址可在空格处换行。 */
     @Composable
     override fun MonoText(text: String, modifier: Modifier) {
         BasicText(
             text = text,
             modifier = modifier,
-            style = rememberCouiTextStyle(CouiTextKind.Search).copy(
+            style = rememberCouiTextStyle(CouiTextKind.ItemSummary).copy(
                 color = CouiTheme.colorScheme.onSurface,
                 fontFamily = FontFamily.Monospace,
             ),
@@ -419,6 +420,7 @@ internal object CouiPrefStyle : PrefStyle {
         isError: Boolean,
         keyboardOptions: KeyboardOptions,
         textStyle: TextStyle?,
+        contentPadding: PaddingValues?,
     ) {
         // readOnly 不转给 CouiTextField：接了会让格子真的进只读态，点按与选中行为随之改变，
         // 而这些格子靠浮层接点击；落盘时机依旧由调用方守着，字体也由库统一决定，textStyle 用不上
@@ -432,6 +434,7 @@ internal object CouiPrefStyle : PrefStyle {
             isError = isError,
             singleLine = singleLine,
             keyboardOptions = keyboardOptions,
+            contentPadding = contentPadding,
             leadingIcon = leadingIcon,
             trailingIcon = trailingIcon,
         )

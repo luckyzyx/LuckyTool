@@ -8,7 +8,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -25,8 +24,7 @@ import com.itos.coui.theme.CouiTheme
 import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.service.GlobalFuncService
 import com.luckyzyx.luckytool.ui.activity.MainActivity
-import com.luckyzyx.luckytool.ui.compose.components.ActionListDialog
-import com.luckyzyx.luckytool.ui.compose.components.ChoiceItem
+import com.luckyzyx.luckytool.ui.compose.components.DialogHost
 import com.luckyzyx.luckytool.ui.compose.components.MainPageActivationEffect
 import com.luckyzyx.luckytool.ui.compose.components.UpdateDialogHost
 import com.luckyzyx.luckytool.ui.compose.components.UpdateStage
@@ -91,7 +89,6 @@ fun HomePage(activity: MainActivity, isCurrentPage: Boolean = true) {
     var pendingRestartAction by remember { mutableStateOf<String?>(null) }
     var showOptimizeDex by remember { mutableStateOf(false) }
     var showDonateList by remember { mutableStateOf(false) }
-    var showQrType by remember { mutableIntStateOf(-1) }
     var updateStage by remember { mutableStateOf<UpdateStage?>(null) }
 
     /**
@@ -202,7 +199,7 @@ fun HomePage(activity: MainActivity, isCurrentPage: Boolean = true) {
     // 异步结果可以保留，但只在主页真正可交互时展示弹层。
     if (!isCurrentPage) return
 
-    if (showAbout) {
+    DialogHost(visible = showAbout) {
         currentDialogStyle().Alert(
             onDismissRequest = { showAbout = false },
             confirmLabel = stringResource(android.R.string.ok),
@@ -218,7 +215,7 @@ fun HomePage(activity: MainActivity, isCurrentPage: Boolean = true) {
 
     RestartMenuUtils.RestartMenuDialogs(context, pendingRestartAction) { pendingRestartAction = null }
 
-    if (dexDialogVisible) {
+    DialogHost(visible = dexDialogVisible) {
         currentDialogStyle().Alert(
             onDismissRequest = { dexDialogVisible = false },
             confirmLabel = stringResource(android.R.string.ok),
@@ -239,7 +236,7 @@ fun HomePage(activity: MainActivity, isCurrentPage: Boolean = true) {
         )
     }
 
-    if (showOptimizeDex) {
+    DialogHost(visible = showOptimizeDex) {
         RestartMenuUtils.OptimizeDexDialog(
             context,
             RestartMenuUtils.buildScopeMaps(
@@ -249,41 +246,11 @@ fun HomePage(activity: MainActivity, isCurrentPage: Boolean = true) {
         ) { showOptimizeDex = false }
     }
 
-    if (showDonateList) {
-        // 动作列表只维护一份数据，且用 key 而不是下标路由：
-        // patreon 在非中文环境追加到末尾，用下标判断就得依赖列表长度，key 不随插入位置漂移。
-        val donateItems = arrayListOf(
-            ChoiceItem(key = "qq", title = stringResource(R.string.qq)),
-            ChoiceItem(key = "wechat", title = stringResource(R.string.wechat)),
-            ChoiceItem(key = "alipay", title = stringResource(R.string.alipay)),
-        )
-        // 非中文环境追加 patreon（恒为列表末位）
-        if (!zh) {
-            donateItems.add(ChoiceItem(key = "patreon", title = stringResource(R.string.patreon)))
-        }
-        ActionListDialog(
-            // ActionListDialog 的 title 必填，用捐赠入口自己的文案补上
-            title = stringResource(R.string.donate),
-            items = donateItems,
-            onDismiss = { showDonateList = false },
-            onSelect = { item ->
-                // 先关弹层再执行动作：路由可能紧接着打开另一个弹层，关闭必须排在它前面
-                showDonateList = false
-                when (item.key) {
-                    "qq" -> showQrType = 0
-                    "wechat" -> showQrType = 1
-                    "alipay" -> showQrType = 2
-                    "patreon" -> context.openUrl("https://www.patreon.com/LuckyTool")
-                }
-            },
-            // 这里不造「取消」：showCancel = false 让整行动作区都不画
-            showCancel = false,
-        )
-    }
-
-    if (showQrType >= 0) {
-        DonateUtils.DonateQRDialog(showQrType) { showQrType = -1 }
-    }
+    DonateUtils.DonationDialogs(
+        visible = showDonateList,
+        onDismiss = { showDonateList = false },
+        onOpenList = { title -> activity.requestFunctionNavigation("donate", title) },
+    )
 
     // 更新对话框由共用宿主渲染，主页只持有状态
     UpdateDialogHost(context, updateStage) { updateStage = it }

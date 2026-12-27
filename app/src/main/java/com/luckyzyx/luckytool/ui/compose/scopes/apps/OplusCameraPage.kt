@@ -13,6 +13,7 @@ import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.data.CameraFilter
 import com.luckyzyx.luckytool.ui.compose.components.AppPickerDialog
 import com.luckyzyx.luckytool.ui.compose.components.ChoiceItem
+import com.luckyzyx.luckytool.ui.compose.components.DialogHost
 import com.luckyzyx.luckytool.ui.compose.components.MultiChoiceDialog
 import com.luckyzyx.luckytool.ui.compose.components.PrefRow
 import com.luckyzyx.luckytool.ui.compose.components.PrefRowInset
@@ -73,7 +74,7 @@ object OplusCameraPage {
                             colors = itemColors(slot),
                         )
                     }
-                    if (show) {
+                    DialogHost(visible = show) {
                         AppPickerDialog(
                             title = stringResource(R.string.custom_camera_open_gallery_by_default),
                             onDismiss = { show = false },
@@ -163,7 +164,7 @@ object OplusCameraPage {
                                 colors = itemColors(slot),
                             )
                         }
-                        if (showDialog) {
+                        DialogHost(visible = showDialog) {
                             CameraFilterDialog(
                                 c = c,
                                 state = state,
@@ -198,7 +199,7 @@ object OplusCameraPage {
                                 colors = itemColors(slot),
                             )
                         }
-                        if (showDialog) {
+                        DialogHost(visible = showDialog) {
                             CameraFilterDialog(
                                 c = c,
                                 state = state,
@@ -228,7 +229,7 @@ object OplusCameraPage {
                                 colors = itemColors(slot),
                             )
                         }
-                        if (showDialog) {
+                        DialogHost(visible = showDialog) {
                             CameraFilterDialog(
                                 c = c,
                                 state = state,

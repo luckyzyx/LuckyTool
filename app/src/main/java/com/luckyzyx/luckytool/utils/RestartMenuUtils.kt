@@ -33,6 +33,7 @@ import com.luckyzyx.luckytool.service.ActivityManagerService
 import com.luckyzyx.luckytool.service.PackagesService
 import com.luckyzyx.luckytool.service.PowerService
 import com.luckyzyx.luckytool.ui.compose.components.ConfirmDialog
+import com.luckyzyx.luckytool.ui.compose.components.DialogHost
 import com.luckyzyx.luckytool.ui.compose.components.TopBarMenu
 import com.luckyzyx.luckytool.ui.compose.components.TopBarOverflowItem
 import com.luckyzyx.luckytool.ui.compose.components.coui.CouiProgressDialog
@@ -210,19 +211,20 @@ object RestartMenuUtils {
      * @param onDismiss 关闭对话框并清掉 action
      */
     @Composable
-    fun RestartMenuDialogs(context: Context, action: String?, onDismiss: () -> Unit) = when (action) {
-        null -> Unit
-        ACTION_REBOOT -> ConfirmRebootDialog(context, onDismiss)
-        ACTION_FAST_REBOOT -> ConfirmFastRebootDialog(onDismiss)
-        ACTION_RESTART_SCOPE -> ConfirmRestartAllScopeDialog(context, onDismiss)
-        ACTION_RELOAD_HOOKER -> ConfirmRestartAllHookerDialog(context, onDismiss)
-        ACTION_OPTIMIZE_DEX -> {
-            val xposedScope = remember { context.resources.getStringArray(R.array.xposed_scope) }
-            val scopeMaps = remember(xposedScope) { buildScopeMaps(context, xposedScope) }
-            OptimizeDexDialog(context, scopeMaps, confirmFirst = true, onDismiss)
+    fun RestartMenuDialogs(context: Context, action: String?, onDismiss: () -> Unit) = DialogHost(request = action) { active ->
+        when (active) {
+            ACTION_REBOOT -> ConfirmRebootDialog(context, onDismiss)
+            ACTION_FAST_REBOOT -> ConfirmFastRebootDialog(onDismiss)
+            ACTION_RESTART_SCOPE -> ConfirmRestartAllScopeDialog(context, onDismiss)
+            ACTION_RELOAD_HOOKER -> ConfirmRestartAllHookerDialog(context, onDismiss)
+            ACTION_OPTIMIZE_DEX -> {
+                val xposedScope = remember { context.resources.getStringArray(R.array.xposed_scope) }
+                val scopeMaps = remember(xposedScope) { buildScopeMaps(context, xposedScope) }
+                OptimizeDexDialog(context, scopeMaps, confirmFirst = true, onDismiss)
+            }
+            // 菜单与对话框两层之间理论上不会出现未知 key，出现即收掉，避免详情页卡在半开的弹层上
+            else -> LaunchedEffect(active) { onDismiss() }
         }
-        // 菜单与对话框两层之间理论上不会出现未知 key，出现即收掉，避免详情页卡在半开的弹层上
-        else -> LaunchedEffect(action) { onDismiss() }
     }
 
     /**
@@ -237,28 +239,29 @@ object RestartMenuUtils {
     fun RestartScopeDialogs(context: Context, scopes: Array<String>, action: String?, onDismiss: () -> Unit) {
         // 框架作用域不能重启，动作层与菜单用同一份过滤结果
         val restartableScopes = remember(scopes) { scopesToRestart(scopes) }
-        when (action) {
-            null -> Unit
-            ACTION_RESTART_SCOPE -> ConfirmRestartAllScopeDialog(context, onDismiss)
-            ACTION_RELOAD_HOOKER -> ConfirmRestartAllHookerDialog(context, onDismiss)
-            ACTION_RESTART_PAGE_SCOPE -> LaunchedEffect(action) {
-                restartScope(context, restartableScopes)
-                onDismiss()
+        DialogHost(request = action) { active ->
+            when (active) {
+                ACTION_RESTART_SCOPE -> ConfirmRestartAllScopeDialog(context, onDismiss)
+                ACTION_RELOAD_HOOKER -> ConfirmRestartAllHookerDialog(context, onDismiss)
+                ACTION_RESTART_PAGE_SCOPE -> LaunchedEffect(active) {
+                    restartScope(context, restartableScopes)
+                    onDismiss()
+                }
+                ACTION_OPTIMIZE_DEX -> {
+                    val xposedScope = remember { context.resources.getStringArray(R.array.xposed_scope) }
+                    val scopeMaps = remember(xposedScope) { buildScopeMaps(context, xposedScope) }
+                    OptimizeDexDialog(context, scopeMaps, confirmFirst = true, onDismiss)
+                }
+                ACTION_OPTIMIZE_PAGE_SCOPE -> {
+                    val scopeMaps = remember(restartableScopes) { buildScopeMaps(context, restartableScopes) }
+                    OptimizeDexDialog(context, scopeMaps, confirmFirst = false, onDismiss)
+                }
+                ACTION_RELOAD_PAGE_HOOKER -> LaunchedEffect(active) {
+                    restartHooker(context, scopes)
+                    onDismiss()
+                }
+                else -> LaunchedEffect(active) { onDismiss() }
             }
-            ACTION_OPTIMIZE_DEX -> {
-                val xposedScope = remember { context.resources.getStringArray(R.array.xposed_scope) }
-                val scopeMaps = remember(xposedScope) { buildScopeMaps(context, xposedScope) }
-                OptimizeDexDialog(context, scopeMaps, confirmFirst = true, onDismiss)
-            }
-            ACTION_OPTIMIZE_PAGE_SCOPE -> {
-                val scopeMaps = remember(restartableScopes) { buildScopeMaps(context, restartableScopes) }
-                OptimizeDexDialog(context, scopeMaps, confirmFirst = false, onDismiss)
-            }
-            ACTION_RELOAD_PAGE_HOOKER -> LaunchedEffect(action) {
-                restartHooker(context, scopes)
-                onDismiss()
-            }
-            else -> LaunchedEffect(action) { onDismiss() }
         }
     }
 
@@ -471,53 +474,49 @@ object RestartMenuUtils {
             failedApps = arrayMapOf()
             stage = OptimizeStage.Running
         }
-        when (stage) {
-            OptimizeStage.Confirm -> {
-                ConfirmDialog(
-                    title = stringResource(R.string.re_optimize_dex),
-                    message = stringResource(R.string.re_optimize_dex_message),
-                    onConfirm = { launch(current) },
-                    onDismiss = onDismiss,
-                )
-            }
-
-            OptimizeStage.Running -> {
-                LaunchedEffect(Unit) {
-                    runOptimize(context, current, { progressText = it }) { failed ->
-                        if (failed.isNotEmpty()) {
-                            failedApps = failed
-                            stage = OptimizeStage.Failed
-                        } else {
-                            context.showToast(dexCompletedText)
-                            onDismiss()
-                        }
+        DialogHost(visible = stage == OptimizeStage.Confirm) {
+            ConfirmDialog(
+                title = stringResource(R.string.re_optimize_dex),
+                message = stringResource(R.string.re_optimize_dex_message),
+                onConfirm = { launch(current) },
+                onDismiss = onDismiss,
+            )
+        }
+        if (stage == OptimizeStage.Running) {
+            LaunchedEffect(Unit) {
+                runOptimize(context, current, { progressText = it }) { failed ->
+                    if (failed.isNotEmpty()) {
+                        failedApps = failed
+                        stage = OptimizeStage.Failed
+                    } else {
+                        context.showToast(dexCompletedText)
+                        onDismiss()
                     }
                 }
-                // 没有可点动作，返回键与外点都不关闭：优化还在跑，弹层不该消失；
-                // 进度文案把计数与应用名分成两行，长应用名不会挤掉「还剩多少」的计数
-                currentDialogStyle().Busy(
-                    title = stringResource(R.string.re_optimize_dex_optimizing),
-                    message = progressText,
-                )
             }
-
-            OptimizeStage.Failed -> {
-                val title = stringResource(R.string.re_optimize_dex_failed)
-                val message = stringResource(
-                    R.string.re_optimize_dex_faile_message,
-                    failedApps.values.joinToString("\n")
-                )
-                // 失败清单可能几十行，正文槽自带高度上限与滚动；重试是主操作，取消放次级位
-                currentDialogStyle().Alert(
-                    onDismissRequest = onDismiss,
-                    confirmLabel = stringResource(android.R.string.ok),
-                    onConfirm = { launch(failedApps) },
-                    title = title,
-                    message = message,
-                    secondaryLabel = stringResource(android.R.string.cancel),
-                    onSecondary = onDismiss,
-                )
-            }
+            // 没有可点动作，返回键与外点都不关闭：优化还在跑，弹层不该消失；
+            // 进度文案把计数与应用名分成两行，长应用名不会挤掉「还剩多少」的计数
+            currentDialogStyle().Busy(
+                title = stringResource(R.string.re_optimize_dex_optimizing),
+                message = progressText,
+            )
+        }
+        DialogHost(request = failedApps.takeIf { stage == OptimizeStage.Failed }) { failed ->
+            val title = stringResource(R.string.re_optimize_dex_failed)
+            val message = stringResource(
+                R.string.re_optimize_dex_faile_message,
+                failed.values.joinToString("\n")
+            )
+            // 失败清单可能几十行，正文槽自带高度上限与滚动；重试是主操作，取消放次级位
+            currentDialogStyle().Alert(
+                onDismissRequest = onDismiss,
+                confirmLabel = stringResource(android.R.string.ok),
+                onConfirm = { launch(failed) },
+                title = title,
+                message = message,
+                secondaryLabel = stringResource(android.R.string.cancel),
+                onSecondary = onDismiss,
+            )
         }
     }
 

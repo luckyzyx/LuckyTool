@@ -181,6 +181,8 @@ internal class PrefEntry(
     val raw: Boolean,
     /** [PrefPageBuilder.custom] 的任意内容槽：组内当普通行，组外裸渲染 */
     val custom: Boolean = false,
+    /** COUI 独立操作页需要有界的正文视口，按钮才能悬浮在滚动层外。 */
+    val fillViewport: Boolean = false,
     /** 分组结束标记：结束当前块并携带底部说明；material 线借它的 render 画卡片下方那行说明。 */
     val groupBreak: Boolean = false,
     /** 分组起始标记：先切块，再把自己当成块的标题（标题与说明都为空时不作标题） */
@@ -563,6 +565,7 @@ class PrefPageBuilder internal constructor(
         hasLeading: Boolean = false,
         raw: Boolean = false,
         custom: Boolean = false,
+        fillViewport: Boolean = false,
         groupBreak: Boolean = false,
         groupStart: Boolean = false,
         sectionTitle: String? = null,
@@ -584,6 +587,7 @@ class PrefPageBuilder internal constructor(
             hasLeading = hasLeading,
             raw = raw,
             custom = custom,
+            fillViewport = fillViewport,
             groupBreak = groupBreak,
             groupStart = groupStart,
             sectionTitle = sectionTitle,
@@ -1025,31 +1029,30 @@ class PrefPageBuilder internal constructor(
         onChange: ((String) -> Unit)? = null,
     ) = emit(key, key, title, summary, visible = visible) { slot ->
         val current by state.stringFlow(key, default).collectAsStateWithLifecycle()
-        var showDialog by remember { mutableStateOf(false) }
+        var draft by remember { mutableStateOf<String?>(null) }
         PrefRowInset {
             PrefRow(
                 title = title,
                 summary = current.ifBlank { summary ?: "" }.takeIf { it.isNotEmpty() },
-                onClick = { showDialog = true },
+                onClick = { draft = current },
                 enabled = enabled,
                 trailing = { PrefRowChevron() },
                 colors = itemColors(slot),
             )
         }
-        if (showDialog) {
-            // 弹窗外壳、留白与单行/多行差异都由弹窗样式位给；值在弹窗里先本地编辑，确认时才落盘
-            var dialogText by remember { mutableStateOf(current) }
+        DialogHost(request = draft) { dialogText ->
             currentDialogStyle().Input(
                 title = title,
                 value = dialogText,
-                onValueChange = { dialogText = it },
-                onDismissRequest = { showDialog = false },
+                onValueChange = { if (draft != null) draft = it },
+                onDismissRequest = { draft = null },
                 confirmLabel = stringResource(android.R.string.ok),
                 onConfirm = {
-                    showDialog = false
-                    state.set(key, dialogText)
-                    if (notify) sendValue(key, dialogText)
-                    onChange?.invoke(dialogText)
+                    val value = draft ?: return@Input
+                    draft = null
+                    state.set(key, value)
+                    if (notify) sendValue(key, value)
+                    onChange?.invoke(value)
                 },
                 message = dialogMessage,
                 hint = hint,
@@ -1156,6 +1159,7 @@ class PrefPageBuilder internal constructor(
         raw: Boolean = false,
         visible: Boolean = true,
         hasLeading: Boolean = false,
+        fillViewport: Boolean = false,
         content: @Composable PrefPageBuilder.(slot: Int) -> Unit,
     ) = emit(
         key, key, title, summary,
@@ -1163,6 +1167,7 @@ class PrefPageBuilder internal constructor(
         hasLeading = hasLeading,
         raw = raw,
         custom = true,
+        fillViewport = fillViewport,
         visible = visible,
         render = { slot -> content(this, slot) },
     )
@@ -1274,7 +1279,11 @@ fun PageScreen(
                             // 裸条目（组外的 custom、`raw = true` 的页面级内容、没有行的分组标题）：自身不套卡片。
                             val currentHead = head ?: return@item
                             val topGap = if (currentHead.slot == 0) 0.dp else CouiPageDefaults.categoryTopSpacing
-                            Box(modifier = animModifier.padding(top = topGap)) {
+                            val size = if (currentHead.fillViewport) Modifier.fillParentMaxHeight() else Modifier
+                            Box(
+                                modifier = animModifier.padding(top = topGap).then(size),
+                                propagateMinConstraints = currentHead.fillViewport,
+                            ) {
                                 currentHead.render(currentHead.slot)
                             }
                         } else {

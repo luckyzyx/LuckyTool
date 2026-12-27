@@ -52,7 +52,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -70,6 +69,7 @@ import com.luckyzyx.luckytool.ui.compose.components.ActionListDialog
 import com.luckyzyx.luckytool.ui.compose.components.ChoiceItem
 import com.luckyzyx.luckytool.ui.compose.components.ConfirmDialog
 import com.luckyzyx.luckytool.ui.compose.components.DataResultDialog
+import com.luckyzyx.luckytool.ui.compose.components.DialogHost
 import com.luckyzyx.luckytool.ui.compose.components.LocalPageTopInset
 import com.luckyzyx.luckytool.ui.compose.components.PageScaffold
 import com.luckyzyx.luckytool.ui.compose.components.PageScreen
@@ -105,7 +105,6 @@ import com.luckyzyx.luckytool.utils.formatDateTimeMillis
 import com.luckyzyx.luckytool.utils.getOSVersionCode
 import com.luckyzyx.luckytool.utils.getOSVersionName
 import com.luckyzyx.luckytool.utils.getVersionCode
-import com.luckyzyx.luckytool.utils.isZh
 import com.luckyzyx.luckytool.utils.openUrl
 import com.luckyzyx.luckytool.utils.prefsData
 import com.luckyzyx.luckytool.utils.prefsForTarget
@@ -126,8 +125,6 @@ import kotlin.system.exitProcess
 fun SettingPage(activity: MainActivity, onOpenTheme: () -> Unit = {}) {
     val context = LocalContext.current
     val settings = remember { PrefState.of(context, SettingsPrefs) }
-    // 以 Configuration 作 key：语言切换后 isZh 需要重新求值
-    val zh = remember(LocalConfiguration.current) { isZh(context) }
     var pendingRestoreJson by remember { mutableStateOf<JSONObject?>(null) }
     var dataResult by remember { mutableStateOf<DataResult?>(null) }
 
@@ -157,7 +154,6 @@ fun SettingPage(activity: MainActivity, onOpenTheme: () -> Unit = {}) {
     }
 
     var showDonateList by remember { mutableStateOf(false) }
-    var showQrType by remember { mutableStateOf(-1) }
     var showBackupDialog by remember { mutableStateOf(false) }
     var showClearDialog by remember { mutableStateOf(false) }
     var showFeedbackDialog by remember { mutableStateOf(false) }
@@ -529,7 +525,7 @@ fun SettingPage(activity: MainActivity, onOpenTheme: () -> Unit = {}) {
     // 更新对话框与主页共用同一套流转（更新日志 → 已下载），设置页不额外区分开发版
     UpdateDialogHost(context, stage = updateStage) { updateStage = it }
 
-    if (showSourcesDialog) {
+    DialogHost(visible = showSourcesDialog) {
         val sourceList = UpdateSources.active(context)
         // 摘要只讲清这一份清单从哪来、有几条；模板太长，逐条摊进正文会把弹窗撑成一屏网址
         val sourcesSummary = stringResource(
@@ -542,6 +538,7 @@ fun SettingPage(activity: MainActivity, onOpenTheme: () -> Unit = {}) {
         )
         // 打开弹窗或刷新完清单后自动测一遍：用户要的比较依据就在这一屏上，按钮位留给「刷新」和「关闭」
         LaunchedEffect(showSourcesDialog, sourcesVersion) {
+            if (!showSourcesDialog) return@LaunchedEffect
             // 先清掉上一次的数字，免得重测期间旧值还挂在屏幕上冒充新结果
             speedResult = emptyMap()
             // 刷新会重跑这一块，上一次还没回来的慢源不能再往新结果里写
@@ -601,7 +598,7 @@ fun SettingPage(activity: MainActivity, onOpenTheme: () -> Unit = {}) {
         }
     }
 
-    proxyField?.let { key ->
+    DialogHost(request = proxyField) { key ->
         currentDialogStyle().Input(
             title = when (key) {
                 NetProxy.KEY_HOST -> stringResource(R.string.proxy_host_title)
@@ -623,45 +620,13 @@ fun SettingPage(activity: MainActivity, onOpenTheme: () -> Unit = {}) {
         )
     }
 
-    if (showDonateList) {
-        // 回调 lambda 内没有 Composer，取一次给 lambda 捕获
-        val donationListTitle = stringResource(R.string.donation_list)
-        // key 用渠道标识而不是下标：中文环境没有 patreon / paypal，「捐赠列表」的下标会跟着变
-        val donateItems = arrayListOf(
-            ChoiceItem(key = "qq", title = stringResource(R.string.qq)),
-            ChoiceItem(key = "wechat", title = stringResource(R.string.wechat)),
-            ChoiceItem(key = "alipay", title = stringResource(R.string.alipay)),
-        )
-        if (!zh) {
-            donateItems.add(ChoiceItem(key = "patreon", title = stringResource(R.string.patreon)))
-            donateItems.add(ChoiceItem(key = "paypal", title = stringResource(R.string.paypal)))
-        }
-        donateItems.add(ChoiceItem(key = "donation_list", title = donationListTitle))
-        ActionListDialog(
-            // ActionListDialog 的 title 必填，这里复用入口文案「捐赠」
-            title = stringResource(R.string.donate),
-            items = donateItems,
-            onDismiss = { showDonateList = false },
-            onSelect = { item ->
-                // 先关闭弹窗再执行路由，避免跳转后弹窗状态残留
-                showDonateList = false
-                when (item.key) {
-                    "qq" -> showQrType = 0
-                    "wechat" -> showQrType = 1
-                    "alipay" -> showQrType = 2
-                    "patreon" -> context.openUrl("https://www.patreon.com/LuckyTool")
-                    "paypal" -> context.openUrl("https://paypal.me/luckyzyx")
-                    else -> activity.requestFunctionNavigation("donate", donationListTitle)
-                }
-            },
-        )
-    }
+    DonateUtils.DonationDialogs(
+        visible = showDonateList,
+        onDismiss = { showDonateList = false },
+        onOpenList = { title -> activity.requestFunctionNavigation("donate", title) },
+    )
 
-    if (showQrType >= 0) {
-        DonateUtils.DonateQRDialog(showQrType) { showQrType = -1 }
-    }
-
-    if (showClearDialog) {
+    DialogHost(visible = showClearDialog) {
         ConfirmDialog(
             title = stringResource(R.string.clear_all_data),
             message = stringResource(R.string.clear_all_data_message),
@@ -674,7 +639,7 @@ fun SettingPage(activity: MainActivity, onOpenTheme: () -> Unit = {}) {
         )
     }
 
-    if (showFeedbackDialog) {
+    DialogHost(visible = showFeedbackDialog) {
         val feedbackItems = listOf(
             ChoiceItem(key = "coolmarket", title = stringResource(R.string.coolmarket)),
             ChoiceItem(key = "module_doc", title = stringResource(R.string.module_doc)),
@@ -709,7 +674,7 @@ fun SettingPage(activity: MainActivity, onOpenTheme: () -> Unit = {}) {
     }
 
     // 备份前确认：展示当前四个 prefs 各自的落点（remote 依赖框架 service 可用）
-    if (showBackupDialog) {
+    DialogHost(visible = showBackupDialog) {
         val localLabel = stringResource(R.string.data_prefs_target_local)
         val remoteLabel = stringResource(R.string.data_prefs_target_remote)
         // 每次打开现算：service 可用性会变，remember 会把上一次的状态带过来
@@ -736,7 +701,7 @@ fun SettingPage(activity: MainActivity, onOpenTheme: () -> Unit = {}) {
         )
     }
 
-    pendingRestoreJson?.let { json ->
+    DialogHost(request = pendingRestoreJson) { json ->
         val osCode = json.optInt("osCode")
         // 只用来决定要不要显示跨版本提示行：备份数据版本与当前系统版本不一致才提示
         val crossVersion = osCode > 0 && osCode != getOSVersionCode
@@ -789,7 +754,7 @@ fun SettingPage(activity: MainActivity, onOpenTheme: () -> Unit = {}) {
     }
 
     // 备份/恢复结束后的结果汇总：关闭后恢复流程重启 Activity，让恢复的值生效
-    dataResult?.let { result ->
+    DialogHost(request = dataResult) { result ->
         DataResultDialog(
             title = result.title,
             message = result.message,

@@ -27,28 +27,15 @@ fun DataResultDialog(
     onDismiss: () -> Unit,
 ) {
     var showDetails by remember { mutableStateOf(false) }
-    val viewFailuresLabel = stringResource(R.string.data_result_view_failures)
-    if (showDetails) {
-        currentDialogStyle().Alert(
-            onDismissRequest = { showDetails = false },
-            confirmLabel = stringResource(android.R.string.ok),
-            onConfirm = { showDetails = false },
-            title = stringResource(R.string.data_result_failed_entries),
-            message = failedKeys.joinToString("\n"),
-        )
-    } else {
-        currentDialogStyle().Alert(
-            onDismissRequest = onDismiss,
-            confirmLabel = stringResource(android.R.string.ok),
-            onConfirm = onDismiss,
-            title = title,
-            message = message,
-            secondaryLabel = if (failedKeys.isNotEmpty()) viewFailuresLabel else null,
-            onSecondary = if (failedKeys.isNotEmpty()) {
-                { showDetails = true }
-            } else {
-                null
-            },
-        )
-    }
+    val close: () -> Unit = if (showDetails) ({ showDetails = false }) else onDismiss
+    val canShowDetails = !showDetails && failedKeys.isNotEmpty()
+    currentDialogStyle().Alert(
+        onDismissRequest = close,
+        confirmLabel = stringResource(android.R.string.ok),
+        onConfirm = close,
+        title = if (showDetails) stringResource(R.string.data_result_failed_entries) else title,
+        message = if (showDetails) failedKeys.joinToString("\n") else message,
+        secondaryLabel = if (canShowDetails) stringResource(R.string.data_result_view_failures) else null,
+        onSecondary = { showDetails = true },
+    )
 }

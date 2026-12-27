@@ -54,12 +54,12 @@ description: "LuckyTool 接入 COUI-Kit 的约定：JitPack 渠道与版本、�
 ## 背景源（红线 2）
 - `CouiAppTheme` 用 `ProvideCouiMenuBackdrop` 录制整个窗口。菜单和 `BottomSheet` 自动使用窗口源，普通弹窗和输入弹窗显式传入窗口源及 `CouiDialogDefaults.material`。顶栏与底栏使用 `Scaffold` 的独立正文源。
 - 顶栏菜单与单个触发按钮放入同一 `Box`，省略触点锚点，使用 `DpOffset(0.dp, 4.dp)`。设置行和大面积按钮仍可按触点定位。
-- 轮廓光由 `LocalCouiContourGlowEnabled` 统一控制。关闭轮廓光时保留材质和模糊。独立按钮只录制不含按钮的兄弟背景节点，弹窗内的操作透出父级材质。
+- 轮廓光由 `LocalCouiContourGlowEnabled` 统一控制。关闭轮廓光时保留材质和模糊。独立按钮从同级滚动正文采样，录制范围排除按钮本身。弹窗内的次按钮使用 `CouiButtonDefaults.secondaryColors()`，先与主题表面色合成，使取消按钮保持可见。
 - 禁止自采样背景；API33+ 弹层用窗口源时传 material + backdrop。
 
 ## 浮层与 Renderer（红线 5/6）
 - 独立 Renderer 禁止跨节点共享；需要同一成员作用于多个实例时 `copy()` 重新绑，与 KavaRef 约定一致。
-- 浮层传 `visible` 常驻，禁止外包 `if (visible)` 条件组合。
+- 普通弹窗和输入弹窗通过 `DialogHost` 传递 `visible`，卡片退场后再释放请求。不要在宿主外包 `if (visible)`。嵌套弹窗通过 `childDialogs` 取父卡片与窗口叠加后的背景。
 
 ## 17.0.1 新增组件：接入现状
 - `com.itos.coui.icon.Icon`（ImageVector / Painter / ImageBitmap 三重载）：已接入，COUI 分支的图标统一走它，Material 分支保持 `androidx.compose.material3.Icon`（同文件两者共存时用 import 别名）。
@@ -67,7 +67,7 @@ description: "LuckyTool 接入 COUI-Kit 的约定：JitPack 渠道与版本、�
   - 三个重载的首个参数都是 `modifier`：位置参数写法会把 painter 当成 modifier 而编译失败，调用必须用命名参数（`painter = ...` / `imageVector = ...`）。
   - 无障碍语义与 material3 等价：库版委托 `androidx.compose.foundation.Image`，内容描述非空时同样暴露 `contentDescription` 与 `Role.Image`（`CouiIconSemanticsTest` 用 Robolectric 断言钉住），换用后无需补 `semantics`。
 - `com.itos.coui.progressbar.ProgressBar`：未接入。它是 `@RequiresApi(33)` 的横向媒体进度条（0..1 确定进度、可拖动 seek、可选锥光着色器），没有环形与不确定形态；`app/src/main/java/com/luckyzyx/luckytool/ui/compose/components/coui/CouiProgress.kt` 的环形/条形指示器全是不定长进度，其中 `CouiLinearProgressIndicator` 目前没有调用点。等出现跑在 API 33+ 的真实确定进度再用。
-- 横屏宽弹窗、无按钮弹窗与进度弹窗使用 `Modifier.couiDialogPanel`。API 34 及以上且窗口源和独立渲染器可用时使用 `couiGlassPanel`，其他情况使用主题表面色。
+- 横竖屏共用 COUI `Dialog`。动作列表保留标准取消按钮，只有进度弹窗使用 `Modifier.couiDialogPanel`。API 34 及以上且窗口源和独立渲染器可用时使用 `couiGlassPanel`，其他情况使用主题表面色。
 - `CouiCollapsingAppBarState` 的搜索退场折叠修复（`canScrollBackward` / `keepCollapsedOnSearchExit`，逻辑在 `updateSearch`）：不适用于本项目。`app/src/main/java/com/luckyzyx/luckytool/ui/compose/components/coui/CouiPageScaffold.kt` 是自研折叠，只按滚动量改 `logicalFraction`、用 `restoreCollapsedFraction` 还原，从不使用库的 state，因此不存在「搜索退场强制恢复展开」这条路径。
 
 ## Robolectric 渲染验证

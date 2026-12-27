@@ -10,6 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -50,6 +51,7 @@ internal object MaterialDialogStyle : DialogStyle {
         dismissible: Boolean,
         bodyScrollable: Boolean,
         confirmAnchor: MenuAnchor?,
+        childDialogs: (@Composable () -> Unit)?,
         content: (@Composable ColumnScope.() -> Unit)?,
     ) {
         val body: (@Composable () -> Unit)? = if (message == null && content == null) {
@@ -103,12 +105,13 @@ internal object MaterialDialogStyle : DialogStyle {
             } ?: {},
             dismissButton = secondaryLabel?.let { label ->
                 {
-                    TextButton(onClick = onSecondary ?: onDismissRequest, enabled = secondaryEnabled) {
+                    FilledTonalButton(onClick = onSecondary ?: onDismissRequest, enabled = secondaryEnabled) {
                         Text(label)
                     }
                 }
             },
         )
+        childDialogs?.invoke()
     }
 
     /** 加载中弹窗：不可取消，正文展示转圈与居中说明文字。 */
@@ -207,7 +210,7 @@ internal object MaterialDialogStyle : DialogStyle {
             },
             dismissButton = dismissLabel?.let { label ->
                 {
-                    TextButton(onClick = onDismissRequest) { Text(label) }
+                    FilledTonalButton(onClick = onDismissRequest) { Text(label) }
                 }
             },
         )

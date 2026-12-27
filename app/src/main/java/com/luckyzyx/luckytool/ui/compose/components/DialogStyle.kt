@@ -30,13 +30,13 @@ internal interface DialogStyle {
      *
      * dismissible 为 false 时返回键与点击外部都不关闭，只能按按钮离开（启动阻塞门这类）。
      *
-     * 操作位可以缺：[confirmLabel] 为空时不画确认位；它与 [secondaryLabel] 同时为空就是没有按钮的
-     * 展示型弹层，只能靠返回键或点击外部离开（[dismissible] 照旧管着这一点）。只有次级操作时，
-     * COUI 线把它放进必填的确认位、仍按次级样式渲染，material 线照常落在取消位。
+     * [confirmLabel] 和 [secondaryLabel] 至少提供一个。只有取消按钮时，COUI 将次按钮放入
+     * 库要求的确认位，Material 直接使用取消位。
      * [confirmEnabled] / [secondaryEnabled] 分别管两个操作位的可用态（例如加载中禁用）。
      *
      * [confirmAnchor] 非空时把确认按钮变成菜单触点：点击时记录触点，供不画触发器的菜单按点击位置
      * 展开；不传时菜单没有触点，退回默认位置。
+     * [childDialogs] 声明在当前卡片上继续打开的弹窗，COUI 为它们单独录制卡片背景。
      */
     @Composable
     fun Alert(
@@ -53,6 +53,7 @@ internal interface DialogStyle {
         dismissible: Boolean = true,
         bodyScrollable: Boolean = true,
         confirmAnchor: MenuAnchor? = null,
+        childDialogs: (@Composable () -> Unit)? = null,
         content: (@Composable ColumnScope.() -> Unit)? = null,
     )
 

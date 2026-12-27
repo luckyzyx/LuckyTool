@@ -1,6 +1,7 @@
 package com.luckyzyx.luckytool.ui.compose.components.coui
 
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
@@ -42,6 +43,7 @@ internal fun CouiTextField(
     trailingIcon: (@Composable () -> Unit)? = null,
     interactionSource: MutableInteractionSource? = null,
     autoFocus: Boolean = false,
+    contentPadding: PaddingValues? = null,
 ) {
     UnderlinedTextField(
         modifier = modifier,
@@ -58,6 +60,7 @@ internal fun CouiTextField(
         interactionSource = interactionSource,
         dark = CouiTheme.isDark,
         colors = underlinedFieldColors(isError),
+        contentPadding = contentPadding,
         title = label,
         placeholder = placeholder,
         leading = leadingIcon,

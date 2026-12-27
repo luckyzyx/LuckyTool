@@ -219,14 +219,14 @@ fun AppPickerDialog(
         }
         return
     }
-    // 单选模式点条目即返回，关闭动作落在按钮位，因此取消占确认位
+    // 单选点条目即返回，只保留标准取消操作。
     currentDialogStyle().Alert(
         onDismissRequest = onDismiss,
-        confirmLabel = if (multiMode) confirmLabel else cancelLabel,
-        onConfirm = if (multiMode) onConfirmSelected else onDismiss,
+        confirmLabel = confirmLabel.takeIf { multiMode },
+        onConfirm = onConfirmSelected.takeIf { multiMode },
         title = title,
         confirmEnabled = !loading,
-        secondaryLabel = if (multiMode) cancelLabel else null,
+        secondaryLabel = cancelLabel,
         onSecondary = onDismiss,
         // 原文两条线在加载中都不让按取消：列表还没就绪时关掉弹窗会丢掉选择
         secondaryEnabled = !loading,

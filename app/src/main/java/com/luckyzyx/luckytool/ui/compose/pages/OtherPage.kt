@@ -50,6 +50,7 @@ import com.luckyzyx.luckytool.ui.compose.components.ActionListDialog
 import com.luckyzyx.luckytool.ui.compose.components.AdbDebugDialog
 import com.luckyzyx.luckytool.ui.compose.components.AppPickerDialog
 import com.luckyzyx.luckytool.ui.compose.components.ChoiceItem
+import com.luckyzyx.luckytool.ui.compose.components.DialogHost
 import com.luckyzyx.luckytool.ui.compose.components.LocalPageTopInset
 import com.luckyzyx.luckytool.ui.compose.components.MainPageActivationEffect
 import com.luckyzyx.luckytool.ui.compose.components.MultiChoiceDialog
@@ -253,23 +254,23 @@ fun OtherPage(activity: MainActivity, isCurrentPage: Boolean = true) {
             )
         },
     )
-    optimizeScopes?.let { scopes ->
+    DialogHost(request = optimizeScopes) { scopes ->
         RestartMenuUtils.OptimizeDexDialog(context, scopes, confirmFirst = false) {
             optimizeScopes = null
         }
     }
 
-    if (showTileDialog) {
+    DialogHost(visible = showTileDialog) {
         TileListDialog(context) { showTileDialog = false }
     }
-    if (showShortcutDialog) {
+    DialogHost(visible = showShortcutDialog) {
         ShortcutDialog(context) { showShortcutDialog = false }
     }
-    if (showTouchDialog && tileController?.checkTouchMode() == true) {
-        TouchSamplingRateDialog(settings, tileController) { showTouchDialog = false }
+    DialogHost(request = tileController?.takeIf { showTouchDialog && it.checkTouchMode() }) { controller ->
+        TouchSamplingRateDialog(settings, controller) { showTouchDialog = false }
     }
-    if (showAdbDialog && adbController != null) {
-        AdbDebugDialog(otherPrefs, adbController) { showAdbDialog = false }
+    DialogHost(request = adbController?.takeIf { showAdbDialog }) { controller ->
+        AdbDebugDialog(otherPrefs, controller) { showAdbDialog = false }
     }
 }
 
