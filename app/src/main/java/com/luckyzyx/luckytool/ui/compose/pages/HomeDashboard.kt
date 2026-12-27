@@ -30,11 +30,14 @@ import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Badge
+import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.CheckCircleOutline
+import androidx.compose.material.icons.rounded.DeveloperBoard
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Settings
@@ -90,6 +93,8 @@ import com.luckyzyx.luckytool.ui.compose.components.material.materialBottomInset
 import com.luckyzyx.luckytool.ui.theme.LocalUiMode
 import com.luckyzyx.luckytool.ui.theme.UiMode
 import com.luckyzyx.luckytool.utils.DeviceInfoEntry
+
+internal val homeAuthors = listOf("忆清鸣", "luckyzyx", "ItosEO")
 
 /**
  * 主页快照：由页面读取服务后一次性传入，仪表盘本身不读取任何偏好或系统状态。
@@ -195,7 +200,7 @@ internal fun HomeDashboard(
                 item(key = "support") {
                     HomeActionCard(
                         title = stringResource(R.string.donate_tv_title),
-                        summary = "忆清鸣 · luckyzyx",
+                        summary = homeAuthors.joinToString(" · "),
                         symbol = HomeSymbol.Support,
                         colors = colors,
                         onClick = onDonate,
@@ -432,7 +437,12 @@ private fun HomeDeviceRow(entry: DeviceInfoEntry, colors: HomeColors, index: Int
         R.string.model -> HomeSymbol.Phone
         R.string.system -> HomeSymbol.System
         R.string.version -> HomeSymbol.Version
-        R.string.product, R.string.flash -> HomeSymbol.Hardware
+        R.string.product -> HomeSymbol.Product
+        R.string.build_version -> HomeSymbol.Build
+        R.string.flash -> HomeSymbol.Flash
+        // PAS 合并了主板信息和序列号，与单独显示的 POS 共用主板图标。
+        R.string.home_device_pos, R.string.home_device_pas -> HomeSymbol.Board
+        R.string.home_device_sas -> HomeSymbol.Serial
         else -> HomeSymbol.Info
     }
     val label = stringResource(entry.labelRes)
@@ -655,16 +665,19 @@ private enum class HomeSymbol {
     /** 系统信息（设置图标）。 */
     System,
 
-    /** 版本信息（刷新/更新图标）。 */
+    /** 系统版本。 */
     Version,
 
-    /** 硬件信息（内存/闪存图标）。 */
-    Hardware,
+    Product,
+    Build,
+    Flash,
+    Board,
+    Serial,
 
     /** 未归类的设备信息。 */
     Info,
 
-    /** 捐赠/支持入口（爱心）。 */
+    /** 捐赠入口。 */
     Support,
 
     /** 检查更新入口（下载图标）。 */
@@ -685,15 +698,19 @@ private enum class HomeSymbol {
 private fun HomeIcon(symbol: HomeSymbol, tint: Color, modifier: Modifier) {
     if (LocalUiMode.current == UiMode.Coui) {
         val res = when (symbol) {
-            HomeSymbol.Active -> R.drawable.item_circle_check_filled
-            HomeSymbol.Inactive -> R.drawable.item_triangle_exclamation_point_filled
-            HomeSymbol.Phone -> R.drawable.item_smartphone_filled
-            HomeSymbol.System -> R.drawable.item_settings_filled
-            HomeSymbol.Version -> R.drawable.item_tag_filled
-            HomeSymbol.Hardware -> R.drawable.item_memory_stick_filled
-            HomeSymbol.Info -> R.drawable.item_info_filled
-            HomeSymbol.Support -> R.drawable.item_heart_filled
-            HomeSymbol.Update -> R.drawable.item_hard_drive_download_filled
+            HomeSymbol.Active -> R.drawable.home_circle_check_duofill
+            HomeSymbol.Inactive -> R.drawable.home_triangle_exclamation_point_duofill
+            HomeSymbol.Phone -> R.drawable.home_tablet_smartphone_duofill
+            HomeSymbol.System -> R.drawable.home_settings_duofill
+            HomeSymbol.Version -> R.drawable.home_git_merge_duofill
+            HomeSymbol.Product -> R.drawable.home_package_duofill
+            HomeSymbol.Build -> R.drawable.home_receipt_text_duofill
+            HomeSymbol.Flash -> R.drawable.home_memory_stick_duofill
+            HomeSymbol.Board -> R.drawable.home_circuit_board_duofill
+            HomeSymbol.Serial -> R.drawable.home_cpu_duofill
+            HomeSymbol.Info -> R.drawable.home_info_duofill
+            HomeSymbol.Support -> R.drawable.home_gift_duofill
+            HomeSymbol.Update -> R.drawable.home_hard_drive_download_duofill
             HomeSymbol.Forward ->
                 if (LocalLayoutDirection.current == LayoutDirection.Rtl) LucideR.drawable.lucide_ic_chevron_left
                 else LucideR.drawable.lucide_ic_chevron_right
@@ -708,9 +725,12 @@ private fun HomeIcon(symbol: HomeSymbol, tint: Color, modifier: Modifier) {
             HomeSymbol.Phone -> Icons.Rounded.PhoneAndroid
             HomeSymbol.System -> Icons.Rounded.Settings
             HomeSymbol.Version -> Icons.Rounded.Update
-            HomeSymbol.Hardware -> Icons.Rounded.Memory
-            HomeSymbol.Info -> Icons.Rounded.Info
-            HomeSymbol.Support -> Icons.Rounded.FavoriteBorder
+            HomeSymbol.Product -> Icons.Rounded.Inventory2
+            HomeSymbol.Flash -> Icons.Rounded.Memory
+            HomeSymbol.Board -> Icons.Rounded.DeveloperBoard
+            HomeSymbol.Serial -> Icons.Rounded.Badge
+            HomeSymbol.Build, HomeSymbol.Info -> Icons.Rounded.Info
+            HomeSymbol.Support -> Icons.Rounded.CardGiftcard
             HomeSymbol.Update -> Icons.Rounded.SystemUpdateAlt
             HomeSymbol.Forward -> Icons.AutoMirrored.Rounded.KeyboardArrowRight
             HomeSymbol.Expand -> Icons.Rounded.ExpandMore

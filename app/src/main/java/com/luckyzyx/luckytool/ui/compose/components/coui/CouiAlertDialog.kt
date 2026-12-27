@@ -1,9 +1,9 @@
 package com.luckyzyx.luckytool.ui.compose.components.coui
 
 import android.content.res.Configuration
+import android.os.Build
 import android.view.WindowManager
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,27 +18,35 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog as ComposeDialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import com.itos.coui.backdrop.couiBackdrop
+import com.itos.coui.backdrop.rememberCouiBackdrop
+import com.itos.coui.button.Button
+import com.itos.coui.button.CouiButtonDefaults
+import com.itos.coui.button.CouiButtonStyle
 import com.itos.coui.dialog.CouiDialogAction
-import com.itos.coui.dialog.CouiDialogActionColors
 import com.itos.coui.dialog.CouiDialogColors
 import com.itos.coui.dialog.CouiDialogDefaults
 import com.itos.coui.dialog.CouiDialogPlacement
 import com.itos.coui.dialog.Dialog
+import com.itos.coui.effect.CouiFloatingRenderer
+import com.itos.coui.effect.couiGlassPanel
+import com.itos.coui.menu.ProvideCouiMenuBackdrop
 import com.itos.coui.menu.couiMenuAnchor
 import com.itos.coui.menu.rememberCouiMenuAnchor
-import com.itos.coui.shape.CouiCapsuleShape
+import com.itos.coui.menu.rememberCouiWindowBackdrop
+import com.itos.coui.shape.CouiShape
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text as CouiText
 import com.itos.coui.theme.CouiTheme
@@ -61,10 +69,6 @@ private val LandscapeVerticalMargin = 48.dp
  * 设计），平板横屏可用高度远大于它，正文会被压扁滚动。自建外壳把上限放开到「屏幕高度减上下
  * 留白」，并加宽卡片，让取色器、列表这类内容在平板横屏上一次铺开。
  *
- * 注意：主操作按钮的 style 若是 Primary，构造 CouiDialogAction 时就必须带 colors
- * （CouiDialogDefaults.primaryActionColors(accent)），该 data class 的 init 会直接校验，
- * 缺了会抛异常，这里无法替调用方补。
- *
  * [menuAnchor] 非空时在卡片上挂菜单触点锚点，并在弹窗自己的窗口子组合里绑定 COUI 锚点，
  * 让不画触发器的弹层按按钮点击位置展开；没有触点时弹层退回默认位置。
  */
@@ -83,12 +87,20 @@ internal fun CouiAlertDialog(
 ) {
     val dark = CouiTheme.isDark
     val configuration = LocalConfiguration.current
+    val backdrop = rememberCouiWindowBackdrop()
+    // 更新源菜单需采样弹窗与宿主两层。仅菜单消费卡片源，弹窗自身仍采样外层窗口。
+    val menuSource = if (menuAnchor != null && backdrop != null) rememberCouiBackdrop(parent = backdrop) else null
+    val panel = if (menuSource != null) modifier.couiBackdrop(menuSource) else modifier
     // 菜单锚点由弹窗窗口内的内容创建，再挂到卡片上观察触点：卡片包住按钮，按下事件先经过它再到按钮
     val couiAnchor = menuAnchor?.coui
-    val anchoredModifier = if (couiAnchor == null) modifier else modifier.couiMenuAnchor(couiAnchor)
+    val anchoredModifier = if (couiAnchor == null) panel else panel.couiMenuAnchor(couiAnchor)
     val anchoredContent: @Composable ColumnScope.() -> Unit = {
         if (menuAnchor != null) BindCouiMenuAnchor(menuAnchor)
-        content()
+        if (menuSource != null) {
+            ProvideCouiMenuBackdrop(menuSource) { content() }
+        } else {
+            content()
+        }
     }
     // 横屏走放宽尺寸上限的自建外壳；竖屏直接用库弹窗，拿到原厂尺寸与动效
     if (configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
@@ -106,6 +118,10 @@ internal fun CouiAlertDialog(
     } else {
         Dialog(
             modifier = anchoredModifier,
+            backdrop = backdrop,
+            material = if (backdrop != null && CouiDialogDefaults.isMaterialSupported()) {
+                CouiDialogDefaults.material(dark)
+            } else null,
             onDismissRequest = onDismissRequest,
             confirmAction = confirmAction,
             // 显式传当前主题深浅色：宿主可能覆盖过色板，不能让 Dialog 的默认参数自己判断。
@@ -167,8 +183,7 @@ private fun LandscapeDialog(
                 .widthIn(max = LandscapeMaxWidth)
                 .fillMaxWidth()
                 .heightIn(max = maxCardHeight)
-                .clip(CouiDialogDefaults.shape)
-                .background(colors.surface),
+                .couiDialogPanel(colors.surface),
         ) {
             Column(Modifier.fillMaxWidth()) {
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
@@ -275,10 +290,7 @@ private fun LandscapeDialogActions(
     }
 }
 
-/**
- * 自建外壳的操作按钮：胶囊形、按启用态取表面色与文字色，主操作用调用方给的主题色，
- * 次级操作用中性配色。按下走默认涟漪反馈。
- */
+/** 横屏自定义布局沿用库按钮的按压反馈与半透明次操作层，避免盖住弹窗底图。 */
 @Composable
 private fun LandscapeDialogButton(
     action: CouiDialogAction,
@@ -286,34 +298,36 @@ private fun LandscapeDialogButton(
     dark: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    // 主操作由调用方带主题配色；次级操作没给 colors 时用中性表面色并沿用弹窗的按钮文字色
-    val actionColors = action.colors ?: secondaryActionColors(dark).copy(
-        content = colors.action,
-        disabledContent = colors.disabledAction,
-    )
-    Box(
-        modifier
-            .heightIn(min = CouiDialogDefaults.buttonHeight)
-            .clip(CouiCapsuleShape)
-            .background(if (action.enabled) actionColors.surface else actionColors.disabledSurface)
-            .clickable(enabled = action.enabled, role = Role.Button, onClick = action.onClick)
-            .padding(horizontal = CouiDialogDefaults.buttonHorizontalPadding, vertical = 4.dp),
-        contentAlignment = Alignment.Center,
+    val actionColors = action.colors ?: when (action.style) {
+        CouiButtonStyle.Primary -> CouiButtonDefaults.primaryColors(dark)
+        CouiButtonStyle.Secondary -> CouiButtonDefaults.secondaryColors(dark)
+            .copy(content = colors.action, disabledContent = colors.disabledAction)
+        CouiButtonStyle.Transparent -> CouiButtonDefaults.transparentColors(dark)
+            .copy(content = colors.action, disabledContent = colors.disabledAction)
+    }
+    Button(
+        modifier = modifier,
+        onClick = action.onClick,
+        enabled = action.enabled,
+        style = action.style,
+        colors = actionColors,
     ) {
-        CouiText(
-            text = action.text,
-            kind = CouiTextKind.ItemTitle,
-            color = if (action.enabled) actionColors.content else actionColors.disabledContent,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
+        CouiText(text = action.text, kind = CouiTextKind.Button)
     }
 }
 
-/** 次级操作按钮的中性配色：深色表面 #353535、浅色表面 #EBEBEB，禁用态降低对比度。 */
-private fun secondaryActionColors(dark: Boolean) = CouiDialogActionColors(
-    surface = Color(if (dark) 0xFF353535 else 0xFFEBEBEB),
-    content = Color(if (dark) 0xE6FFFFFF else 0xE6000000),
-    disabledSurface = Color(if (dark) 0x1AFFFFFF else 0x14000000),
-    disabledContent = Color(if (dark) 0x28FFFFFF else 0x42000000),
-)
+/** 仅用于独立 Dialog 窗口内的自绘卡片，宿主窗口源不包含卡片本身。 */
+@Composable
+internal fun Modifier.couiDialogPanel(
+    surface: Color,
+    shape: Shape = CouiDialogDefaults.shape,
+): Modifier {
+    val backdrop = rememberCouiWindowBackdrop()
+    if (Build.VERSION.SDK_INT >= 34 && backdrop != null && shape is CouiShape) {
+        val renderer = remember { runCatching { CouiFloatingRenderer.standalone() }.getOrNull() }
+        if (renderer != null) {
+            return couiGlassPanel(backdrop = backdrop, renderer = renderer, shape = shape)
+        }
+    }
+    return clip(shape).background(surface)
+}

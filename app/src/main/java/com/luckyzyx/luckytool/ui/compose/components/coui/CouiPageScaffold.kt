@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -41,19 +42,23 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.layout.Scaffold
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text as CouiText
 import com.itos.coui.text.rememberCouiTextStyle
 import com.itos.coui.theme.CouiTheme
+import com.itos.coui.theme.LocalCouiTextStyle
 import com.itos.coui.topappbar.CouiCollapsingAppBarDefaults
 import com.itos.coui.topappbar.CouiTopAppBarColors
 import com.itos.coui.topappbar.CouiTopAppBarDefaults
 import com.itos.coui.topappbar.CouiTopAppBarScrollBehavior
+import com.itos.coui.topappbar.TopAppBar
 import com.itos.coui.topappbar.TopAppBarSurface
 import com.luckyzyx.luckytool.ui.compose.components.ChromeInsets
 import kotlin.math.roundToInt
@@ -218,31 +223,51 @@ internal fun CouiPageScaffold(
         containerColor = pageColors.background,
         windowInsets = ChromeInsets,
         topBar = {
-            CouiCollapsingTitleBar(
-                // 用 COUI 的语义字体而不是 M3 Text：顶栏只提供 LocalCouiTextStyle，
-                // M3 Text 读不到它，标题会退回 Material 的正文字号。HomeTitle 与顶栏折叠时用来算缩放的基准一致。
-                title = {
-                    CouiText(
-                        text = title,
-                        kind = CouiTextKind.HomeTitle,
-                        color = topBarColors.titleColor,
-                        textAlign = TextAlign.Start,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                navigationIcon = {
-                    if (onBack != null) CouiTopBarBackButton(onClick = onBack)
-                },
-                actions = actions,
-                fraction = logicalFraction.coerceIn(0f, 1f),
-                colors = topBarColors,
-                windowInsets = ChromeInsets.only(
-                    WindowInsetsSides.Top + WindowInsetsSides.Horizontal
-                ),
-                // 搜索条并进顶栏背景面：它和标题同处一块渐变模糊背景，正文滚过时不会从透明带里穿出来
-                search = topBarSearch,
-            )
+            val insets = ChromeInsets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+            val navigation: @Composable () -> Unit = {
+                if (onBack != null) CouiTopBarBackButton(onClick = onBack)
+            }
+            if (!collapseEnabled && topBarSearch == null) {
+                TopAppBar(
+                    title = {
+                        BasicText(
+                            text = title,
+                            style = LocalCouiTextStyle.current,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    navigationIcon = navigation,
+                    actions = actions,
+                    colors = topBarColors,
+                    windowInsets = insets,
+                )
+            } else {
+                CouiCollapsingTitleBar(
+                    title = {
+                        CouiText(
+                            text = title,
+                            kind = CouiTextKind.HomeTitle,
+                            color = topBarColors.titleColor,
+                            textAlign = TextAlign.Start,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    navigationIcon = navigation,
+                    actions = actions,
+                    fraction = logicalFraction.coerceIn(0f, 1f),
+                    collapsedTitleSize = if (onBack == null) {
+                        CouiCollapsingAppBarDefaults.collapsedTitleSize.value.sp
+                    } else {
+                        CouiTopAppBarDefaults.titleTextStyle().fontSize
+                    },
+                    colors = topBarColors,
+                    windowInsets = insets,
+                    // 搜索条并进顶栏背景面：它和标题同处一块渐变模糊背景，正文滚过时不会从透明带里穿出来
+                    search = topBarSearch,
+                )
+            }
         },
         bottomBar = bottomBar,
         floatingActionButton = { floatingActionButton() },
@@ -273,7 +298,7 @@ internal fun CouiPageScaffold(
         }
         // 顶栏高度只能靠帧收敛，切回来后的第一帧里正文若还用展开态的留白，
         // 列表就会先被大标题压住再跳一次；所以先把留白放到交接过来的收起位置。
-        val restoreFraction = restoreCollapsedFraction?.coerceIn(0f, 1f) ?: 0f
+        val restoreFraction = if (collapseEnabled) restoreCollapsedFraction?.coerceIn(0f, 1f) ?: 0f else 0f
         var restoreSettled by remember(restoreFraction) { mutableStateOf(restoreFraction <= 0f) }
         if (!restoreSettled && logicalFraction >= restoreFraction - 0.01f) {
             SideEffect { restoreSettled = true }
@@ -330,6 +355,7 @@ private fun CouiCollapsingTitleBar(
     navigationIcon: @Composable () -> Unit,
     actions: @Composable RowScope.() -> Unit,
     fraction: Float,
+    collapsedTitleSize: TextUnit,
     colors: CouiTopAppBarColors,
     windowInsets: WindowInsets,
     search: (@Composable () -> Unit)? = null,
@@ -339,7 +365,7 @@ private fun CouiCollapsingTitleBar(
     val titleStyle = rememberCouiTextStyle(CouiTextKind.HomeTitle)
     val progress = CouiTitleEasing.transform(fraction.coerceIn(0f, 1f))
     val collapsedScale = with(density) {
-        CouiCollapsingAppBarDefaults.collapsedTitleSize.toPx() / titleStyle.fontSize.toPx()
+        collapsedTitleSize.toPx() / titleStyle.fontSize.toPx()
     }
     val scale = 1f + (collapsedScale - 1f) * progress
     val topExtensionOffset =
@@ -398,9 +424,10 @@ private fun CouiCollapsingTitleBar(
             val action = nodes[1].measure(
                 Constraints(maxWidth = slotWidth - navigation.width, maxHeight = toolbarHeight)
             )
-            val compactStart =
-                (padding + navigation.width + if (navigation.width > 0) gap else 0).toFloat()
-            val compactEnd = padding + action.width + if (action.width > 0) gap else 0
+            val titleIndent = CouiCollapsingAppBarDefaults.titleOnlyStart.toPx()
+            val compactStart = if (navigation.width == 0) titleIndent
+                else (padding + navigation.width + gap).toFloat()
+            val end = if (action.width == 0) titleIndent else (padding + action.width + gap).toFloat()
             val expandedStart = CouiCollapsingAppBarDefaults.titleStart.toPx()
             val curvedTitle = navigation.width > 0
             // 弧线偏移在两端的位置与变化率均为零，保留标题原有的起步和收尾节奏。
@@ -408,7 +435,6 @@ private fun CouiCollapsingTitleBar(
             val arcOffset = if (curvedTitle) 0.8f * arcEnvelope * arcEnvelope else 0f
             val horizontalProgress = progress + arcOffset
             val start = expandedStart + (compactStart - expandedStart) * horizontalProgress
-            val end = compactEnd.toFloat()
             // 用缩放后的可见宽度限制标题，避免收起时覆盖导航或操作按钮。
             val titleWidth = ((width - start - end).coerceAtLeast(0f) / scale).roundToInt()
             val titleNode = nodes[2].measure(

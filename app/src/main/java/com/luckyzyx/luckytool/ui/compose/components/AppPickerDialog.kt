@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,27 +19,41 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
+import com.composables.icons.lucide.R as LucideR
+import com.itos.coui.icon.Icon as CouiIcon
+import com.itos.coui.sheet.BottomSheet
+import com.itos.coui.sheet.CouiSheetButton
+import com.itos.coui.text.CouiTextKind
+import com.itos.coui.text.Text as CouiText
 import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.data.AppInfo
+import com.luckyzyx.luckytool.ui.compose.components.coui.CouiTopBarIconButton
+import com.luckyzyx.luckytool.ui.theme.LocalUiMode
+import com.luckyzyx.luckytool.ui.theme.UiMode
 import com.luckyzyx.luckytool.utils.PackageUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -79,7 +94,7 @@ fun rememberAppIconPainter(icon: Drawable?): Painter? {
  * @param includeSystemApps 初始是否把系统应用纳入列表
  * @param enabledPackages 初始已勾选的包名集合
  */
-private class AppPickerUiState(
+internal class AppPickerUiState(
     includeSystemApps: Boolean,
     enabledPackages: Set<String>,
 ) {
@@ -110,8 +125,7 @@ private class AppPickerUiState(
  *
  * 版式：顶部常驻搜索框（尾部漏斗入口展开内联「排序与筛选」面板）→
  * 「共 N 个应用 · 已选 M」状态行（多选模式带全选/取消全选）→ 分段卡片列表，
- * 底部动作栏由弹窗外壳给。外壳、正文与行都只写一份：外观差异走 [currentDialogStyle]、
- * [currentPrefStyle] 与 AppListItem 一族，本文件不判外观线。
+ * 优化应用入口传入 [sheetVisible]，COUI 用常驻的面板承载同一份列表和选择逻辑。
  *
  * @param title 对话框标题
  * @param multiMode true 为多选并需底部确认，false 为单选点击条目即回传
@@ -126,20 +140,19 @@ fun AppPickerDialog(
     multiMode: Boolean = false,
     showSystemApps: Boolean = false,
     enabledList: Set<String> = emptySet(),
+    sheetVisible: MutableState<Boolean>? = null,
     onDismiss: () -> Unit,
     onConfirm: (List<AppInfo>) -> Unit,
 ) {
     val context = LocalContext.current
-    var loading by remember { mutableStateOf(true) }
-    val apps by produceState<List<AppInfo>>(emptyList()) {
-        value = withContext(Dispatchers.IO) {
-            PackageUtils(context.packageManager).getInstalledAppInfos(0)
-        }
-        loading = false
-    }
+    val sheet = if (LocalUiMode.current == UiMode.Coui) sheetVisible else null
+    if (sheet == null && sheetVisible?.value == false) return
 
-    val state = remember { AppPickerUiState(showSystemApps, enabledList) }
-    val listState = rememberAppListState()
+    var loadedApps by remember { mutableStateOf<List<AppInfo>?>(null) }
+    val apps = loadedApps.orEmpty()
+    val loading = loadedApps == null
+    val state = remember(loadedApps) { AppPickerUiState(showSystemApps, enabledList) }
+    val listState = remember(loadedApps) { AppListState() }
 
     // 排序与搜索都交给列表引擎：预勾选的应用整体在前，两段各自排序
     val filtered = remember(
@@ -154,8 +167,6 @@ fun AppPickerDialog(
         searchAppInfos(sortedAppInfos(pool, enabledList, listState.sortMode, listState.reverse), listState.query)
     }
 
-    val allVisibleSelected = filtered.isNotEmpty() && filtered.all { it.packageName in state.selected }
-
     // 单选模式点击即返回；多选模式切换勾选
     val onSelect: (AppInfo) -> Unit = { app ->
         if (multiMode) state.toggle(app.packageName) else onConfirm(listOf(app))
@@ -169,13 +180,49 @@ fun AppPickerDialog(
         )
         onDismiss()
     }
-    val onSelectAll: () -> Unit = { state.toggleAll(filtered.map { it.packageName }) }
-
     val cancelLabel = stringResource(android.R.string.cancel)
+    val confirmLabel = stringResource(android.R.string.ok)
+    val body: @Composable () -> Unit = {
+        // 面板退场后才释放图标和筛选状态，隐藏时不枚举应用。
+        LaunchedEffect(context) {
+            loadedApps = withContext(Dispatchers.IO) {
+                PackageUtils(context.packageManager).getInstalledAppInfos(0)
+            }
+        }
+        DisposableEffect(Unit) {
+            onDispose { loadedApps = null }
+        }
+        AppPickerBody(
+            state = state,
+            inSheet = sheet != null,
+            listState = listState,
+            multiMode = multiMode,
+            filtered = filtered,
+            loading = loading,
+            onSelect = onSelect,
+        )
+    }
+    if (sheet != null) {
+        BottomSheet(
+            visible = sheet,
+            onDismissRequest = onDismiss,
+            sheetHeight = LocalConfiguration.current.screenHeightDp.dp,
+            scrollableContent = false,
+            nestedScrollEnabled = true,
+            leadingButton = CouiSheetButton(onClick = onDismiss, label = cancelLabel, enabled = !loading),
+            titleContent = { CouiText(text = title, kind = CouiTextKind.SheetTitle) },
+            trailingButton = if (multiMode) {
+                CouiSheetButton(onClick = onConfirmSelected, label = confirmLabel, enabled = !loading)
+            } else null,
+        ) {
+            body()
+        }
+        return
+    }
     // 单选模式点条目即返回，关闭动作落在按钮位，因此取消占确认位
     currentDialogStyle().Alert(
         onDismissRequest = onDismiss,
-        confirmLabel = if (multiMode) stringResource(android.R.string.ok) else cancelLabel,
+        confirmLabel = if (multiMode) confirmLabel else cancelLabel,
         onConfirm = if (multiMode) onConfirmSelected else onDismiss,
         title = title,
         confirmEnabled = !loading,
@@ -186,47 +233,29 @@ fun AppPickerDialog(
         // 正文自带惰性列表滚动，外壳不再套一层滚动
         bodyScrollable = false,
     ) {
-        AppPickerBody(
-            state = state,
-            listState = listState,
-            multiMode = multiMode,
-            filtered = filtered,
-            loading = loading,
-            allVisibleSelected = allVisibleSelected,
-            onSelect = onSelect,
-            onSelectAll = onSelectAll,
-        )
+        body()
     }
 }
 
 /**
- * 对话框正文：搜索头 → 可开合的排序筛选面板 → 状态行 → 分隔 → 列表。
- *
- * 左右留白由弹窗外壳补（正文槽已带 24dp），这里只管纵向间距；列表只约束自身高度上限，
- * 不取权重（外壳正文的高度无界，权重拿不到有效空间）。
+ * 搜索头、筛选项和状态行在面板里随列表滚动，横屏展开筛选后仍能访问应用。
+ * 弹窗正文高度无界，单独限制其中列表的高度。
  *
  * 搜索头用紧凑形态、列表不套卡片（[AppFlatRows]）：弹层里纵向空间紧，卡片底色在浅色预设下
  * 又与弹层底色同色，收成一列无边框的行、行间画细分隔线才看得清也读得顺。
  */
 @Composable
-private fun AppPickerBody(
+internal fun AppPickerBody(
     state: AppPickerUiState,
+    inSheet: Boolean,
     listState: AppListState,
     multiMode: Boolean,
     filtered: List<AppInfo>,
     loading: Boolean,
-    allVisibleSelected: Boolean,
     onSelect: (AppInfo) -> Unit,
-    onSelectAll: () -> Unit,
 ) {
     val scrollState = rememberLazyListState()
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 6.dp, bottom = 16.dp),
-    ) {
-        // 搜索条与排序筛选面板与列表页共用一份：弹层里只是不接横向内缩（外壳已补 24dp）
+    val header: @Composable () -> Unit = {
         AppListHead(
             state = listState,
             enabled = !loading,
@@ -244,51 +273,51 @@ private fun AppPickerBody(
             },
         )
         PickerStatusRow(
+            inSheet = inSheet,
             state = state,
             multiMode = multiMode,
-            visibleCount = filtered.size,
+            filtered = filtered,
             loading = loading,
-            allVisibleSelected = allVisibleSelected,
-            onSelectAll = onSelectAll,
         )
-        currentPrefStyle().Divider(Modifier.padding(top = 6.dp, bottom = 6.dp))
-        when {
-            loading -> PickerPlaceholder {
-                // 不传尺寸：控件内部已固定自身直径，外部再套 size 会互相打架
-                currentPrefStyle().Progress(Modifier)
+    }
+    ScrollAppListToTopOnChange(
+        scrollState,
+        listState.query,
+        listState.sortMode,
+        listState.reverse,
+        state.includeSystem,
+    )
+    Column(
+        Modifier.fillMaxWidth()
+            .padding(horizontal = if (inSheet) 16.dp else 0.dp)
+            .padding(top = 6.dp),
+    ) {
+        AppFlatRows {
+            if (!inSheet) header()
+            val listModifier = if (inSheet) Modifier.weight(1f) else {
+                Modifier.heightIn(max = dialogListMaxHeight(PickerListMaxHeight, chrome = 280.dp))
             }
-
-            filtered.isEmpty() -> PickerPlaceholder {
-                PrefNote(stringResource(R.string.appinfo_no_match))
-            }
-
-            else -> AppFlatRows {
-                ScrollAppListToTopOnChange(
-                    scrollState,
-                    listState.query,
-                    listState.sortMode,
-                    listState.reverse,
-                    state.includeSystem,
-                )
-                LazyColumn(
-                    state = scrollState,
-                    // 正文的高度无界（弹窗外壳不套滚动），列表必须自己给上限，否则惰性列表量到无限高直接抛异常
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = dialogListMaxHeight(PickerListMaxHeight, chrome = 280.dp)),
-                ) {
-                    itemsIndexed(filtered, key = { _, app -> app.packageName }) { index, app ->
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            AppItem(index = index, count = filtered.size) {
-                                AppPickerRow(
-                                    app = app,
-                                    multiMode = multiMode,
-                                    checked = app.packageName in state.selected,
-                                    onSelect = { onSelect(app) },
-                                )
-                            }
-                            // 行没有卡片断句，末行之外用细分隔线收口
-                            if (index < filtered.lastIndex) currentPrefStyle().Divider(Modifier)
+            LazyColumn(
+                state = scrollState,
+                modifier = listModifier.fillMaxWidth(),
+                contentPadding = PaddingValues(bottom = 16.dp),
+                overscrollEffect = currentUiStyle().overscrollEffect(),
+            ) {
+                if (inSheet) item { header() }
+                when {
+                    loading -> item { PickerPlaceholder { currentPrefStyle().Progress(Modifier) } }
+                    filtered.isEmpty() -> item {
+                        PickerPlaceholder { PrefNote(stringResource(R.string.appinfo_no_match)) }
+                    }
+                    else -> itemsIndexed(filtered, key = { _, app -> app.packageName }) { index, app ->
+                        AppPickerRow(
+                            app = app,
+                            multiMode = multiMode,
+                            checked = app.packageName in state.selected,
+                            onSelect = { onSelect(app) },
+                        )
+                        if (index < filtered.lastIndex) {
+                            currentPrefStyle().Divider(Modifier.padding(start = couiDividerStart(AppIconSize)))
                         }
                     }
                 }
@@ -317,11 +346,10 @@ private fun PickerPlaceholder(
 @Composable
 private fun PickerStatusRow(
     state: AppPickerUiState,
+    inSheet: Boolean,
     multiMode: Boolean,
-    visibleCount: Int,
+    filtered: List<AppInfo>,
     loading: Boolean,
-    allVisibleSelected: Boolean,
-    onSelectAll: () -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -332,21 +360,42 @@ private fun PickerStatusRow(
         // 文字占满剩余宽度，全选按钮才贴到行尾
         Box(Modifier.weight(1f)) {
             PrefRowSummary(
-                text = stringResource(R.string.appinfo_app_count, visibleCount) +
+                text = stringResource(R.string.appinfo_app_count, filtered.size) +
                     if (multiMode) " · " + stringResource(R.string.appinfo_selected_count, state.selected.size) else "",
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
         if (multiMode) {
-            currentPrefStyle().TextButton(
-                text = stringResource(
-                    if (allVisibleSelected) R.string.appinfo_deselect_all else R.string.appinfo_select_all
-                ),
-                onClick = onSelectAll,
-                modifier = Modifier,
-                enabled = !loading && visibleCount > 0,
+            val allVisibleSelected = filtered.isNotEmpty() && filtered.all { it.packageName in state.selected }
+            val onSelectAll = { state.toggleAll(filtered.map { it.packageName }) }
+            val description = stringResource(
+                if (allVisibleSelected) R.string.appinfo_deselect_all else R.string.appinfo_select_all,
             )
+            val painter = painterResource(
+                if (allVisibleSelected) LucideR.drawable.lucide_ic_list_x else LucideR.drawable.lucide_ic_list_checks,
+            )
+            val enabled = !loading && filtered.isNotEmpty()
+            if (inSheet) {
+                // BottomSheet 已提供不含内容的面板底图，按钮直接取样并避免二次染色。
+                CouiTopBarIconButton(
+                    onClick = onSelectAll,
+                    enabled = enabled,
+                    themeTint = Color.Transparent,
+                ) {
+                    CouiIcon(painter = painter, contentDescription = description, modifier = Modifier.size(24.dp))
+                }
+            } else {
+                currentPrefStyle().IconButton(
+                    onClick = onSelectAll,
+                    contentDescription = description,
+                    modifier = Modifier,
+                    enabled = enabled,
+                    icon = null,
+                    painter = painter,
+                    danger = false,
+                )
+            }
         }
     }
 }

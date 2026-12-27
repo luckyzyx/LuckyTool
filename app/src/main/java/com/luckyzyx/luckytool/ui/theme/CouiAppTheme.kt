@@ -1,11 +1,16 @@
 package com.luckyzyx.luckytool.ui.theme
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import com.itos.coui.effect.LocalCouiContourGlowEnabled
+import com.itos.coui.menu.ProvideCouiMenuBackdrop
 import com.itos.coui.theme.CouiTheme
 import com.itos.coui.theme.LocalCouiDarkTheme
 
@@ -54,15 +59,20 @@ fun CouiAppTheme(
         ) {
             // 独立的顶栏操作和弹层也需要正确的深色前景色。
             CompositionLocalProvider(LocalContentColor provides materialScheme.onSurface) {
-                if (nativeColors != null) {
-                    CouiTheme(
-                        darkTheme = darkTheme,
-                        colorScheme = nativeColors,
-                        materialTint = nativeColors.card,
-                        content = content,
-                    )
-                } else {
-                    CompositionLocalProvider(LocalCouiDarkTheme provides darkTheme, content = content)
+                // 菜单、弹窗和面板需要含栏位的窗口源，Scaffold 的正文源只留给同窗口的栏位。
+                ProvideCouiMenuBackdrop { windowSource ->
+                    Box(Modifier.fillMaxSize().then(windowSource).background(materialScheme.background)) {
+                        if (nativeColors != null) {
+                            CouiTheme(
+                                darkTheme = darkTheme,
+                                colorScheme = nativeColors,
+                                materialTint = nativeColors.card,
+                                content = content,
+                            )
+                        } else {
+                            CompositionLocalProvider(LocalCouiDarkTheme provides darkTheme, content = content)
+                        }
+                    }
                 }
             }
         }

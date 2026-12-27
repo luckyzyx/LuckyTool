@@ -24,6 +24,7 @@ import androidx.core.view.WindowCompat
 import com.luckyzyx.luckytool.ui.shell.LocalEnableBlur
 import com.luckyzyx.luckytool.ui.shell.LocalEnableFloatingBottomBar
 import com.luckyzyx.luckytool.ui.shell.LocalFloatingBottomBarStyle
+import com.luckyzyx.luckytool.ui.shell.LocalShowBottomBarLabels
 import com.luckyzyx.luckytool.ui.shell.LocalCategoryBadgeColors
 import com.luckyzyx.luckytool.ui.shell.LocalEnableNavigationBadge
 import com.luckyzyx.luckytool.ui.shell.PageScaleDefault
@@ -189,6 +190,7 @@ fun AppTheme(content: @Composable () -> Unit) {
         LocalEnableBlur provides shellSettings.enableBlur,
         LocalEnableFloatingBottomBar provides shellSettings.enableFloatingBottomBar,
         LocalFloatingBottomBarStyle provides shellSettings.floatingBottomBarStyle,
+        LocalShowBottomBarLabels provides shellSettings.showBottomBarLabels,
         // 多彩分类徽标只属于 COUI 线：Material 线始终是主题色的单色徽标，偏好只在 COUI 线生效
         LocalCategoryBadgeColors provides
             (uiMode == UiMode.Coui && shellSettings.categoryBadgeColors),

@@ -68,6 +68,7 @@ object FingerPrintRelatedPage {
                     key = "replace_fingerprint_icon_path",
                     title = pathTitle,
                     summary = pathSummary,
+                    hasLeading = true,
                 ) {
                     // 裁剪结果通过缓存文件 uri 回传，成功后把真实路径写回偏好供 SystemUI 读取
                     val launcher = rememberLauncherForActivityResult(CropImageContract()) {

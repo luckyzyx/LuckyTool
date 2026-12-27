@@ -50,6 +50,7 @@ import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.ui.compose.components.material.LocalShellBottomInset
 import com.luckyzyx.luckytool.ui.compose.components.AppItem
 import com.luckyzyx.luckytool.ui.compose.components.AppListItem
+import com.luckyzyx.luckytool.ui.compose.components.AppRowIconSize
 import com.luckyzyx.luckytool.ui.compose.components.PrefRowChevron
 import com.luckyzyx.luckytool.ui.compose.components.PrefRowSummary
 import com.luckyzyx.luckytool.ui.compose.components.PrefRowTitle
@@ -122,10 +123,10 @@ internal fun FunctionList(
             contentType = { _, _ -> "function" },
         ) { index, row ->
             val onClick = { onOpenPage(row.pageKey, row.title) }
-            AppItem(index = index, count = rows.size) {
+            AppItem(index, rows.size, leadingIconSize = AppRowIconSize) {
                 AppListItem(
                     onClick = onClick,
-                    iconSize = 48.dp,
+                    iconSize = AppRowIconSize,
                     // 行内标题/说明/箭头按外观线取各自的字体与配色，行容器仍由 AppListItem 决定
                     headlineContent = { PrefRowTitle(row.title, maxLines = 1) },
                     supportingContent = row.summary?.let { summary ->
@@ -142,7 +143,7 @@ internal fun FunctionList(
 /** 行首图标：分类页画分类徽标，应用页画该 App 图标。 */
 @Composable
 private fun FunctionRowIcon(row: FunctionRow) {
-    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(AppRowIconSize), contentAlignment = Alignment.Center) {
         val packName = row.packName
         if (packName == null) {
             CategoryBadgeIcon(categoryBadges[row.pageKey])

@@ -132,6 +132,7 @@ class HomeDashboardTest {
             h.ui.clickText("收起详细信息")
             h.ui.advance()
             h.scrollTo("支持开发")
+            assertNotNull(h.ui.textNode("忆清鸣 · luckyzyx · ItosEO"))
             h.ui.clickText("支持开发")
             h.longClick("支持开发")
             assertEquals(1, h.donate)
@@ -165,6 +166,7 @@ class HomeDashboardTest {
                 assertTrue(bounds.left >= 0 && bounds.right <= 720)
                 h.ui.snapshot("home-${mode.name.lowercase()}-large-rtl")
                 h.scrollTo("支持开发")
+                assertFalse(h.layout("忆清鸣 · luckyzyx · ItosEO").hasVisualOverflow)
                 h.ui.clickText("支持开发")
                 assertEquals(1, h.donate)
             }

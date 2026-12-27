@@ -6,6 +6,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.requiredWidth
@@ -104,6 +106,7 @@ import com.luckyzyx.luckytool.ui.shell.LocalEnableBlur
 import com.luckyzyx.luckytool.ui.shell.LocalEnableFloatingBottomBar
 import com.luckyzyx.luckytool.ui.shell.LocalEnableNavigationBadge
 import com.luckyzyx.luckytool.ui.shell.LocalFloatingBottomBarStyle
+import com.luckyzyx.luckytool.ui.shell.LocalShowBottomBarLabels
 import com.luckyzyx.luckytool.ui.shell.ShellBadgeState
 import top.yukonga.miuix.kmp.blur.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -858,6 +861,7 @@ private fun CouiTabsBar(
                 },
                 selectedIndex = selectedIndex,
                 dark = CouiTheme.isDark,
+                showLabels = LocalShowBottomBarLabels.current,
                 onSelection = onSelect,
             )
         }
@@ -880,6 +884,7 @@ private fun CouiFlatTabsBar(
     onSelect: (Int) -> Unit,
     showUpdateBadge: Boolean,
 ) {
+    val showLabels = LocalShowBottomBarLabels.current
     val dark = CouiTheme.isDark
     val colors = CouiTheme.colorScheme
     Row(
@@ -898,6 +903,7 @@ private fun CouiFlatTabsBar(
             Column(
                 modifier = Modifier
                     .weight(1f)
+                    .fillMaxHeight()
                     .clip(CouiCapsuleShape)
                     .couiNavigationFeedback(dark, interactionSource)
                     .selectable(
@@ -909,12 +915,13 @@ private fun CouiFlatTabsBar(
                     )
                     .padding(vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
             ) {
                 val tabIcon: @Composable () -> Unit = {
                     CouiIcon(
                         imageVector = tab.icon(selected),
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp),
+                        contentDescription = if (showLabels) null else stringResource(tab.labelRes),
+                        modifier = Modifier.size(if (showLabels) 24.dp else 26.dp),
                         tint = tint,
                     )
                 }
@@ -924,15 +931,17 @@ private fun CouiFlatTabsBar(
                 } else {
                     tabIcon()
                 }
-                Spacer(Modifier.height(2.dp))
-                CouiText(
-                    text = stringResource(tab.labelRes),
-                    kind = CouiTextKind.GroupFooter,
-                    color = tint,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                if (showLabels) {
+                    Spacer(Modifier.height(2.dp))
+                    CouiText(
+                        text = stringResource(tab.labelRes),
+                        kind = CouiTextKind.GroupFooter,
+                        color = tint,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }

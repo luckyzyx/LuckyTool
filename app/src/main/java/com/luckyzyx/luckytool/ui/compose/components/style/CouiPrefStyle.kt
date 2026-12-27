@@ -524,6 +524,7 @@ internal object CouiPrefStyle : PrefStyle {
         closeLabel: String?,
         doneLabel: String?,
         fullScreen: Boolean,
+        showDragHandle: Boolean,
         content: @Composable ColumnScope.() -> Unit,
     ) {
         val dismiss = { visible.value = false }
@@ -536,7 +537,8 @@ internal object CouiPrefStyle : PrefStyle {
             },
             // 全屏时不再由面板替正文滚：正文拿整块高度自己滚，否则外层无界高度下正文撑不开
             scrollableContent = !fullScreen,
-            showDragHandle = true,
+            nestedScrollEnabled = fullScreen,
+            showDragHandle = showDragHandle,
             leadingButton = closeLabel?.let { CouiSheetButton(label = it, onClick = dismiss) },
             titleContent = { CouiText(text = title, kind = CouiTextKind.SheetTitle) },
             trailingButton = doneLabel?.let { CouiSheetButton(label = it, onClick = dismiss) },

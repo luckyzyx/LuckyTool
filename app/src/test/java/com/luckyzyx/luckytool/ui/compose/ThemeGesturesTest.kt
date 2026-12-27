@@ -13,6 +13,7 @@ import com.luckyzyx.luckytool.ui.compose.pages.ThemeScreen
 import com.luckyzyx.luckytool.ui.shell.FloatingBottomBarStyle
 import com.luckyzyx.luckytool.ui.shell.LocalFloatingBottomBarStyle
 import com.luckyzyx.luckytool.ui.shell.LocalEnableBlur
+import com.luckyzyx.luckytool.ui.shell.LocalShowBottomBarLabels
 import com.luckyzyx.luckytool.ui.shell.ShellSettingsController
 import com.luckyzyx.luckytool.ui.theme.ColorMode
 import com.luckyzyx.luckytool.ui.theme.AppTheme
@@ -134,6 +135,38 @@ class ThemeGesturesTest {
         }
     }
 
+    @Test
+    fun `bottom labels default on and change independently of category colors across recreation`() {
+        val saved: Bundle
+        ThemeHost(UiMode.Coui, ColorMode.LIGHT).use { h ->
+            h.scrollTo("显示底栏标签")
+            val colors = requireNotNull(h.ui.textNode("多彩分类图标")).boundsInRoot
+            val labels = requireNotNull(h.ui.textNode("显示底栏标签")).boundsInRoot
+            assertTrue(colors.bottom < labels.top)
+            assertEquals(colors.left, labels.left, 0.5f)
+            assertTrue(h.showLabels)
+            h.ui.clickText("显示底栏标签")
+            h.ui.advance()
+            assertFalse(h.showLabels)
+            val settings = ShellSettingsController.get(h.ui.activity)
+            assertFalse(settings.showBottomBarLabels)
+            assertTrue(settings.categoryBadgeColors)
+            h.ui.snapshot("theme-labels-off")
+            saved = h.ui.saveAndClose()
+        }
+        ThemeHost(UiMode.Coui, ColorMode.DARK, saved).use { h ->
+            assertFalse(h.showLabels)
+            h.scrollTo("显示底栏标签")
+            h.ui.clickText("显示底栏标签")
+            h.ui.advance()
+            assertTrue(h.showLabels)
+        }
+        ThemeHost(UiMode.Material, ColorMode.LIGHT).use { h ->
+            h.scrollTo("悬浮底栏")
+            assertNull(h.ui.textNode("显示底栏标签"))
+        }
+    }
+
     private class ThemeHost(
         mode: UiMode,
         color: ColorMode,
@@ -145,6 +178,7 @@ class ThemeGesturesTest {
         lateinit var appliedDensity: Density
         var floatingStyle = FloatingBottomBarStyle.Classic
         var blur = false
+        var showLabels = false
 
         init {
             if (saved == null) {
@@ -160,10 +194,12 @@ class ThemeGesturesTest {
                         val density = LocalDensity.current
                         val style = LocalFloatingBottomBarStyle.current
                         val blurEnabled = LocalEnableBlur.current
+                        val labels = LocalShowBottomBarLabels.current
                         SideEffect {
                             appliedDensity = density
                             floatingStyle = style
                             blur = blurEnabled
+                            showLabels = labels
                         }
                         androidx.compose.material3.Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0)) {
                             ThemeScreen(onBack = {})

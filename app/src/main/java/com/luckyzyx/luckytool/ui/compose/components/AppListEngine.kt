@@ -230,7 +230,7 @@ internal fun AppListRows(
         verticalArrangement = Arrangement.spacedBy(currentUiStyle().listRowSpacing),
     ) {
         itemsIndexed(infos, key = { _, info -> info.packageName }) { index, info ->
-            AppItem(index = index, count = infos.size) { row(index, info) }
+            AppItem(index, infos.size, leadingIconSize = AppRowIconSize) { row(index, info) }
         }
     }
 }

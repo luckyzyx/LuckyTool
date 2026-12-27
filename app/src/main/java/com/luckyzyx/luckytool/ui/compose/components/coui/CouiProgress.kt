@@ -174,8 +174,7 @@ internal fun CouiProgressDialog(
             modifier = modifier
                 .padding(horizontal = CouiDialogDefaults.horizontalMargin)
                 .width(ProgressDialogMaxWidth)
-                .clip(CouiDialogDefaults.shape)
-                .background(colors.surface)
+                .couiDialogPanel(colors.surface)
                 .padding(
                     start = CouiDialogDefaults.contentPadding,
                     end = CouiDialogDefaults.contentPadding,

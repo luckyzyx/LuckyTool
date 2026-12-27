@@ -25,12 +25,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.itos.coui.icon.Icon as CouiIcon
 import com.itos.coui.icons.CouiIcons
 import com.itos.coui.menu.CouiMenuItem
-import com.itos.coui.menu.couiMenuAnchor
-import com.itos.coui.menu.rememberCouiMenuAnchor
 import com.itos.coui.theme.CouiTheme
 import com.luckyzyx.luckytool.ui.compose.components.coui.CouiTopBarIconButton
 import com.luckyzyx.luckytool.ui.theme.LocalUiMode
@@ -42,8 +41,7 @@ import com.itos.coui.menu.Menu as CouiMenu
  *
  * 调用点不再自己写 material3 的 IconButton/DropdownMenu，两条外观线都经本文件下发：
  * material3 [IconButton]（48dp 触摸区）+ Expressive [DropdownMenuPopup]。
- * COUI 线用无填充色的圆形点击面 + COUI 的按压高光，溢出菜单直接用 COUI 的菜单组件
- * （见 [CouiTopBarOverflowMenu]）。
+ * COUI 线使用库的顶栏材质按钮与固定定位菜单（见 [CouiTopBarOverflowMenu]）。
  */
 
 /**
@@ -215,9 +213,7 @@ internal fun CouiTopBarActionButton(
 /**
  * COUI 线弹出菜单：动作键 + COUI 菜单弹层 [CouiMenu]。
  *
- * 弹层的材质、位置、分组线、条目按下效果都由 COUI 菜单自己负责，本组件只把锚点挂在动作键上，
- * 并在条目点击后收起弹层。[TopBarOverflowItem.dividerBefore] 直接映射到 COUI 菜单项的
- * dividerBefore，分组线由库绘制。
+ * 顶栏菜单以单个按钮的边界定位，不随手指触点移动。
  */
 @Composable
 internal fun CouiTopBarOverflowMenu(
@@ -226,17 +222,15 @@ internal fun CouiTopBarOverflowMenu(
     painter: Painter,
     modifier: Modifier = Modifier,
 ) {
-    val anchor = rememberCouiMenuAnchor()
     var expanded by remember { mutableStateOf(false) }
     val menuItems = items.mapIndexed { index, item ->
         CouiMenuItem(value = index, text = item.label, dividerBefore = item.dividerBefore)
     }
     Box(modifier = modifier) {
         CouiTopBarActionButton(
-            onClick = { anchor.open { expanded = true } },
+            onClick = { expanded = true },
             contentDescription = contentDescription,
             painter = painter,
-            modifier = Modifier.couiMenuAnchor(anchor),
         )
         CouiMenu(
             expanded = expanded,
@@ -247,7 +241,7 @@ internal fun CouiTopBarOverflowMenu(
                 // 菜单项 value 存的是索引：按索引查回当前条目，越界时静默忽略
                 items.getOrNull(item.value)?.onClick?.invoke()
             },
-            anchor = anchor,
+            offset = DpOffset(0.dp, 4.dp),
         )
     }
 }

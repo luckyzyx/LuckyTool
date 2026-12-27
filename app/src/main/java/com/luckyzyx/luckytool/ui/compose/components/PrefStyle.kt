@@ -250,8 +250,8 @@ internal interface PrefStyle {
      * 底部面板。
      *
      * [visible] 常驻传入：material 线只在可见时组合，COUI 线始终组合、显隐交给面板自身。
-     * 标题进顶栏；[closeLabel] / [doneLabel] 只是 COUI 顶栏的左右按钮（都只收起面板），
-     * material 线靠遮罩与返回键关闭，两个标签用不上。
+     * COUI 使用 [closeLabel] 和 [doneLabel] 控制左右操作。[showDragHandle] 为 false 时，
+     * Material 用 [closeLabel] 为关闭按钮提供读屏描述。隐藏拖拽条不禁用下拉关闭。
      *
      * [fullScreen] 为 true 时面板占满可用高度、打开即整块展开，正文吃满剩余高度并自己滚动；
      * 默认 false 按内容收口（COUI 固定半屏），适合排序、筛选这类短表单。
@@ -265,6 +265,7 @@ internal interface PrefStyle {
         closeLabel: String?,
         doneLabel: String?,
         fullScreen: Boolean = false,
+        showDragHandle: Boolean = true,
         content: @Composable ColumnScope.() -> Unit,
     )
 }

@@ -23,15 +23,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AdminPanelSettings
+import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DisplaySettings
-import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Feedback
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Route
-import androidx.compose.material.icons.rounded.SaveAlt
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.SystemUpdateAlt
@@ -53,17 +51,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.itos.coui.dialog.CouiDialogAction
 import com.itos.coui.dialog.CouiDialogActionStyle
 import com.itos.coui.dialog.CouiDialogDefaults
-import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.theme.CouiTheme
 import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.ui.activity.MainActivity
@@ -71,7 +70,6 @@ import com.luckyzyx.luckytool.ui.compose.components.ActionListDialog
 import com.luckyzyx.luckytool.ui.compose.components.ChoiceItem
 import com.luckyzyx.luckytool.ui.compose.components.ConfirmDialog
 import com.luckyzyx.luckytool.ui.compose.components.DataResultDialog
-import com.luckyzyx.luckytool.ui.compose.components.LocalCouiPrefDividerStart
 import com.luckyzyx.luckytool.ui.compose.components.LocalPageTopInset
 import com.luckyzyx.luckytool.ui.compose.components.PageScaffold
 import com.luckyzyx.luckytool.ui.compose.components.PageScreen
@@ -282,9 +280,6 @@ fun SettingPage(activity: MainActivity, onOpenTheme: () -> Unit = {}) {
             val appPermissionSummary = stringResource(R.string.app_permission_summary)
             CompositionLocalProvider(
                 LocalPageTopInset provides topInset,
-                // 设置行都使用 Item 默认图标槽，分隔线从标题处开始。
-                LocalCouiPrefDividerStart provides
-                    (CouiPageDefaults.rowPadding + CouiPageDefaults.iconSize + CouiPageDefaults.iconSpacing),
             ) {
                 PageScreen(
                     state = settings,
@@ -480,12 +475,12 @@ fun SettingPage(activity: MainActivity, onOpenTheme: () -> Unit = {}) {
                 group {
                     click(
                         title = backupDataTitle,
-                        leading = { PrefIcon(Icons.Rounded.SaveAlt, couiIcon = R.drawable.item_archive_arrow_down_filled) },
+                        leading = { PrefIcon(ImageVector.vectorResource(R.drawable.item_database_arrow_down_filled)) },
                         onClick = { showBackupDialog = true },
                     )
                     click(
                         title = restoreDataTitle,
-                        leading = { PrefIcon(Icons.Rounded.Restore, couiIcon = R.drawable.item_archive_arrow_up_filled) },
+                        leading = { PrefIcon(ImageVector.vectorResource(R.drawable.item_database_backup_filled)) },
                         onClick = {
                             FileUtils.checkDownloadDir(context, "LuckyTool").apply {
                                 if (isFile) delete()
@@ -507,7 +502,7 @@ fun SettingPage(activity: MainActivity, onOpenTheme: () -> Unit = {}) {
                     click(
                         title = donateTitle,
                         summary = donateSummary,
-                        leading = { PrefIcon(Icons.Rounded.FavoriteBorder, couiIcon = R.drawable.item_heart_filled) },
+                        leading = { PrefIcon(Icons.Rounded.CardGiftcard, couiIcon = R.drawable.home_gift_duofill) },
                         onClick = { showDonateList = true },
                     )
                     click(

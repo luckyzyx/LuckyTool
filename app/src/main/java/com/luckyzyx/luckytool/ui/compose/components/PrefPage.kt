@@ -107,8 +107,9 @@ import kotlin.time.Duration.Companion.milliseconds
  */
 internal val LocalPageTopInset = compositionLocalOf { 0.dp }
 
-/** 分隔线默认对齐无图标的行标题。整页都有前导图标时，由页面提供标题的起始缩进。 */
-internal val LocalCouiPrefDividerStart = compositionLocalOf { CouiPageDefaults.rowPadding }
+/** 分隔线与标题对齐，用图标槽的宽度计算，槽内图形的缩放不影响起点。 */
+internal fun couiDividerStart(iconSize: Dp? = null): Dp =
+    CouiPageDefaults.rowPadding + if (iconSize == null) 0.dp else iconSize + CouiPageDefaults.iconSpacing
 
 /**
  * 页面列表的 [LazyListState]（[PageScreen] 里那个 LazyColumn 的状态）。
@@ -175,6 +176,7 @@ internal class PrefEntry(
     val indexSummary: String?,
     val pageTarget: String?,
     val groupable: Boolean,
+    val hasLeading: Boolean = false,
     /** 自身永不进卡片：页面级整页内容、组内不参与卡片体的 body，按顺序裸渲染 */
     val raw: Boolean,
     /** [PrefPageBuilder.custom] 的任意内容槽：组内当普通行，组外裸渲染 */
@@ -276,6 +278,7 @@ internal fun CouiCard(
 internal class PrefCardRow(
     val key: Any? = null,
     val visible: Boolean = true,
+    val hasLeading: Boolean = false,
     val background: Color? = null,
     val content: @Composable () -> Unit,
 )
@@ -291,10 +294,15 @@ internal class PrefCardRow(
 internal fun CouiRowsColumn(rows: List<PrefCardRow>) {
     val visibleCount = rows.count { it.visible }
     var visibleIndex = 0
+    var previousHasLeading = false
     rows.forEachIndexed { rawIndex, row ->
         val hasDivider = visibleIndex > 0
+        val skipIcon = previousHasLeading || row.hasLeading
         val edge = couiRowEdge(visibleIndex, visibleCount)
-        if (row.visible) visibleIndex++
+        if (row.visible) {
+            visibleIndex++
+            previousHasLeading = row.hasLeading
+        }
         key(row.key ?: rawIndex) {
             AnimatedVisibility(
                 visible = row.visible,
@@ -302,7 +310,9 @@ internal fun CouiRowsColumn(rows: List<PrefCardRow>) {
                 exit = fadeOut() + shrinkVertically(),
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    if (hasDivider) CouiDivider(startIndent = LocalCouiPrefDividerStart.current)
+                    if (hasDivider) {
+                        CouiDivider(startIndent = couiDividerStart(if (skipIcon) CouiPageDefaults.iconSize else null))
+                    }
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -550,6 +560,7 @@ class PrefPageBuilder internal constructor(
         indexSummary: String?,
         pageTarget: String? = null,
         groupable: Boolean = true,
+        hasLeading: Boolean = false,
         raw: Boolean = false,
         custom: Boolean = false,
         groupBreak: Boolean = false,
@@ -570,6 +581,7 @@ class PrefPageBuilder internal constructor(
             indexSummary = indexSummary,
             pageTarget = pageTarget,
             groupable = groupable,
+            hasLeading = hasLeading,
             raw = raw,
             custom = custom,
             groupBreak = groupBreak,
@@ -745,7 +757,7 @@ class PrefPageBuilder internal constructor(
         beforeApply: ((Boolean, (Boolean) -> Unit) -> Unit)? = null,
         visible: Boolean = true,
         onChange: ((Boolean) -> Unit)? = null,
-    ) = emit(key, key, title, summary, visible = visible) { slot ->
+    ) = emit(key, key, title, summary, hasLeading = leading != null, visible = visible) { slot ->
         val checked by state.booleanFlow(key, default).collectAsStateWithLifecycle()
         fun apply(newValue: Boolean) {
             state.set(key, newValue)
@@ -787,7 +799,7 @@ class PrefPageBuilder internal constructor(
         itemKey: String? = null,
         visible: Boolean = true,
         onChange: (Boolean) -> Unit,
-    ) = emit(itemKey, null, title, summary, visible = visible) { slot ->
+    ) = emit(itemKey, null, title, summary, hasLeading = leading != null, visible = visible) { slot ->
         PrefRowInset {
             PrefSwitchRow(
                 title = title,
@@ -812,7 +824,7 @@ class PrefPageBuilder internal constructor(
         leading: (@Composable () -> Unit)? = null,
         visible: Boolean = true,
         onChange: ((Boolean) -> Unit)? = null,
-    ) = emit(key, key, title, summary, visible = visible) { slot ->
+    ) = emit(key, key, title, summary, hasLeading = leading != null, visible = visible) { slot ->
         val checked by state.booleanFlow(key, default).collectAsStateWithLifecycle()
         PrefRowInset {
             PrefCheckRow(
@@ -850,7 +862,7 @@ class PrefPageBuilder internal constructor(
     ) {
         entries.forEachIndexed { index, label ->
             val entryValue = entryValues.getOrNull(index) ?: return@forEachIndexed
-            emit("${key}#$entryValue", null, label, null, visible = visible) { slot ->
+            emit("${key}#$entryValue", null, label, null, hasLeading = true, visible = visible) { slot ->
                 val current by state.stringFlow(key, default).collectAsStateWithLifecycle()
                 PrefRowInset {
                     PrefSelectRow(
@@ -885,7 +897,7 @@ class PrefPageBuilder internal constructor(
         notify: Boolean = false,
         visible: Boolean = true,
         onChange: ((String) -> Unit)? = null,
-    ) = emit(key, key, title, summary, visible = visible) { slot ->
+    ) = emit(key, key, title, summary, hasLeading = leading != null, visible = visible) { slot ->
         val current by state.stringFlow(key, default).collectAsStateWithLifecycle()
         val currentLabel = entries.getOrNull(entryValues.indexOf(current)) ?: current
         val shownSummary = summary?.replace("%s", currentLabel)
@@ -1106,7 +1118,7 @@ class PrefPageBuilder internal constructor(
         visible: Boolean = true,
         onLongClick: (() -> Unit)? = null,
         onClick: (() -> Unit)? = null,
-    ) = emit(itemKey, null, title, summary, animate = animate, visible = visible) { slot ->
+    ) = emit(itemKey, null, title, summary, hasLeading = leading != null, animate = animate, visible = visible) { slot ->
         PrefRowInset {
             PrefRow(
                 title = title,
@@ -1143,10 +1155,12 @@ class PrefPageBuilder internal constructor(
         summary: String? = null,
         raw: Boolean = false,
         visible: Boolean = true,
+        hasLeading: Boolean = false,
         content: @Composable PrefPageBuilder.(slot: Int) -> Unit,
     ) = emit(
         key, key, title, summary,
         groupable = !raw,
+        hasLeading = hasLeading,
         raw = raw,
         custom = true,
         visible = visible,
@@ -1271,6 +1285,7 @@ fun PageScreen(
                                     PrefCardRow(
                                         key = entry.itemKey,
                                         visible = entry.visible,
+                                        hasLeading = entry.hasLeading,
                                         background = if (highlighted == entry.slot) overlay else null,
                                     ) { entry.render(entry.slot) }
                                 },

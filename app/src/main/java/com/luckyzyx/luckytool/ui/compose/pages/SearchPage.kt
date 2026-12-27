@@ -46,6 +46,7 @@ import com.luckyzyx.luckytool.ui.compose.components.PrefRowChevron
 import com.luckyzyx.luckytool.ui.compose.components.currentPrefStyle
 import com.luckyzyx.luckytool.ui.compose.components.PageScreen
 import com.luckyzyx.luckytool.ui.compose.components.material.MaterialTextField
+import com.luckyzyx.luckytool.ui.compose.components.pageInset
 import com.luckyzyx.luckytool.ui.compose.PageRegistry
 import com.luckyzyx.luckytool.ui.theme.LocalUiMode
 import com.luckyzyx.luckytool.ui.theme.UiMode
@@ -194,8 +195,6 @@ fun SearchPage(isCurrentPage: Boolean, onOpen: (PageRoute) -> Unit) {
             // 行参数在非 Composable 的构建 lambda 内求值（那里没有 Composer），字符串先在这里取一次
             val searchIndexLoadingText = stringResource(R.string.search_index_loading)
             val searchNoResultsText = stringResource(R.string.search_no_results)
-            val historyTitleText = stringResource(R.string.search_history)
-            val historyClearText = stringResource(R.string.search_history_clear)
             CompositionLocalProvider(LocalPageTopInset provides topInset) {
                 PageScreen(state = settings, modifier = scopeModifier) {
                 // 搜索框不套分组卡片：搜索条直接铺在页面上（coui demo 的 SearchBar 也是裸放），
@@ -261,34 +260,22 @@ fun SearchPage(isCurrentPage: Boolean, onOpen: (PageRoute) -> Unit) {
                     )
                 }
                 if (queryNow.isBlank()) {
-                    // 空查询时给最近搜索历史留出入口：点一条即填入，右侧按钮只删这一条
                     if (historyNow.isNotEmpty()) {
-                        // 分类标题裸渲染在分组之上，不套卡片
-                        group(title = historyTitleText) {
-                            historyNow.forEach { term ->
-                                click(
-                                    title = term,
-                                    trailing = {
-                                        // 删除键的形态与配色由外观线给，图标语义由按钮统一声明
-                                        currentPrefStyle().IconButton(
-                                            onClick = {
-                                                history = history.filterNot { it == term }
-                                                writeSearchHistory(context, history)
-                                            },
-                                            contentDescription = stringResource(R.string.clear),
-                                            modifier = Modifier,
-                                            enabled = true,
-                                            icon = null,
-                                            painter = painterResource(R.drawable.ic_baseline_close_24),
-                                            danger = false,
-                                        )
-                                    },
-                                    onClick = { query = term },
-                                )
-                            }
-                            click(
-                                title = historyClearText,
-                                onClick = {
+                        custom(key = "search_history", raw = true) {
+                            val focusManager = LocalFocusManager.current
+                            SearchHistory(
+                                modifier = Modifier.pageInset().padding(top = 12.dp),
+                                keywords = historyNow,
+                                onSelect = { term ->
+                                    query = term
+                                    focusManager.clearFocus()
+                                    keyboardController?.hide()
+                                },
+                                onRemove = { term ->
+                                    history = history.filterNot { it == term }
+                                    writeSearchHistory(context, history)
+                                },
+                                onClear = {
                                     history = emptyList()
                                     writeSearchHistory(context, history)
                                 },

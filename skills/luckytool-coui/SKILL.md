@@ -1,6 +1,6 @@
 ---
 name: luckytool-coui
-description: "LuckyTool 接入 COUI-Kit 的约定：JitPack 渠道与版本、主题接线（进程级 M3 适配与局部 COUI 预设）、界面缩放和列表尺寸、SDK 门槛、背景源、浮层规则、已知红测基线。修改 COUI 相关代码或升级依赖前加载。"
+description: "LuckyTool 接入 COUI-Kit 的约定：JitPack 渠道与版本、主题接线（进程级 M3 适配与局部 COUI 预设）、界面缩放和列表尺寸、SDK 门槛、背景源、浮层规则、Robolectric 渲染验证。修改 COUI 相关代码或升级依赖前加载。"
 ---
 
 > 同步：本文件与 DSH 本地技能 `luckytool-coui`（$DSH_HOME/skills/luckytool-coui/SKILL.md）双份保存，改动须同时更新两份。
@@ -11,7 +11,7 @@ description: "LuckyTool 接入 COUI-Kit 的约定：JitPack 渠道与版本、�
 
 ## 依赖渠道与版本（硬事实）
 - 坐标走 JitPack：`com.github.itoseo.coui-kit`（coui / coui-material3 / coui-icons 三件套同版本）。
-- 当前版本：`gradle/libs.versions.toml` 中 `coui = "17.0.1"`。
+- 当前版本：`gradle/libs.versions.toml` 中 `coui = "17.0.3-alpha2"`。底栏标签依赖 17.0.2 的 `showLabels`，搜索历史使用 17.0.3-alpha1 新增的 `Chip`。
 - 按 [COUI-Kit 发布规则](https://github.com/ItosEO/COUI-Kit#readme)，版本号前两位跟随 ColorOS 基线，第三位表示该基线下的正式版序号。三个模块同版本发布，正式版同时发布到 Maven Central（`io.github.itoseo`）和 JitPack。
 - 预览版使用下一正式版的 `-alphaN` 后缀（如 `17.0.1-alpha1`），仅发布到 JitPack。LuckyTool 的正式版和预览版依赖均使用 [JitPack 坐标](https://github.com/ItosEO/COUI-Kit/blob/main/docs/guide/getting-started.md#jitpack)。
 - 升级流程：先查 JitPack 构建状态与 GitHub tag diff（Release 未必有，以 tag 为准），再改 toml，然后一次 gradle 跑完验证（见「构建与红测」）。
@@ -37,9 +37,11 @@ description: "LuckyTool 接入 COUI-Kit 的约定：JitPack 渠道与版本、�
 
 ## 界面缩放与列表尺寸
 - `page_scale` 缺省为 1。主题页和外壳共用 `ShellSettingsController` 的读取结果。显示为 100% 时原样使用系统 `LocalDensity`，其他值只缩放一次并保留系统字体缩放。
-- 优先用 `CouiPageDefaults` 和 `Item` 默认尺寸。带图标的设置行将分隔线起点与文字对齐，缩进为 `rowPadding + iconSize + iconSpacing`。
+- 一级页折叠后，无返回键的标题起点取 `CouiCollapsingAppBarDefaults.titleOnlyStart`。二级页使用 `TopAppBar`，标题继承 `LocalCouiTextStyle`。
+- `show_bottom_bar_labels` 默认开启。悬浮底栏直接传 `showLabels`，平铺底栏同步切换。仅显示图标时保留各页签的无障碍名称。
+- 优先用 `CouiPageDefaults` 和 `Item` 默认尺寸。分隔线按相邻可见行的图标槽计算。无图标时取 `rowPadding`，带图标时取 `rowPadding + iconSize + iconSpacing`。普通行、应用选择器、功能及应用列表的槽宽分别为 24dp、44dp、48dp。带前导槽的自定义行传 `custom(hasLeading = true)`。
 - COUI 设置页和首页的标准行保留 24dp 图标槽。`Modifier.couiLeadingIcon()` 按 KernelSU 设置页的比例（0.95 × 0.92）将槽内图形缩至约 21dp。分类徽标只缩放内部图形，应用原图、行尾操作和点击区域保持不变。
-- 行首图标按 [Lucide Studio 的 Fill 图库](https://studio.lucide.dev/icons?style=fill) 适配 Android 矢量资源。逐枚核对浅色和深色下的镂空、断点与相邻线条，避免直接填充描边路径造成误连。
+- COUI 首页行首图标参考 KernelSU，按 [Lucide Studio 的 DuoFill 图库](https://studio.lucide.dev/icons?style=duofill) 使用实色轮廓和 20% 不透明度的填充。设置页的捐赠行复用首页礼物图标。其余设置项和功能分类沿用 [Fill 图库](https://studio.lucide.dev/icons?style=fill)。逐枚核对浅色和深色下的镂空、断点与相邻线条，避免直接填充描边路径造成误连。
 - 以当前可见条目计算首尾。多项卡片的首项顶部和尾项底部各增加 2dp，同时调整行内留白与最小高度，按压和点击区域覆盖到边缘。单项卡片保持默认行高。
 
 ## SDK 门槛（红线 1）
@@ -50,7 +52,9 @@ description: "LuckyTool 接入 COUI-Kit 的约定：JitPack 渠道与版本、�
 - 项目 COUI 外观线整体门槛在 `app/src/main/java/com/luckyzyx/luckytool/ui/theme/UiMode.kt:22`：`isAvailable = this != Coui || SDK_INT >= UPSIDE_DOWN_CAKE`，新增 COUI 入口沿用同一判定。
 
 ## 背景源（红线 2）
-- 正文源：COUI Scaffold 自动提供（项目用 `CouiPageScaffold`），或 `rememberCouiBackdrop()`；窗口源：根部 `ProvideCouiMenuBackdrop`。
+- `CouiAppTheme` 用 `ProvideCouiMenuBackdrop` 录制整个窗口。菜单和 `BottomSheet` 自动使用窗口源，普通弹窗和输入弹窗显式传入窗口源及 `CouiDialogDefaults.material`。顶栏与底栏使用 `Scaffold` 的独立正文源。
+- 顶栏菜单与单个触发按钮放入同一 `Box`，省略触点锚点，使用 `DpOffset(0.dp, 4.dp)`。设置行和大面积按钮仍可按触点定位。
+- 轮廓光由 `LocalCouiContourGlowEnabled` 统一控制。关闭轮廓光时保留材质和模糊。独立按钮只录制不含按钮的兄弟背景节点，弹窗内的操作透出父级材质。
 - 禁止自采样背景；API33+ 弹层用窗口源时传 material + backdrop。
 
 ## 浮层与 Renderer（红线 5/6）
@@ -63,12 +67,12 @@ description: "LuckyTool 接入 COUI-Kit 的约定：JitPack 渠道与版本、�
   - 三个重载的首个参数都是 `modifier`：位置参数写法会把 painter 当成 modifier 而编译失败，调用必须用命名参数（`painter = ...` / `imageVector = ...`）。
   - 无障碍语义与 material3 等价：库版委托 `androidx.compose.foundation.Image`，内容描述非空时同样暴露 `contentDescription` 与 `Role.Image`（`CouiIconSemanticsTest` 用 Robolectric 断言钉住），换用后无需补 `semantics`。
 - `com.itos.coui.progressbar.ProgressBar`：未接入。它是 `@RequiresApi(33)` 的横向媒体进度条（0..1 确定进度、可拖动 seek、可选锥光着色器），没有环形与不确定形态；`app/src/main/java/com/luckyzyx/luckytool/ui/compose/components/coui/CouiProgress.kt` 的环形/条形指示器全是不定长进度，其中 `CouiLinearProgressIndicator` 目前没有调用点。等出现跑在 API 33+ 的真实确定进度再用。
-- `Modifier.couiGlassPanel`：未接入。`@RequiresApi(34)`，且必须有不含自身节点的背景采样源（`LocalCouiBackdrop` 或 COUI Scaffold 的独立栏位）；项目浮层只有裸 `Dialog`（独立窗口，取不到页面背景）与库自带 `BottomSheet`（自带材质），没有落点。要给非按钮的浮层面板做玻璃时才用。
+- 横屏宽弹窗、无按钮弹窗与进度弹窗使用 `Modifier.couiDialogPanel`。API 34 及以上且窗口源和独立渲染器可用时使用 `couiGlassPanel`，其他情况使用主题表面色。
 - `CouiCollapsingAppBarState` 的搜索退场折叠修复（`canScrollBackward` / `keepCollapsedOnSearchExit`，逻辑在 `updateSearch`）：不适用于本项目。`app/src/main/java/com/luckyzyx/luckytool/ui/compose/components/coui/CouiPageScaffold.kt` 是自研折叠，只按滚动量改 `logicalFraction`、用 `restoreCollapsedFraction` 还原，从不使用库的 state，因此不存在「搜索退场强制恢复展开」这条路径。
 
-## 已知红测基线（不要当回归）
-- `com.luckyzyx.luckytool.ui.compose.PageTopAppBarTest` 的 4 个 Coui 折叠标题栏用例在 Robolectric 下稳定失败（alpha16 起历代如此，alpha23 复测仍失败）：错误 `cannot swizzle value of type 'shader'` 或 `'color' is not a valid layout qualifier`，根因是 Robolectric 的 RuntimeShader 解析器不支持 COUI TopAppBarSurface 的 Compose 模糊 shader。
-- 真机不受影响。全量测试预期只有上述 4 个失败，总数随测试集变化（alpha22 基线 217 tests / 4 failed；alpha23 复测 234 / 4，多出的是当时未提交的新测试；alpha25 复测 234 / 4，仍是同一 4 例、错误同上；17.0.0 复测 234 / 4，同一 4 例、错误同为 `cannot swizzle value of type 'shader'`；17.0.1-alpha1 复测 234 / 4，仍是同一 4 例；17.0.1 复测 236 / 4，同一 4 例、错误同为 `cannot swizzle value of type 'shader'`，总数 234→236 来自期间已提交的 HomeDashboardTest / ThemeUtilsTest 增改，与本版无关；新增 CouiIconSemanticsTest 后为 237 / 4）；出现新增失败才需要排查。
+## Robolectric 渲染验证
+- `PageTopAppBarTest` 覆盖 API 31 至 35 的两套界面。API 33 和 34 的 Robolectric 无法解析 Compose 模糊着色器，曾导致 4 例失败。仅这两个版本的测试使用 `ProvideCouiTopAppBarBlur(useComposeBlur = false)` 切换到库内 COUI 后端，保留折叠和恢复断言。应用使用库的默认后端。
+- 软件画布无法绘制轮廓光使用的 `RuntimeShader`。布局截图可关闭轮廓光，核对模糊和光效时使用硬件加速窗口的 `PixelCopy`。Robolectric 无法创建 `MeshSpecification` 时，不能据此判断真机上的悬浮阴影效果。
 
 ## 构建与提交
 - 任何 gradle 任务都会让 `app/version.properties` 的 versionCode +1（`app/build.gradle.kts:28` 配置阶段自增，改写逻辑在 :191-201），验证时能一次跑完就别拆多次。

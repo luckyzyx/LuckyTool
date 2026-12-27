@@ -3,6 +3,7 @@ package com.luckyzyx.luckytool.ui.compose
 import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.os.Build
 import android.os.Looper
 import android.os.SystemClock
 import android.view.MotionEvent
@@ -12,12 +13,14 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import com.itos.coui.topappbar.ProvideCouiTopAppBarBlur
 import com.luckyzyx.luckytool.ui.compose.components.LocalPageTopInset
 import com.luckyzyx.luckytool.ui.compose.components.PageScreen
 import com.luckyzyx.luckytool.ui.compose.components.PageScaffold
@@ -73,7 +76,7 @@ class PageTopAppBarTest {
         val rows = List(40) { FunctionRow("row-$it", "应用 ${it + 1}", "android", "android") }
         val prefs = PrefState.of(activity, "top-app-bar-test")
         activity.setContentView(view)
-        view.setContent {
+        val page: @Composable () -> Unit = {
             CompositionLocalProvider(LocalUiMode provides mode, LocalDensity provides Density(2f)) {
                 AppTheme(AppSettings(colorMode = ColorMode.LIGHT, dynamicColor = false), uiMode = mode) {
                     Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0)) {
@@ -103,6 +106,10 @@ class PageTopAppBarTest {
                     }
                 }
             }
+        }
+        view.setContent {
+            // API 33/34 的 Robolectric 不支持 Compose 渐进模糊中的 child.eval，改用库内另一后端。
+            ProvideCouiTopAppBarBlur(useComposeBlur = Build.VERSION.SDK_INT !in 33..34, content = page)
         }
         fun settle() {
             mainLooper.idleFor(1, TimeUnit.SECONDS)

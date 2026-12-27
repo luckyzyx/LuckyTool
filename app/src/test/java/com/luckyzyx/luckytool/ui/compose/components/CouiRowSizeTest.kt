@@ -17,7 +17,10 @@ import com.luckyzyx.luckytool.ui.compose.ComposeGestureHost
 import com.luckyzyx.luckytool.ui.theme.AppSettings
 import com.luckyzyx.luckytool.ui.theme.AppTheme
 import com.luckyzyx.luckytool.ui.theme.UiMode
+import com.luckyzyx.luckytool.utils.PrefState
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -51,17 +54,69 @@ class CouiRowSizeTest {
             val bitmap = Bitmap.createBitmap(host.width, host.height, Bitmap.Config.ARGB_8888)
             try {
                 host.view.draw(Canvas(bitmap))
-                fun inkHeight(columns: IntRange) = (0 until bitmap.height).count { y ->
-                    columns.any { x -> Color.alpha(bitmap.getPixel(x, y)) >= 128 }
+                // 窗口源有不透明底色。用实际底色与图标实色的中点排除抗锯齿边缘。
+                val background = bitmap.getPixel(0, 0)
+                fun contrast(x: Int, y: Int): Int {
+                    val pixel = bitmap.getPixel(x, y)
+                    return abs(Color.red(pixel) - Color.red(background)) +
+                        abs(Color.green(pixel) - Color.green(background)) +
+                        abs(Color.blue(pixel) - Color.blue(background))
+                }
+                fun inkHeight(columns: IntRange): Int {
+                    val rows = (0 until bitmap.height).map { y -> columns.maxOf { x -> contrast(x, y) } }
+                    val full = rows.max()
+                    return rows.count { it > 0 && it * 2 >= full }
                 }
 
                 // route 原图高 22/24。在 xhdpi 上行首约 38px，行尾保留 44px，转弯之间留空。
                 assertEquals(38f, inkHeight(32 until 80).toFloat(), 1f)
                 assertEquals(44f, inkHeight(320 until 368).toFloat(), 1f)
-                assertEquals(0, Color.alpha(bitmap.getPixel(56, 42)))
+                assertEquals(background, bitmap.getPixel(56, 42))
             } finally {
                 bitmap.recycle()
             }
+        }
+    }
+
+    @Test
+    fun `divider follows the icon slot on either side and skips hidden rows`() {
+        ComposeGestureHost().use { host ->
+            var visible by mutableStateOf(true)
+            val prefs = PrefState.of(host.activity, "row-divider-test")
+            host.setContent {
+                AppTheme(appSettings = AppSettings(), uiMode = UiMode.Coui) {
+                    PrefGroup(state = prefs) {
+                        click(title = "第一行", onClick = {})
+                        switch(
+                            key = "middle", title = "图标行", visible = visible,
+                            leading = { PrefIcon(Icons.Rounded.Route, R.drawable.item_route_filled) },
+                        )
+                        click(title = "最后一行", onClick = {})
+                    }
+                }
+            }
+            fun checkLines(title: String, count: Int) {
+                val start = requireNotNull(host.textNode(title)).boundsInRoot.left.toInt()
+                val buttons = host.nodes().filter { it.config.getOrNull(SemanticsActions.OnClick) != null }
+                    .sortedBy { it.boundsInRoot.top }
+                assertEquals(count + 1, buttons.size)
+                val image = Bitmap.createBitmap(host.width, host.height, Bitmap.Config.ARGB_8888)
+                try {
+                    host.view.draw(Canvas(image))
+                    buttons.dropLast(1).forEach { row ->
+                        val y = row.boundsInRoot.bottom.toInt()
+                        val card = image.getPixel(start, y - 3)
+                        assertEquals(card, image.getPixel(start - 1, y))
+                        assertNotEquals(card, image.getPixel(start, y))
+                    }
+                } finally {
+                    image.recycle()
+                }
+            }
+            checkLines("图标行", 2)
+            visible = false
+            host.advance()
+            checkLines("第一行", 1)
         }
     }
 

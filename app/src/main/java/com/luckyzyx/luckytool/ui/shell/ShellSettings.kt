@@ -81,6 +81,7 @@ data class ShellSettings(
     val floatingBottomBarStyle: FloatingBottomBarStyle = FloatingBottomBarStyle.Classic,
     /** 功能页分类行（应用相关 / 状态栏相关 / …）使用多彩徽标；关闭则退化成主题色单色徽标。 */
     val categoryBadgeColors: Boolean = true,
+    val showBottomBarLabels: Boolean = true,
 )
 
 /** 外壳设置的读写入口：从 SettingsPrefs 读取各键并回落默认值。 */
@@ -99,6 +100,7 @@ object ShellSettingsController {
     const val KEY_FLOATING_BOTTOM_BAR_STYLE = "floating_bottom_bar_style"
     /** 分类行多彩徽标开关的 prefs 键 */
     const val KEY_CATEGORY_BADGE_COLORS = "enable_category_badge_colors"
+    const val KEY_SHOW_BOTTOM_BAR_LABELS = "show_bottom_bar_labels"
     /** 旧液态玻璃开关的 prefs 键，仅用于兼容已有偏好 */
     const val KEY_FLOATING_BOTTOM_BAR_BLUR = "enable_floating_bottom_bar_blur"
 
@@ -111,6 +113,7 @@ object ShellSettingsController {
         enableFloatingBottomBar = context.getBoolean(SettingsPrefs, KEY_FLOATING_BOTTOM_BAR, false),
         floatingBottomBarStyle = floatingBottomBarStyle(context),
         categoryBadgeColors = context.getBoolean(SettingsPrefs, KEY_CATEGORY_BADGE_COLORS, true),
+        showBottomBarLabels = context.getBoolean(SettingsPrefs, KEY_SHOW_BOTTOM_BAR_LABELS, true),
     )
 
     /** 解析底栏样式：优先读取新键，缺省时兼容旧液态玻璃开关，否则按 [Classic] 处理。 */
@@ -141,6 +144,9 @@ val LocalFloatingBottomBarStyle = staticCompositionLocalOf { FloatingBottomBarSt
 
 /** 功能页分类行多彩图标开关（关闭时用主题色单色徽标）。 */
 val LocalCategoryBadgeColors = staticCompositionLocalOf { true }
+
+/** 隐藏 COUI 底栏文字时，图标仍保留页签名称供无障碍服务朗读。 */
+val LocalShowBottomBarLabels = staticCompositionLocalOf { true }
 
 /**
  * 底部导航角标数据源。

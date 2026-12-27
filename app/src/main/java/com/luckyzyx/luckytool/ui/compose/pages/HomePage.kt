@@ -85,7 +85,6 @@ fun HomePage(activity: MainActivity, isCurrentPage: Boolean = true) {
     var updateClick by remember { mutableStateOf<(() -> Unit)?>(null) }
     var latestUpdate by remember { mutableStateOf<UpdateUtils.UpdateInfo?>(null) }
     var showAbout by remember { mutableStateOf(false) }
-    var aboutText by remember { mutableStateOf("") }
     var dexDialogVisible by remember { mutableStateOf(false) }
     var pendingOsVersion by remember { mutableStateOf("") }
     // 重启菜单是顶栏的弹出菜单，这里只留它选中的动作，动作层换层成对话框
@@ -94,14 +93,6 @@ fun HomePage(activity: MainActivity, isCurrentPage: Boolean = true) {
     var showDonateList by remember { mutableStateOf(false) }
     var showQrType by remember { mutableIntStateOf(-1) }
     var updateStage by remember { mutableStateOf<UpdateStage?>(null) }
-
-    // 长按作者名切换隐藏功能：两条线共用同一份写入与文案，避免两处分叉各自维护
-    /** 切换隐藏功能开关并同步关于弹窗里的署名字样；写入 PrefState 后由 Flow 驱动界面更新。 */
-    fun toggleHiddenFunction() {
-        val newValue = !settings.getBoolean("hidden_function", false)
-        settings.set("hidden_function", newValue)
-        aboutText = if (newValue) "忆清鸣、luckyzyx T" else "忆清鸣、luckyzyx"
-    }
 
     /**
      * 检查系统更新后是否需要提示重新优化 Dex：仅 Android 14 及以上生效，
@@ -191,11 +182,7 @@ fun HomePage(activity: MainActivity, isCurrentPage: Boolean = true) {
             showNotice = zh,
         ),
         onRestart = { pendingRestartAction = it },
-        onAbout = {
-            aboutText = if (settings.getBoolean("hidden_function", false)) "忆清鸣、luckyzyx T"
-                else "忆清鸣、luckyzyx"
-            showAbout = true
-        },
+        onAbout = { showAbout = true },
         onUpdate = { updateClick?.invoke() },
         onStatusLongClick = statusCardLongClick,
         onCopyDeviceInfo = {
@@ -221,7 +208,11 @@ fun HomePage(activity: MainActivity, isCurrentPage: Boolean = true) {
             confirmLabel = stringResource(android.R.string.ok),
             onConfirm = { showAbout = false },
             title = stringResource(R.string.about_author),
-            content = { AboutDialogText(aboutText, onLongClick = { toggleHiddenFunction() }) },
+            content = {
+                AboutDialogText(homeAuthors.joinToString("、", postfix = if (isDev) " T" else "")) {
+                    settings.set("hidden_function", !settings.getBoolean("hidden_function", false))
+                }
+            },
         )
     }
 
@@ -299,7 +290,7 @@ fun HomePage(activity: MainActivity, isCurrentPage: Boolean = true) {
 }
 
 /**
- * 关于弹窗的正文：整段可长按（连续点击若干次解锁隐藏功能）。
+ * 长按整段署名切换隐藏功能，名称后的 T 跟随实际开关状态。
  *
  * 文字控件按外观线取各自的组件库与配色：直接混用会在深色外观下取到不合适的正文色。
  * 点击故意留空动作：只为了让长按手势成立。

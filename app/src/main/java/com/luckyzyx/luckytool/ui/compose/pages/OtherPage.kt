@@ -78,7 +78,7 @@ fun OtherPage(activity: MainActivity, isCurrentPage: Boolean = true) {
     // 使用存活控制器作为恢复种子；分页保留本页状态，切换标签不重新加载。
     var tileController by remember { mutableStateOf(TilesService.getCachedController()) }
     var adbController by remember { mutableStateOf(AdbService.getCachedController()) }
-    var showOptimizePicker by remember { mutableStateOf(false) }
+    val showOptimizePicker = remember { mutableStateOf(false) }
     var optimizeScopes by remember { mutableStateOf<ArrayMap<String, CharSequence>?>(null) }
     var showTileDialog by remember { mutableStateOf(false) }
     var showShortcutDialog by remember { mutableStateOf(false) }
@@ -95,7 +95,7 @@ fun OtherPage(activity: MainActivity, isCurrentPage: Boolean = true) {
     PageScaffold(
         title = stringResource(R.string.nav_other),
         actions = {
-            OtherTopBarActions(onOptimize = { showOptimizePicker = true })
+            OtherTopBarActions(onOptimize = { showOptimizePicker.value = true })
         },
     ) { padding ->
         // 顶栏高度经 LocalPageTopInset 放进列表 contentPadding：视口铺满整屏，
@@ -232,20 +232,18 @@ fun OtherPage(activity: MainActivity, isCurrentPage: Boolean = true) {
 
     if (!isCurrentPage) return
 
-    if (showOptimizePicker) {
-        AppPickerDialog(
-            title = "优化App",
-            multiMode = true,
-            showSystemApps = true,
-            onDismiss = { showOptimizePicker = false },
-            onConfirm = { list ->
-                showOptimizePicker = false
-                optimizeScopes = RestartMenuUtils.buildScopeMaps(
-                    context, list.map { it.packageName }.toTypedArray()
-                )
-            },
-        )
-    }
+    AppPickerDialog(
+        title = stringResource(R.string.action_optimize_apps),
+        multiMode = true,
+        showSystemApps = true,
+        sheetVisible = showOptimizePicker,
+        onDismiss = { showOptimizePicker.value = false },
+        onConfirm = { list ->
+            optimizeScopes = RestartMenuUtils.buildScopeMaps(
+                context, list.map { it.packageName }.toTypedArray()
+            )
+        },
+    )
     optimizeScopes?.let { scopes ->
         RestartMenuUtils.OptimizeDexDialog(context, scopes, confirmFirst = false) {
             optimizeScopes = null

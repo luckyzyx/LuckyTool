@@ -1,7 +1,6 @@
 package com.luckyzyx.luckytool.ui.compose.components.style
 
 import android.view.WindowManager
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
@@ -14,7 +13,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -27,6 +25,7 @@ import com.itos.coui.dialog.CouiDialogActionStyle
 import com.itos.coui.dialog.CouiDialogDefaults
 import com.itos.coui.dialog.CouiDialogPlacement
 import com.itos.coui.dialog.InputDialog as CouiInputDialog
+import com.itos.coui.menu.rememberCouiWindowBackdrop
 import com.itos.coui.shape.CouiShape
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text as CouiText
@@ -37,6 +36,7 @@ import com.luckyzyx.luckytool.ui.compose.components.MenuAnchor
 import com.luckyzyx.luckytool.ui.compose.components.coui.CouiAlertDialog
 import com.luckyzyx.luckytool.ui.compose.components.coui.CouiProgressDialog
 import com.luckyzyx.luckytool.ui.compose.components.coui.CouiTextField
+import com.luckyzyx.luckytool.ui.compose.components.coui.couiDialogPanel
 import com.luckyzyx.luckytool.ui.compose.components.rememberSyncedTextFieldState
 
 /** COUI 弹窗：按钮行由库按自身规范绘制，主操作是 Primary 样式 */
@@ -76,7 +76,6 @@ internal object CouiDialogStyle : DialogStyle {
                 },
                 enabled = confirmEnabled,
                 style = CouiDialogActionStyle.Primary,
-                // Primary 样式必须显式给按钮配色，构造时缺 colors 会直接抛异常
                 colors = CouiDialogDefaults.primaryActionColors(CouiTheme.colorScheme.accent),
             )
         }
@@ -117,7 +116,6 @@ internal object CouiDialogStyle : DialogStyle {
                     }
                 }
             },
-            // bodyScrollable 在 COUI 线不参与：库的正文槽本来就不包滚动，滚动由正文自己决定
         )
     }
 
@@ -176,8 +174,13 @@ internal object CouiDialogStyle : DialogStyle {
             return
         }
         // COUI 的输入弹窗固定单行，多行内容走 MultilineInputDialog
+        val backdrop = rememberCouiWindowBackdrop()
         CouiInputDialog(
             state = rememberSyncedTextFieldState(value, onValueChange),
+            backdrop = backdrop,
+            material = if (backdrop != null && CouiDialogDefaults.isMaterialSupported()) {
+                CouiDialogDefaults.material(CouiTheme.isDark)
+            } else null,
             onDismissRequest = onDismissRequest,
             confirmAction = CouiDialogAction(
                 text = confirmLabel,
@@ -289,8 +292,7 @@ private fun ButtonlessCard(
             modifier = modifier
                 .padding(horizontal = 24.dp)
                 .fillMaxWidth()
-                .clip(CouiShape(24.dp, 2f))
-                .background(scheme.container)
+                .couiDialogPanel(scheme.container, CouiShape(24.dp, 2f))
                 .padding(vertical = 24.dp),
         ) {
             if (title != null) {

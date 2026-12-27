@@ -116,7 +116,7 @@ internal val LocalCouiRowEdge = compositionLocalOf<CouiRowEdge?> { null }
  * 行是否不要自己的卡片。[AppFlatRows] 给 true：material 线的行据此把容器色换成透明，
  * COUI 线的行没有底色可去（走 [LocalCouiRowEdge]）。
  */
-private val LocalFlatRows = compositionLocalOf { false }
+internal val LocalFlatRows = compositionLocalOf { false }
 
 /**
  * 无卡片行组：行不铺底色、不画圆角，行间分隔线由调用方自己画。
@@ -161,6 +161,7 @@ private fun CouiRowFrame(content: @Composable (CouiRowEdge) -> Unit) {
 fun AppItem(
     index: Int,
     count: Int,
+    leadingIconSize: Dp? = null,
     content: @Composable () -> Unit,
 ) {
     // 无卡片行组不需要分段形状：形状只为卡片圆角服务，行本身已经没有底色
@@ -179,7 +180,7 @@ fun AppItem(
     }
     // 没有分组容器承载（列表直接平铺行）：按 index/count 自绘分段卡片，
     // 与库 Group 的分组卡片观感一致，相邻行拼起来仍是一张连续卡片。
-    CouiSegmentCard(index = index, count = count) { content() }
+    CouiSegmentCard(index, count, leadingIconSize, content)
 }
 
 /** 分段卡片的圆角：与 COUI 分组卡片的 24dp 圆角同一取值。 */
@@ -187,7 +188,12 @@ private val CouiSegmentCorner = CouiPageDefaults.shape.radius
 
 /** 平铺行的分段卡片：组首圆上两角、组尾圆下两角、组内直边，行间由除末行外的切片绘制分隔线。 */
 @Composable
-private fun CouiSegmentCard(index: Int, count: Int, content: @Composable () -> Unit) {
+private fun CouiSegmentCard(
+    index: Int,
+    count: Int,
+    leadingIconSize: Dp?,
+    content: @Composable () -> Unit,
+) {
     val colors = CouiPageDefaults.themeColors()
     val shape: Shape = when {
         count <= 1 -> CouiPageDefaults.shape
@@ -207,7 +213,7 @@ private fun CouiSegmentCard(index: Int, count: Int, content: @Composable () -> U
                 .background(colors.card),
         ) {
             content()
-            if (index < count - 1) CouiDivider()
+            if (index < count - 1) CouiDivider(startIndent = couiDividerStart(leadingIconSize))
         }
     }
 }

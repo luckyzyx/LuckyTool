@@ -19,11 +19,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.itos.coui.chip.CouiChipDefaults
 import com.itos.coui.effect.couiButtonFeedback
 import com.itos.coui.shape.CouiCapsuleShape
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text as CouiText
 import com.itos.coui.theme.CouiTheme
+import com.luckyzyx.luckytool.ui.compose.components.LocalFlatRows
 
 /**
  * 筛选标签：可反复切换选中态。
@@ -52,7 +54,11 @@ internal fun CouiFilterChip(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
-        background = if (selected) colors.accent.copy(alpha = 0.16f) else colors.container,
+        background = when {
+            selected -> colors.accent.copy(alpha = 0.16f)
+            LocalFlatRows.current -> CouiChipDefaults.colors().container
+            else -> colors.container
+        },
     ) {
         if (leadingIcon != null) {
             leadingIcon()

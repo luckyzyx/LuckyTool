@@ -110,7 +110,11 @@ fun PrefGroup(
         footer = footer,
         rows = builder.entries.map { entry ->
             // 没给 itemKey 的行用槽位兜底：行 key 不带 null，显隐动画与列表复用才有稳定的键
-            PrefCardRow(key = entry.itemKey ?: entry.slot, visible = entry.visible) { entry.render(entry.slot) }
+            PrefCardRow(
+                key = entry.itemKey,
+                visible = entry.visible,
+                hasLeading = entry.hasLeading,
+            ) { entry.render(entry.slot) }
         },
     )
 }

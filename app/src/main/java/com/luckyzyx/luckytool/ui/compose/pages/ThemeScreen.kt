@@ -157,7 +157,7 @@ import com.itos.coui.text.Text as CouiText
  * 偏好键沿用 LuckyTool 既有约定（SettingsPrefs）：
  * dark_theme（0 跟随系统 / 1 深色 / 2 浅色，3 / 7 为存量的 AMOLED 取值）、dark_theme_amoled、key_color、
  * palette_style、color_spec、use_dynamic_color、coui_dynamic_color 与
- * coui_contour_glow（COUI 线专用）、
+ * coui_contour_glow、enable_category_badge_colors、show_bottom_bar_labels（COUI 线专用）、
  * enable_predictive_back、enable_swipe_dismiss。
  * 写入后通过 [ThemePrefs.notifyChanged] 让应用主题即时重算，无需 recreate。
  */
@@ -402,6 +402,7 @@ private class ThemeScreenText(
     val categoryBadgeColors: String,
     /** 多彩分类徽标开关说明 */
     val categoryBadgeColorsSummary: String,
+    val showBottomBarLabels: String,
     /** 预测性返回开关标题 */
     val predictiveBack: String,
     /** 预测性返回开关说明 */
@@ -434,6 +435,7 @@ private fun themeScreenText(): ThemeScreenText = ThemeScreenText(
     floatingStyleLiquidGlass = stringResource(R.string.settings_floating_style_liquid_glass),
     categoryBadgeColors = stringResource(R.string.settings_category_badge_colors),
     categoryBadgeColorsSummary = stringResource(R.string.settings_category_badge_colors_summary),
+    showBottomBarLabels = stringResource(R.string.settings_show_bottom_bar_labels),
     predictiveBack = stringResource(R.string.settings_enable_predictive_back),
     predictiveBackSummary = stringResource(R.string.settings_enable_predictive_back_summary),
     pageScale = stringResource(R.string.settings_page_scale),
@@ -696,6 +698,18 @@ private fun PrefPageBuilder.themeScreenRows(
                     state.categoryBadgeColors = it
                     ThemePrefs.notifyChanged()
                 },
+            )
+            switch(
+                key = ShellSettingsController.KEY_SHOW_BOTTOM_BAR_LABELS,
+                title = text.showBottomBarLabels,
+                default = true,
+                leading = {
+                    PrefIcon(
+                        icon = Icons.Rounded.CallToAction,
+                        couiIcon = R.drawable.item_panel_bottom_filled,
+                    )
+                },
+                onChange = { ThemePrefs.notifyChanged() },
             )
         }
         if (PredictiveBackUtils.isSupported()) {

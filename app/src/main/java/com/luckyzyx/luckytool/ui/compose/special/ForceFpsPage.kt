@@ -187,7 +187,7 @@ object ForceFpsPage {
                 PrefGroup(state = state) {
                     if (!isUnsupport) {
                         modes.forEachIndexed { index, mode ->
-                            custom {
+                            custom(hasLeading = true) {
                                 val title =
                                     "${mode.id}   ${mode.width} x ${mode.height}   ${mode.refreshRate}"
                                 val onSelect: () -> Unit = {
