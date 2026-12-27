@@ -300,7 +300,7 @@ fun SettingPage(activity: MainActivity, onOpenTheme: () -> Unit = {}) {
                     list(
                         key = ThemeController.KEY_UI_MODE,
                         title = settingsUiModeTitle,
-                        entries = selectableUiModes.map { it.name }.toTypedArray(),
+                        entries = selectableUiModes.map { it.label }.toTypedArray(),
                         entryValues = selectableUiModes.map { it.value }.toTypedArray(),
                         default = UiMode.DEFAULT_VALUE,
                         summary = settingsUiModeSummary,
@@ -309,7 +309,7 @@ fun SettingPage(activity: MainActivity, onOpenTheme: () -> Unit = {}) {
                     )
                     if (!couiAvailable) {
                         click(
-                            title = "COUI",
+                            title = UiMode.Coui.label,
                             summary = settingsUiModeCouiUnavailable,
                             enabled = false,
                             leading = { PrefIcon(Icons.Rounded.DisplaySettings, couiIcon = R.drawable.item_monitor_cog_filled) },

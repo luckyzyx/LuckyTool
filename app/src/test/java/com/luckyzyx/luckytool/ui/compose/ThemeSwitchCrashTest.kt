@@ -148,7 +148,7 @@ class ThemeSwitchCrashTest {
                                 list(
                                     key = ThemeController.KEY_UI_MODE,
                                     title = "界面风格",
-                                    entries = UiMode.entries.map { it.name }.toTypedArray(),
+                                    entries = UiMode.entries.map { it.label }.toTypedArray(),
                                     entryValues = UiMode.entries.map { it.value }.toTypedArray(),
                                     default = UiMode.DEFAULT_VALUE,
                                     onChange = { ThemePrefs.notifyChanged() },
@@ -163,12 +163,12 @@ class ThemeSwitchCrashTest {
 
         host.clickText("界面风格")
         host.advance()
-        host.clickText("Coui")
+        host.clickText("COUI")
         host.advance(3000)
 
         assertEquals(UiMode.Coui, ThemeController.getUiMode(host.activity))
         assertNotNull("COUI 页壳应渲染出页面标题", host.textNode("设置"))
-        assertNotNull("切换后行尾应显示当前值 Coui", host.textNode("Coui"))
+        assertNotNull("切换后行尾应显示当前值 COUI", host.textNode("COUI"))
     }
 
     @Test

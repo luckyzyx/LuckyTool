@@ -13,11 +13,11 @@ import androidx.compose.runtime.staticCompositionLocalOf
  * 偏好里残留的 COUI（例如从高版本设备备份恢复）在低版本设备上读取时同样回落 [Material]，
  * 因为各条分派分支都按「不是 COUI 就是 Material」的两线前提实现。
  */
-enum class UiMode(val value: String) {
+enum class UiMode(val value: String, val label: String) {
     /** COUI 外观线，持久化值 `coui`；需要 Android 14+ 才能选用。 */
-    Coui("coui"),
+    Coui("coui", "COUI"),
     /** Material 3 Expressive 外观线，持久化值 `material`；COUI 不可用时的备用线。 */
-    Material("material");
+    Material("material", "Material");
 
     /** 当前系统版本能否选用该外观线。 */
     val isAvailable: Boolean

@@ -1,5 +1,8 @@
 package com.luckyzyx.luckytool.ui.compose.special
 
+import com.luckyzyx.luckytool.data.DonateDetailInfo
+import com.luckyzyx.luckytool.data.DonateInfo
+import com.luckyzyx.luckytool.data.Donation
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -31,11 +34,7 @@ class DonateFormatTest {
 
     private fun data(vararg users: JSONObject): JSONArray = JSONArray().apply { users.forEach { put(it) } }
 
-    /** 去掉两行表头，只留数据行 */
-    private fun rows(list: List<String>): List<String> = list.drop(2)
-
-    /** 每行第 1 列是名字 */
-    private fun names(list: List<String>): List<String> = list.map { it.split("|")[1].trim() }
+    private fun names(list: List<Donation>): List<String> = list.map { it.name }
 
     private fun simple(
         array: JSONArray,
@@ -44,11 +43,9 @@ class DonateFormatTest {
         query: String = "",
         otherCurrency: Boolean = false,
         develop: Boolean = false,
-    ): List<String> {
-        val out = ArrayList<String>()
-        formatUserInfo(array, out, otherCurrency, sortMode, reverse, query, develop)
-        return rows(out)
-    }
+    ): List<Donation> = DonateRows(array)
+        .ordered(false, otherCurrency, sortMode, reverse, develop)
+        .searchDonations(query)
 
     private fun detailed(
         array: JSONArray,
@@ -56,11 +53,9 @@ class DonateFormatTest {
         reverse: Boolean = false,
         query: String = "",
         otherCurrency: Boolean = false,
-    ): List<String> {
-        val out = ArrayList<String>()
-        formatUserDetailInfo(array, out, otherCurrency, sortMode, reverse, query, false)
-        return rows(out)
-    }
+    ): List<Donation> = DonateRows(array)
+        .ordered(true, otherCurrency, sortMode, reverse, false)
+        .searchDonations(query)
 
     @Test
     fun `simple list sorts by money and mirrors on reverse`() {
@@ -118,8 +113,8 @@ class DonateFormatTest {
             user("alice", detail(30.0)),
         )
         val rows = simple(array, develop = true)
-        assertEquals("develop", rows.first().split("|")[1].trim())
-        assertEquals("| develop | 40.0 RMB |", rows.first())
+        assertEquals(listOf("develop", "bob", "alice"), names(rows))
+        assertEquals(DonateInfo("develop", 40.0, 2, "RMB"), rows.first())
     }
 
     @Test
@@ -136,5 +131,44 @@ class DonateFormatTest {
     fun `detail list hides the order dimension but still renders in data order`() {
         val array = data(user("bob", detail(10.0)))
         assertEquals(listOf("bob"), names(detailed(array, DonateSortMode.Order)))
+    }
+
+    @Test
+    fun `nicknames are literal and fractions add without display artifacts`() {
+        val array = data(user("A|**B**", detail(0.1), detail(0.2)))
+        assertEquals(DonateInfo("A|**B**", 0.3, 2), simple(array, query = "|**").single())
+        assertEquals(
+            DonateDetailInfo("A|**B**", "202601010000", "wx", 0.1, "1"),
+            detailed(array).first(),
+        )
+    }
+
+    @Test
+    fun `detail keeps units outside the two summary currencies`() {
+        val array = data(user("Ada", detail(2.5, unit = "EUR")))
+        assertEquals(emptyList<Donation>(), simple(array))
+        assertEquals("EUR", detailed(array).single().unit)
+        assertEquals("EUR", detailed(array, otherCurrency = true).single().unit)
+    }
+
+    @Test
+    fun `detail totals stay pinned even when the selected currency is empty`() {
+        val data = DonateRows(data(user("USD", detail(2.5, unit = "$"))))
+        val rows = data.ordered(true, false, DonateSortMode.Time, isReverse = true, develop = true)
+        assertEquals(DonateDetailInfo("develop", "all", "all", 2.5, "null", "$"), rows.single())
+    }
+
+    @Test
+    fun `switching currencies and sort order preserves the original list`() {
+        val data = DonateRows(data(
+            user("Z", detail(1.5, unit = "$"), detail(23.0)),
+            user("A", detail(5.5, unit = "$"), detail(11.0)),
+        ))
+        assertEquals(listOf("A", "Z"), names(data.ordered(false, false, DonateSortMode.Money, false, false)))
+        assertEquals(listOf("A", "Z"), names(data.ordered(true, true, DonateSortMode.Money, true, false)))
+        val original = data.ordered(false, false, DonateSortMode.Time, false, true)
+        assertEquals(listOf(DonateInfo("develop", 34.0, 2), DonateInfo("develop", 7.0, 2, "$")), original.take(2))
+        assertEquals(listOf("Z", "A"), names(original.drop(2)))
+        assertEquals(emptyList<Donation>(), original.searchDonations("missing"))
     }
 }

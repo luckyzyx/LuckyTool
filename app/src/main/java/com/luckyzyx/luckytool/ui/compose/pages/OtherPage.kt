@@ -6,11 +6,13 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.collection.ArrayMap
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.AddToHomeScreen
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
@@ -20,6 +22,8 @@ import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -31,8 +35,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import com.highcapable.kavaref.extension.classOf
+import com.itos.coui.button.Button as CouiButton
+import com.itos.coui.button.CouiButtonStyle
+import com.itos.coui.icon.Icon as CouiIcon
 import com.luckyzyx.luckytool.ITileServiceController
 import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.service.AdbService
@@ -48,10 +56,11 @@ import com.luckyzyx.luckytool.ui.compose.components.MultiChoiceDialog
 import com.luckyzyx.luckytool.ui.compose.components.OtherTopBarActions
 import com.luckyzyx.luckytool.ui.compose.components.PageScaffold
 import com.luckyzyx.luckytool.ui.compose.components.PrefIcon
-import com.luckyzyx.luckytool.ui.compose.components.PrefIconButton
 import com.luckyzyx.luckytool.ui.compose.components.PrefRowChevron
 import com.luckyzyx.luckytool.ui.compose.components.PageScreen
 import com.luckyzyx.luckytool.ui.compose.components.SingleChoiceDialog
+import com.luckyzyx.luckytool.ui.theme.LocalUiMode
+import com.luckyzyx.luckytool.ui.theme.UiMode
 import com.luckyzyx.luckytool.utils.A13
 import com.luckyzyx.luckytool.utils.GlobalKeyValue.keyTouchSamplingRateLevel
 import com.luckyzyx.luckytool.utils.OtherPrefs
@@ -348,25 +357,16 @@ private fun ShortcutDialog(context: Context, onDismiss: () -> Unit) {
     val items = remember(beans) {
         beans.map { bean -> ChoiceItem(key = bean.key, title = bean.label) }
     }
-    val pinContentDescription = stringResource(R.string.pin_shortcut)
     // Pin 改为行尾自定义动作：固定被点的那一项，不再用当前勾选反推
     val pinAction: (@Composable (ChoiceItem) -> Unit)? = if (
         shortcutUtils.shortcutManager.isRequestPinShortcutSupported
     ) {
         { item ->
-            val onClick: () -> Unit = {
+            ShortcutPinButton {
                 beans.firstOrNull { it.key == item.key }?.let { bean ->
                     shortcutUtils.requestPinShortcut(bean.toShortcutInfo(context))
                 }
             }
-            // 行尾动作在多选列表里：按钮形态（圆形点击面 / M3 图标按钮）与图标集由外观线给，
-            // 描述挂在点击面上，图标自身不再重复声明，避免读屏播报两次。
-            PrefIconButton(
-                onClick = onClick,
-                contentDescription = pinContentDescription,
-                icon = Icons.Rounded.PushPin,
-                painter = painterResource(LucideR.drawable.lucide_ic_pin),
-            )
         }
     } else null
     MultiChoiceDialog(
@@ -382,6 +382,30 @@ private fun ShortcutDialog(context: Context, onDismiss: () -> Unit) {
         },
         itemActions = pinAction,
     )
+}
+
+@Composable
+internal fun ShortcutPinButton(onClick: () -> Unit) {
+    val label = stringResource(R.string.pin_shortcut)
+    if (LocalUiMode.current == UiMode.Coui) {
+        // 和弹窗的取消操作共用次按钮配色，图钉继承内容色。
+        CouiButton(
+            modifier = Modifier.size(40.dp),
+            onClick = onClick,
+            style = CouiButtonStyle.Secondary,
+            contentPadding = PaddingValues(0.dp),
+        ) {
+            CouiIcon(
+                painter = painterResource(LucideR.drawable.lucide_ic_pin),
+                contentDescription = label,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    } else {
+        FilledTonalIconButton(onClick = onClick) {
+            Icon(Icons.Rounded.PushPin, label, Modifier.size(20.dp))
+        }
+    }
 }
 
 /**

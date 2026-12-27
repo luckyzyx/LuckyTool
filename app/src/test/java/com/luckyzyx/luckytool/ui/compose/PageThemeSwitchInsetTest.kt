@@ -68,7 +68,7 @@ class PageThemeSwitchInsetTest {
                                 list(
                                     key = ThemeController.KEY_UI_MODE,
                                     title = ROW_TITLE,
-                                    entries = UiMode.entries.map { it.name }.toTypedArray(),
+                                    entries = UiMode.entries.map { it.label }.toTypedArray(),
                                     entryValues = UiMode.entries.map { it.value }.toTypedArray(),
                                     default = UiMode.DEFAULT_VALUE,
                                     onChange = { ThemePrefs.notifyChanged() },
