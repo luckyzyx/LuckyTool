@@ -57,6 +57,7 @@ import com.luckyzyx.luckytool.ui.compose.components.CouiRowEdge
 import com.luckyzyx.luckytool.ui.compose.components.LocalCouiRowEdge
 import com.luckyzyx.luckytool.ui.compose.components.PrefGroup
 import com.luckyzyx.luckytool.ui.compose.components.PrefRow
+import com.luckyzyx.luckytool.ui.compose.components.PrefRowValue
 import com.luckyzyx.luckytool.ui.service.XposedServiceBridge
 import com.luckyzyx.luckytool.ui.theme.LocalColorMode
 import com.luckyzyx.luckytool.ui.theme.LocalUiMode
@@ -99,18 +100,18 @@ object AppPermissionPage {
     }
 }
 
-internal enum class PermissionRowState(@StringRes val label: Int, @DrawableRes val icon: Int) {
-    Granted(R.string.app_permission_granted, LucideR.drawable.lucide_ic_check),
+internal enum class PermissionRowState(@StringRes val label: Int, @DrawableRes val icon: Int? = null) {
+    Granted(R.string.app_permission_granted),
     Request(R.string.app_permission_action_grant, LucideR.drawable.lucide_ic_key_round),
     OpenSettings(R.string.app_permission_open_settings, LucideR.drawable.lucide_ic_settings),
 }
 
 /** Root / LSPosed 只读信息（查询要起 shell，放 IO 线程） */
-private data class RootInfo(
+internal data class RootInfo(
     /** 是否已取得 Root 权限 */
     val rooted: Boolean,
     /** Root 实现来源描述（未就绪时由界面显示占位符） */
-    val rootVersion: String,
+    val rootSource: String,
     /** Xposed 框架版本描述（未就绪时由界面显示占位符） */
     val frameworkVersion: String,
 )
@@ -119,7 +120,7 @@ private data class RootInfo(
  * 应用权限页内容（阻塞态与设置页入口共用）。
  *
  * [blocking] = true 时是冷启动阻塞态：4 项齐全后回调 [onAllGranted] 放行，并显示「退出应用」。
- * 本页只做纯查询展示，申请与跳转都只能由用户手势发起（行右侧按钮或整行点击）。
+ * 申请和跳转只由权限行右侧的按钮触发。
  *
  * 行级水平内缩由分组容器 [PrefGroup] 按外观线给，宿主（设置页列表 / 阻塞态整屏）都不再补，
  * 因此本页在两种宿主下排版一致。
@@ -176,8 +177,8 @@ fun AppPermissionContent(
         value = withContext(Dispatchers.IO) {
             RootInfo(
                 rooted = DeviceUtils.getRootStatus(),
-                rootVersion = DeviceUtils.getRootVersion(context),
-                frameworkVersion = DeviceUtils.getFrameWorkVersion(context),
+                rootSource = DeviceUtils.getRootSource(),
+                frameworkVersion = DeviceUtils.getFrameworkDescription(),
             )
         }
     }
@@ -186,31 +187,7 @@ fun AppPermissionContent(
     // 行级水平内缩由分组容器（PrefGroup）按外观线给，宿主（设置页列表 / 阻塞态整屏）都不再补；
     // 页面底部留白也由页面自己收尾，宿主容器不提供列表底部内边距
     Column(modifier = modifier.padding(bottom = 24.dp)) {
-        // ===== Root / LSPosed：纯只读，整块放最上面（不参与门禁判定，无任何跳转）=====
-        // Root / Xposed 状态合并成单行 "title: value"，不再用 title + summary 两行展示
-        val rootStatus = stringResource(
-            if (rootInfo?.rooted == true) R.string.app_permission_root_yes else R.string.app_permission_root_no
-        )
-        val moduleStatus = stringResource(
-            if (moduleActive) R.string.app_permission_module_active else R.string.app_permission_module_inactive
-        )
-        PrefGroup(state = prefsState, title = stringResource(R.string.app_permission_root_section)) {
-            // 行都带显式 key：缺省 key 是条目序号，条件行一插一删会让后面各行换 key、连带换掉行状态
-            // 顺序固定：Root 状态 → Root 来源 → Xposed 状态 → 框架版本
-            custom(key = "root_status") {
-                PrefRow(title = "${stringResource(R.string.app_permission_root_status)}: $rootStatus")
-            }
-            // 版本行始终在位：查询未就绪时只占位，避免整行忽隐忽现（起 shell 的查询可能要等一会儿）
-            custom(key = "root_version") {
-                PrefRow(title = rootInfo?.rootVersion ?: "${stringResource(R.string.root_source)} —")
-            }
-            custom(key = "xposed_status") {
-                PrefRow(title = "${stringResource(R.string.app_permission_module_status)}: $moduleStatus")
-            }
-            custom(key = "framework_version") {
-                PrefRow(title = rootInfo?.frameworkVersion ?: "${stringResource(R.string.framework_version)} —")
-            }
-        }
+        RuntimeStatusGroup(prefsState, rootInfo, moduleActive)
 
         PermissionGroup(
             state = prefsState,
@@ -230,6 +207,36 @@ fun AppPermissionContent(
                     )
                 }
             }
+        }
+    }
+}
+
+/** 这两项只读，查询期间保留说明行的高度。 */
+@Composable
+internal fun RuntimeStatusGroup(state: PrefState, info: RootInfo?, moduleActive: Boolean) {
+    PrefGroup(state = state, title = stringResource(R.string.app_permission_root_section)) {
+        custom(key = "root_status") {
+            PrefRow(
+                title = stringResource(R.string.app_permission_root_status),
+                summary = info?.rootSource ?: "—",
+                trailing = {
+                    PrefRowValue(when (info?.rooted) {
+                        true -> stringResource(R.string.app_permission_root_yes)
+                        false -> stringResource(R.string.app_permission_root_no)
+                        null -> "—"
+                    })
+                },
+            )
+        }
+        custom(key = "xposed_status") {
+            PrefRow(
+                title = stringResource(R.string.app_permission_module_status),
+                summary = info?.frameworkVersion ?: "—",
+                trailing = {
+                    val status = if (moduleActive) R.string.app_permission_module_active else R.string.app_permission_module_inactive
+                    PrefRowValue(stringResource(status))
+                },
+            )
         }
     }
 }
@@ -272,7 +279,6 @@ internal fun PermissionGroup(
                 PrefRow(
                     title = stringResource(kind.labelRes),
                     modifier = Modifier.heightIn(min = minHeight + edge.top + edge.bottom),
-                    onClick = action,
                     trailing = if (status == null) null else {
                         { PermissionButton(status, action) }
                     },
@@ -291,7 +297,7 @@ private fun PermissionButton(status: PermissionRowState, action: (() -> Unit)?) 
         dark = if (coui) CouiTheme.isDark else LocalColorMode.current.resolveDarkTheme(),
     )
     val label = stringResource(status.label)
-    val icon = painterResource(status.icon)
+    val icon = status.icon?.let { painterResource(it) }
     val denied = stringResource(R.string.app_permission_denied)
     val modifier = Modifier.padding(start = 8.dp).widthIn(min = 96.dp, max = 144.dp)
         .semantics { if (!granted) stateDescription = denied }
@@ -305,8 +311,10 @@ private fun PermissionButton(status: PermissionRowState, action: (() -> Unit)?) 
             style = CouiButtonStyle.Primary,
             colors = colors.copy(disabledSurface = color, disabledContent = colors.content),
         ) {
-            CouiIcon(Modifier.size(16.dp), painter = icon, contentDescription = null)
-            Spacer(Modifier.width(4.dp))
+            if (icon != null) {
+                CouiIcon(Modifier.size(16.dp), painter = icon, contentDescription = null)
+                Spacer(Modifier.width(4.dp))
+            }
             CouiText(text = label, kind = CouiTextKind.Button)
         }
     } else {
@@ -320,8 +328,10 @@ private fun PermissionButton(status: PermissionRowState, action: (() -> Unit)?) 
             ),
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
         ) {
-            Icon(icon, null, Modifier.size(16.dp))
-            Spacer(Modifier.width(4.dp))
+            if (icon != null) {
+                Icon(icon, null, Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+            }
             Text(label)
         }
     }

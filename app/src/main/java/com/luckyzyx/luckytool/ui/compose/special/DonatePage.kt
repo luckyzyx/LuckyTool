@@ -1,16 +1,15 @@
 package com.luckyzyx.luckytool.ui.compose.special
 
-import android.content.Context
 import androidx.annotation.StringRes
-import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.drake.net.Get
 import com.luckyzyx.luckytool.R
@@ -22,8 +21,10 @@ import com.luckyzyx.luckytool.utils.SettingsPrefs
 import com.luckyzyx.luckytool.utils.formatDate
 import com.luckyzyx.luckytool.utils.safeOfNull
 import com.luckyzyx.luckytool.utils.showToast
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -86,6 +87,8 @@ internal suspend fun CoroutineScope.downloadDonateJson(tempDir: File): File? {
                 setDownloadTempFile()
             }.await()
             if (file.exists()) return file
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             LogUtils.e("downloadDonateJson", url, e.toString(), true)
         }
@@ -93,31 +96,29 @@ internal suspend fun CoroutineScope.downloadDonateJson(tempDir: File): File? {
     return null
 }
 
-/** 由内容组合时注册的加载器驱动 onRefresh */
-internal var donateReloader: (suspend () -> Unit)? = null
-
-/** 捐赠页入口：注册 pageKey 与内容，下拉刷新调用页面注册的加载器 */
+/** 搜索、筛选和下拉刷新只作用于当前捐赠页实例。 */
 object DonatePage {
-
-    /** 页面规格：无作用域、无重启，内容全部由 [DonateBody] 渲染 */
     val spec = PageSpec(
         pageKey = "donate",
         prefsName = SettingsPrefs,
         packName = "",
         scopes = arrayOf(),
         restartEnabled = false,
-        onRefresh = { donateReloader?.invoke() },
         selfRendered = true,
-        contentMaterial = { DonateBody(context, state, listState) },
+        screen = { title, onBack -> DonateBody(title, onBack) },
     ) {}
 }
 
 @Composable
-private fun DonateBody(c: Context, state: PrefState, listState: LazyListState) {
+private fun DonateBody(title: String, onBack: () -> Unit) {
+    val c = LocalContext.current
     val appContext = c.applicationContext
+    val state = remember(appContext) { PrefState.of(appContext, SettingsPrefs) }
+    val listState = rememberLazyListState()
     val decodeErrorText = stringResource(R.string.donate_data_decode_error)
     val scope = rememberCoroutineScope()
     var ready by remember { mutableStateOf(false) }
+    var refreshing by remember { mutableStateOf(false) }
     var data by remember { mutableStateOf<DonateRows?>(null) }
 
     suspend fun loadData() {
@@ -152,6 +153,8 @@ private fun DonateBody(c: Context, state: PrefState, listState: LazyListState) {
             } else {
                 c.showToast("Exception while download data!")
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             c.showToast("Exception while download data!")
             LogUtils.e("downloadJson", "download", e.toString(), true)
@@ -166,6 +169,8 @@ private fun DonateBody(c: Context, state: PrefState, listState: LazyListState) {
             if (date.isBlank()) return
             val lastUpdateDate = state.getString(lastUpdateKey, "null")
             if (date != lastUpdateDate || data == null) downloadJson(date)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             c.showToast("Exception while checking data!")
             LogUtils.e("checkDonateData", "checking", e.toString(), true)
@@ -187,18 +192,34 @@ private fun DonateBody(c: Context, state: PrefState, listState: LazyListState) {
         }
     }
 
-    /** 下拉刷新入口：先关闭头部可用性，跑完数据管线后恢复；管线异常只记日志，不逃逸到页面线程 */
     suspend fun reload() {
         ready = false
-        runCatching { initData() }
-            .onFailure { LogUtils.e("DonatePage", "reload", "init donate data failed: $it", true) }
-        ready = true
-    }
-    DisposableEffect(state) {
-        donateReloader = ::reload
-        onDispose { donateReloader = null }
+        try {
+            initData()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            LogUtils.e("DonatePage", "reload", "init donate data failed: $e", true)
+        } finally {
+            ready = true
+            refreshing = false
+        }
     }
     LaunchedEffect(state) { reload() }
 
-    DonateList(data, ready, state, listState)
+    DonateList(
+        data = data,
+        ready = ready,
+        state = state,
+        listState = listState,
+        title = title,
+        onBack = onBack,
+        refreshing = refreshing,
+        onRefresh = {
+            if (ready && !refreshing) {
+                refreshing = true
+                scope.launch { reload() }
+            }
+        },
+    )
 }

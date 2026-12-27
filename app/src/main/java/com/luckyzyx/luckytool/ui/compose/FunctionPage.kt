@@ -137,6 +137,12 @@ internal fun PageHost(
 ) {
     val context = LocalContext.current
     val spec = PageRegistry[route.pageKey]
+    val title = route.title.ifBlank { spec?.let { pageTitle(context, it) } ?: route.pageKey }
+    val screen = spec?.screen
+    if (screen != null) {
+        screen(title, onBack)
+        return
+    }
     // 本页作用域菜单选中的动作，动作层同样在骨架之后换层成对话框
     var pendingScopeAction by remember { mutableStateOf<String?>(null) }
 
@@ -145,7 +151,7 @@ internal fun PageHost(
     val overflowActions = topActions.filter { !(it.showAsAction && it.icon != 0) }
 
     PageScaffold(
-        title = route.title.ifBlank { spec?.let { pageTitle(context, it) } ?: route.pageKey },
+        title = title,
         onBack = onBack,
         collapseEnabled = false,
         actions = {

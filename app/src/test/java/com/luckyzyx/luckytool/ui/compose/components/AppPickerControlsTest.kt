@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import com.itos.coui.backdrop.ProvideCouiBackdrop
 import com.itos.coui.backdrop.couiBackdrop
 import com.itos.coui.backdrop.rememberCouiBackdrop
@@ -38,6 +39,7 @@ class AppPickerControlsTest {
     @Test
     fun `select all icon only toggles filtered apps and is disabled while loading or empty`() {
         val state = AppPickerUiState(true, setOf("hidden", "a"))
+        val listState = AppListState()
         var visible by mutableStateOf(listOf("a", "b").map { app ->
             AppInfo(
                 name = "应用 $app", packageName = app, icon = null, size = 0L, versionName = "",
@@ -56,7 +58,7 @@ class AppPickerControlsTest {
                             AppPickerBody(
                                 state = state,
                                 inSheet = true,
-                                listState = rememberAppListState(),
+                                listState = listState,
                                 multiMode = true,
                                 filtered = visible,
                                 loading = loading,
@@ -91,6 +93,21 @@ class AppPickerControlsTest {
             ui.clickLabel("取消全选")
             ui.advance()
             assertEquals(setOf("hidden"), state.selected)
+            ui.clickLabel("排序与过滤")
+            ui.advance()
+            fun selected(text: String) = generateSequence(requireNotNull(ui.textNode(text))) { it.parent }
+                .firstNotNullOf { it.config.getOrNull(SemanticsProperties.Selected) }
+            assertTrue(selected("应用名称"))
+            assertTrue(selected("系统应用"))
+            ui.clickText("安装时间")
+            ui.clickText("系统应用")
+            ui.advance()
+            assertEquals(AppSortMode.InstallTime, listState.sortMode)
+            assertTrue(selected("安装时间"))
+            assertEquals(false, selected("应用名称"))
+            assertEquals(false, state.includeSystem)
+            assertEquals(false, selected("系统应用"))
+            ui.snapshot("picker-filters")
             visible = emptyList()
             ui.advance()
             assertTrue(disabled())

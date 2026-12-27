@@ -655,7 +655,7 @@ private object CouiUiStyle : UiStyle {
         }
     }
 
-    /** COUI 线刷新容器：交 COUI 的下拉刷新容器，手势让位由内部按顶栏折叠比例自行处理。 */
+    /** 固定顶栏由页面直接启用刷新，折叠顶栏按展开状态启用。 */
     @Composable
     override fun RefreshBox(
         isRefreshing: Boolean,
@@ -664,10 +664,10 @@ private object CouiUiStyle : UiStyle {
         modifier: Modifier,
         content: @Composable BoxScope.() -> Unit,
     ) {
-        // COUI 线的下拉手势由容器内部的嵌套滚动接管，本身就会在顶栏未展开时让位
         CouiPullToRefreshBox(
             isRefreshing = isRefreshing,
             onRefresh = onRefresh,
+            enabled = enabled,
             modifier = modifier,
             content = content,
         )

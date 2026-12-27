@@ -27,6 +27,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -266,6 +267,7 @@ internal fun CouiPageScaffold(
                     windowInsets = insets,
                     // 搜索条并进顶栏背景面：它和标题同处一块渐变模糊背景，正文滚过时不会从透明带里穿出来
                     search = topBarSearch,
+                    compactSearch = !collapseEnabled,
                 )
             }
         },
@@ -359,6 +361,7 @@ private fun CouiCollapsingTitleBar(
     colors: CouiTopAppBarColors,
     windowInsets: WindowInsets,
     search: (@Composable () -> Unit)? = null,
+    compactSearch: Boolean = false,
 ) {
     val density = LocalDensity.current
     val direction = LocalLayoutDirection.current
@@ -371,17 +374,19 @@ private fun CouiCollapsingTitleBar(
     val topExtensionOffset =
         (CouiCollapsingAppBarDefaults.titleOnlyHeight - CouiCollapsingAppBarDefaults.collapsedTitleHeight) *
             fraction.coerceIn(0f, 1f)
+    // KernelSU 固定搜索顶栏的渐隐区在第一张卡片前 2dp 结束，不需要补偿大标题的折叠行程。
+    val radiusPx = if (compactSearch) 30f else CouiTitleBarBlurRadiusPx
     TopAppBarSurface(
         modifier = Modifier.fillMaxWidth(),
-        referenceBlurRadius = with(density) { CouiTitleBarBlurRadiusPx.toDp() },
-        bottomExtension = CouiTitleBarBlurExtension,
+        referenceBlurRadius = with(density) { radiusPx.toDp() },
+        bottomExtension = if (compactSearch) CouiPageDefaults.groupSpacing / 2 - 2.dp else CouiTitleBarBlurExtension,
         gradientSpeed = 3f,
         // 深色沿用库预设的顶部 0.4 透明度；浅色顶部 alpha 为 1.0 会完全遮住正文，
         // 这里对齐 Material 底栏玻璃的透明度，让滚过顶栏的内容透出来。
-        gradientColor = colors.backgroundColor.copy(
+        gradientColor = if (compactSearch) Color.Unspecified else colors.backgroundColor.copy(
             alpha = if (CouiTheme.isDark) 1f else CouiTitleBarTopAlpha
         ),
-        topExtension = { topExtensionOffset },
+        topExtension = { if (compactSearch) 0.dp else topExtensionOffset },
     ) {
         Layout(
             modifier = Modifier.windowInsetsPadding(windowInsets),

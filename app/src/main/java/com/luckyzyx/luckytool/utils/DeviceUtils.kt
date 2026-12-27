@@ -173,13 +173,16 @@ object DeviceUtils {
         }
     }
 
+    fun getRootVersion(context: Context): String =
+        "${context.getString(R.string.root_source)} ${getRootSource()}"
+
     /**
-     * 检测 Root 实现并组装为界面展示文本。
+     * 检测 Root 实现，返回不含字段名的来源和版本。
      *
      * 优先用 `magisk -v/-V` 识别 Magisk；否则用 `su -v/-V` 识别其他 su 实现，
      * 都没有版本输出时标为 SuperSu?，全部失败标为 Other Or Error。
      */
-    fun getRootVersion(context: Context): String {
+    fun getRootSource(): String {
         val magisk = Shell.cmd("magisk").exec()
         val magiskv = ShellUtils.fastCmd("magisk -v")
         val magiskV = ShellUtils.fastCmd("magisk -V")
@@ -187,7 +190,7 @@ object DeviceUtils {
         val suv = Shell.cmd("su -v").exec()
         val suV = Shell.cmd("su -V").exec()
 
-        val rootSource = when {
+        return when {
             magisk.isSuccess -> "$magiskv ($magiskV)"
             suh.isSuccess -> {
                 // su 可用但版本命令失败时仍标记为 SuperSu?，避免展示空串
@@ -198,19 +201,17 @@ object DeviceUtils {
 
             else -> "Other Or Error"
         }
-        return "${context.getString(R.string.root_source)} $rootSource"
     }
 
-    /**
-     * 读取 LSPosed 模块描述文件（[CommandUtils.lspProp]）中的 name 与 version 行。
-     *
-     * 文件不存在时两行都取不到，返回文本会只包含框架版本前缀。
-     */
-    fun getFrameWorkVersion(context: Context): String {
+    fun getFrameWorkVersion(context: Context): String =
+        "${context.getString(R.string.framework_version)} ${getFrameworkDescription()}"
+
+    /** 模块描述文件可能只提供名称或版本，缺失的字段不显示。 */
+    fun getFrameworkDescription(): String {
         val moduleProp = Shell.cmd("cat ${CommandUtils.lspProp}").exec().out
         val name = moduleProp.find { it.startsWith("name=") }?.substringAfter("=")
         val version = moduleProp.find { it.startsWith("version=") }?.substringAfter("=")
-        return "${context.getString(R.string.framework_version)} $name $version"
+        return listOfNotNull(name, version).joinToString(" ").trim().ifBlank { "—" }
     }
 
     /**

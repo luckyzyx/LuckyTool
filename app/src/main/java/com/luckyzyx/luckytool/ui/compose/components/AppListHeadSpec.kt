@@ -7,7 +7,7 @@ import com.itos.coui.search.CouiSearchBarDefaults
  * 应用列表头部（搜索条 + 排序筛选面板）的统一尺寸标准。
  *
  * 应用选择器、多应用、缩放窗口、深色模式、隐藏应用意图和 Material 捐赠列表共用内联搜索条。
- * COUI 捐赠列表使用浮层搜索条，只复用这里的面板间距。
+ * COUI 捐赠列表使用顶栏搜索条，排序和过滤面板与应用选择器共用。
  *
  * 搜索条的尺寸不自己定，直接取库的 [CouiSearchBarDefaults]：库里的 [com.itos.coui.search.SearchBar] 是顶栏浮层形态、
  * 需要独立的采样背景源。没有独立背景源的正文与弹层使用同尺寸的内联条。
