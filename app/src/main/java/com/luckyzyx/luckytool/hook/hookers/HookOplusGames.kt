@@ -64,6 +64,10 @@ object HookOplusGames : YukiBaseHooker() {
             if (preferences(ModulePrefs).getBoolean("remove_competition_mode_sound", false)) {
                 loadHooker(CompetitionModeSound(dexKitBridge))
             }
+            //启用X模式
+            if (preferences(ModulePrefs).getBoolean("enable_x_mode_feature", false)) {
+                loadHooker(EnableXModeFeature(dexKitBridge))
+            }
             //移除游戏助手福利页面
             if (!isNew && preferences(ModulePrefs).getBoolean("remove_welfare_page", false)) {
                 loadHooker(RemoveWelfarePage(dexKitBridge))
@@ -80,10 +84,6 @@ object HookOplusGames : YukiBaseHooker() {
         //启用开发者选项
         if (preferences(ModulePrefs).getBoolean("enable_developer_page", false)) {
             loadHooker(EnableDeveloperPage)
-        }
-        //启用X模式
-        if (preferences(ModulePrefs).getBoolean("enable_x_mode_feature", false)) {
-            loadHooker(EnableXModeFeature)
         }
         //移除部分VIP限制
         if (preferences(ModulePrefs).getBoolean("remove_some_vip_limit", false)) {
