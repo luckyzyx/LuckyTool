@@ -21,14 +21,19 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.R as LucideR
+import com.itos.coui.button.CouiButtonDefaults
+import com.itos.coui.shape.CouiShape
 import com.luckyzyx.luckytool.IAdbDebugController
 import com.luckyzyx.luckytool.R
+import com.luckyzyx.luckytool.ui.theme.LocalUiMode
+import com.luckyzyx.luckytool.ui.theme.UiMode
 import com.luckyzyx.luckytool.utils.PrefState
 import com.luckyzyx.luckytool.utils.copyStr
 import kotlinx.coroutines.CoroutineScope
@@ -199,9 +204,11 @@ fun AdbDebugDialog(
 @Composable
 private fun AdbDebugContent(state: AdbDebugDialogState) {
     val context = LocalContext.current
-    Column(modifier = Modifier.fillMaxWidth()) {
+    val coui = LocalUiMode.current == UiMode.Coui
+    // COUI 自定义正文由调用方留出操作区间距，Material 的正文槽已有底部留白。
+    Column(modifier = Modifier.fillMaxWidth().padding(bottom = if (coui) 18.dp else 0.dp)) {
         AdbEnableRow(state)
-        Spacer(Modifier.height(12.dp))
+        if (!coui) Spacer(Modifier.height(12.dp))
         AdbPortField(state)
         state.error?.let { error ->
             Spacer(Modifier.height(8.dp))
@@ -217,7 +224,7 @@ private fun AdbDebugContent(state: AdbDebugDialogState) {
             }
         }
         state.command?.let { command ->
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(if (coui) 16.dp else 12.dp))
             AdbCommandCard(
                 command = command,
                 busy = state.busy,
@@ -259,6 +266,7 @@ private fun AdbPortField(state: AdbDebugDialogState) {
         label = stringResource(R.string.adb_port),
         isError = invalid,
         keyboardOptions = AdbPortKeyboardOptions,
+        contentPadding = PaddingValues(top = 2.dp, bottom = 10.dp),
     )
 }
 
@@ -269,24 +277,27 @@ private fun AdbCommandCard(
     busy: Boolean,
     onCopy: () -> Unit,
 ) {
-    val copy = { if (!busy) onCopy() }
-    val contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+    val coui = LocalUiMode.current == UiMode.Coui
     AppCard(
         modifier = Modifier.fillMaxWidth(),
-        onClick = copy,
-        onLongClick = copy,
+        containerColor = if (coui) CouiButtonDefaults.secondaryColors().surface else Color.Unspecified,
+        shape = if (coui) CouiShape(16.dp, 2f) else null,
+        enabled = !busy,
+        onClick = onCopy,
+        onLongClick = onCopy,
     ) {
         Row(
-            modifier = Modifier.padding(contentPadding),
+            modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             currentPrefStyle().MonoText(command, Modifier.weight(1f))
             // 两条外观线各有一套图标资源，两份都给，由样式位挑自己那套
             currentPrefStyle().IconButton(
-                onClick = copy,
+                onClick = onCopy,
                 contentDescription = stringResource(R.string.copy),
                 modifier = Modifier,
-                enabled = true,
+                enabled = !busy,
                 icon = Icons.Rounded.ContentCopy,
                 painter = painterResource(LucideR.drawable.lucide_ic_copy),
                 danger = false,

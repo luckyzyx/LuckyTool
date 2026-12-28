@@ -8,7 +8,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -25,8 +24,7 @@ import com.itos.coui.theme.CouiTheme
 import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.service.GlobalFuncService
 import com.luckyzyx.luckytool.ui.activity.MainActivity
-import com.luckyzyx.luckytool.ui.compose.components.ActionListDialog
-import com.luckyzyx.luckytool.ui.compose.components.ChoiceItem
+import com.luckyzyx.luckytool.ui.compose.components.DialogHost
 import com.luckyzyx.luckytool.ui.compose.components.MainPageActivationEffect
 import com.luckyzyx.luckytool.ui.compose.components.UpdateDialogHost
 import com.luckyzyx.luckytool.ui.compose.components.UpdateStage
@@ -85,23 +83,13 @@ fun HomePage(activity: MainActivity, isCurrentPage: Boolean = true) {
     var updateClick by remember { mutableStateOf<(() -> Unit)?>(null) }
     var latestUpdate by remember { mutableStateOf<UpdateUtils.UpdateInfo?>(null) }
     var showAbout by remember { mutableStateOf(false) }
-    var aboutText by remember { mutableStateOf("") }
     var dexDialogVisible by remember { mutableStateOf(false) }
     var pendingOsVersion by remember { mutableStateOf("") }
     // 重启菜单是顶栏的弹出菜单，这里只留它选中的动作，动作层换层成对话框
     var pendingRestartAction by remember { mutableStateOf<String?>(null) }
     var showOptimizeDex by remember { mutableStateOf(false) }
     var showDonateList by remember { mutableStateOf(false) }
-    var showQrType by remember { mutableIntStateOf(-1) }
     var updateStage by remember { mutableStateOf<UpdateStage?>(null) }
-
-    // 长按作者名切换隐藏功能：两条线共用同一份写入与文案，避免两处分叉各自维护
-    /** 切换隐藏功能开关并同步关于弹窗里的署名字样；写入 PrefState 后由 Flow 驱动界面更新。 */
-    fun toggleHiddenFunction() {
-        val newValue = !settings.getBoolean("hidden_function", false)
-        settings.set("hidden_function", newValue)
-        aboutText = if (newValue) "忆清鸣、luckyzyx T" else "忆清鸣、luckyzyx"
-    }
 
     /**
      * 检查系统更新后是否需要提示重新优化 Dex：仅 Android 14 及以上生效，
@@ -191,11 +179,7 @@ fun HomePage(activity: MainActivity, isCurrentPage: Boolean = true) {
             showNotice = zh,
         ),
         onRestart = { pendingRestartAction = it },
-        onAbout = {
-            aboutText = if (settings.getBoolean("hidden_function", false)) "忆清鸣、luckyzyx T"
-                else "忆清鸣、luckyzyx"
-            showAbout = true
-        },
+        onAbout = { showAbout = true },
         onUpdate = { updateClick?.invoke() },
         onStatusLongClick = statusCardLongClick,
         onCopyDeviceInfo = {
@@ -215,19 +199,23 @@ fun HomePage(activity: MainActivity, isCurrentPage: Boolean = true) {
     // 异步结果可以保留，但只在主页真正可交互时展示弹层。
     if (!isCurrentPage) return
 
-    if (showAbout) {
+    DialogHost(visible = showAbout) {
         currentDialogStyle().Alert(
             onDismissRequest = { showAbout = false },
             confirmLabel = stringResource(android.R.string.ok),
             onConfirm = { showAbout = false },
             title = stringResource(R.string.about_author),
-            content = { AboutDialogText(aboutText, onLongClick = { toggleHiddenFunction() }) },
+            content = {
+                AboutDialogText(homeAuthors.joinToString("、", postfix = if (isDev) " T" else "")) {
+                    settings.set("hidden_function", !settings.getBoolean("hidden_function", false))
+                }
+            },
         )
     }
 
     RestartMenuUtils.RestartMenuDialogs(context, pendingRestartAction) { pendingRestartAction = null }
 
-    if (dexDialogVisible) {
+    DialogHost(visible = dexDialogVisible) {
         currentDialogStyle().Alert(
             onDismissRequest = { dexDialogVisible = false },
             confirmLabel = stringResource(android.R.string.ok),
@@ -248,7 +236,7 @@ fun HomePage(activity: MainActivity, isCurrentPage: Boolean = true) {
         )
     }
 
-    if (showOptimizeDex) {
+    DialogHost(visible = showOptimizeDex) {
         RestartMenuUtils.OptimizeDexDialog(
             context,
             RestartMenuUtils.buildScopeMaps(
@@ -258,48 +246,18 @@ fun HomePage(activity: MainActivity, isCurrentPage: Boolean = true) {
         ) { showOptimizeDex = false }
     }
 
-    if (showDonateList) {
-        // 动作列表只维护一份数据，且用 key 而不是下标路由：
-        // patreon 在非中文环境追加到末尾，用下标判断就得依赖列表长度，key 不随插入位置漂移。
-        val donateItems = arrayListOf(
-            ChoiceItem(key = "qq", title = stringResource(R.string.qq)),
-            ChoiceItem(key = "wechat", title = stringResource(R.string.wechat)),
-            ChoiceItem(key = "alipay", title = stringResource(R.string.alipay)),
-        )
-        // 非中文环境追加 patreon（恒为列表末位）
-        if (!zh) {
-            donateItems.add(ChoiceItem(key = "patreon", title = stringResource(R.string.patreon)))
-        }
-        ActionListDialog(
-            // ActionListDialog 的 title 必填，用捐赠入口自己的文案补上
-            title = stringResource(R.string.donate),
-            items = donateItems,
-            onDismiss = { showDonateList = false },
-            onSelect = { item ->
-                // 先关弹层再执行动作：路由可能紧接着打开另一个弹层，关闭必须排在它前面
-                showDonateList = false
-                when (item.key) {
-                    "qq" -> showQrType = 0
-                    "wechat" -> showQrType = 1
-                    "alipay" -> showQrType = 2
-                    "patreon" -> context.openUrl("https://www.patreon.com/LuckyTool")
-                }
-            },
-            // 这里不造「取消」：showCancel = false 让整行动作区都不画
-            showCancel = false,
-        )
-    }
-
-    if (showQrType >= 0) {
-        DonateUtils.DonateQRDialog(showQrType) { showQrType = -1 }
-    }
+    DonateUtils.DonationDialogs(
+        visible = showDonateList,
+        onDismiss = { showDonateList = false },
+        onOpenList = { title -> activity.requestFunctionNavigation("donate", title) },
+    )
 
     // 更新对话框由共用宿主渲染，主页只持有状态
     UpdateDialogHost(context, updateStage) { updateStage = it }
 }
 
 /**
- * 关于弹窗的正文：整段可长按（连续点击若干次解锁隐藏功能）。
+ * 长按整段署名切换隐藏功能，名称后的 T 跟随实际开关状态。
  *
  * 文字控件按外观线取各自的组件库与配色：直接混用会在深色外观下取到不合适的正文色。
  * 点击故意留空动作：只为了让长按手势成立。

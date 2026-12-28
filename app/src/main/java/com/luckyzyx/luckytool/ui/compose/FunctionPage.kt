@@ -1,7 +1,10 @@
 package com.luckyzyx.luckytool.ui.compose
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -9,13 +12,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,30 +23,29 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.itos.coui.scroll.couiVerticalScroll
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text as CouiText
 import com.itos.coui.theme.CouiTheme
 import com.luckyzyx.luckytool.R
+import com.luckyzyx.luckytool.data.AppVerInfo
 import com.luckyzyx.luckytool.ui.activity.MainActivity
 import com.luckyzyx.luckytool.ui.compose.components.FunctionTopBarActions
 import com.luckyzyx.luckytool.ui.compose.components.LocalPageTopInset
@@ -57,22 +55,19 @@ import com.luckyzyx.luckytool.ui.compose.components.ScrollTarget
 import com.luckyzyx.luckytool.ui.compose.components.TopBarActionButton
 import com.luckyzyx.luckytool.ui.compose.components.TopBarOverflowItem
 import com.luckyzyx.luckytool.ui.compose.components.TopBarOverflowMenu
-import com.luckyzyx.luckytool.ui.compose.components.coui.CouiIconButton
 import com.luckyzyx.luckytool.ui.compose.components.PageScaffold
 import com.luckyzyx.luckytool.ui.compose.components.NoteTone
 import com.luckyzyx.luckytool.ui.compose.components.PrefNote
+import com.luckyzyx.luckytool.ui.compose.components.PrefRowTitle
 import com.luckyzyx.luckytool.ui.compose.components.currentPrefStyle
-import com.luckyzyx.luckytool.ui.compose.components.material.MaterialTextField
+import com.luckyzyx.luckytool.ui.theme.LocalUiMode
+import com.luckyzyx.luckytool.ui.theme.UiMode
 import com.luckyzyx.luckytool.utils.AppUtils
-import com.luckyzyx.luckytool.utils.LogUtils
 import com.luckyzyx.luckytool.utils.PrefState
 import com.luckyzyx.luckytool.utils.RestartMenuUtils
-import com.luckyzyx.luckytool.utils.SettingsPrefs
-import com.luckyzyx.luckytool.utils.formatStringAuto
 import com.luckyzyx.luckytool.utils.sendPrefsValue
-import io.noties.markwon.Markwon
-import io.noties.markwon.ext.tables.TablePlugin
-import java.util.Arrays
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** 功能标签页只展示功能树；搜索是独立的一级标签页，功能页由二级页宿主 PageActivity 承载。 */
 @Composable
@@ -142,6 +137,12 @@ internal fun PageHost(
 ) {
     val context = LocalContext.current
     val spec = PageRegistry[route.pageKey]
+    val title = route.title.ifBlank { spec?.let { pageTitle(context, it) } ?: route.pageKey }
+    val screen = spec?.screen
+    if (screen != null) {
+        screen(title, onBack)
+        return
+    }
     // 本页作用域菜单选中的动作，动作层同样在骨架之后换层成对话框
     var pendingScopeAction by remember { mutableStateOf<String?>(null) }
 
@@ -150,7 +151,7 @@ internal fun PageHost(
     val overflowActions = topActions.filter { !(it.showAsAction && it.icon != 0) }
 
     PageScaffold(
-        title = route.title.ifBlank { spec?.let { pageTitle(context, it) } ?: route.pageKey },
+        title = title,
         onBack = onBack,
         collapseEnabled = false,
         actions = {
@@ -248,11 +249,7 @@ internal fun PageHost(
     ) { pendingScopeAction = null }
 }
 
-/**
- * 版本信息面板：xposed_scope 各包版本表（Markdown 表格经 Markwon 渲染）。
- *
- * visible 常驻传入，两种主题各自由自己的面板实现决定挂载与退场。
- */
+/** 面板保持常驻，包查询只随可见的正文启动，避免进入功能页就访问 PackageManager。 */
 @Composable
 private fun VersionInfoSheet(visible: MutableState<Boolean>) {
     currentPrefStyle().Sheet(
@@ -260,54 +257,107 @@ private fun VersionInfoSheet(visible: MutableState<Boolean>) {
         title = stringResource(R.string.menu_versioninfo),
         modifier = Modifier,
         closeLabel = stringResource(R.string.close),
-        doneLabel = stringResource(R.string.sheet_done),
-        // 版本表行多且每行三列，按半屏打开只会看到一小截，固定整块展开
+        doneLabel = null,
         fullScreen = true,
+        showDragHandle = false,
     ) {
-        VersionInfoTable(Modifier.weight(1f))
+        val context = LocalContext.current
+        val packages = stringArrayResource(R.array.xposed_scope)
+        val versions by produceState<List<AppVerInfo>?>(null, context, LocalConfiguration.current) {
+            value = withContext(Dispatchers.IO) {
+                val apps = AppUtils(context)
+                packages.sorted().mapNotNull { apps.getAppVerInfo(it) }
+            }
+        }
+        VersionInfoTable(versions, Modifier.weight(1f))
     }
 }
 
-/**
- * 版本表正文。
- *
- * 只在面板内容槽里组合：两种面板实现都会在不可见时跳过内容，所以每次进功能页不会白跑一遍包信息查询。
- *
- * [modifier] 由调用方给权重：表格吃满面板除标题外的剩余高度，行多时在内部滚动，不靠面板代滚。
- */
+/** 正文保留跨行选择。窄屏或大字号下改为上下排列，给包名和版本号留出整行。 */
 @Composable
-private fun VersionInfoTable(modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    // 数组资源走 Compose API，避免 LocalContext 取值在配置变化后陈旧
-    val pkgs = stringArrayResource(R.array.xposed_scope)
-    val markdown = remember(context) {
-        val list = ArrayList<String>().apply {
-            add("| name | package | version |")
-            add("| ------ | ------ | ------ |")
+internal fun VersionInfoTable(versions: List<AppVerInfo>?, modifier: Modifier = Modifier) {
+    val style = currentPrefStyle()
+    if (versions.isNullOrEmpty()) {
+        Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            if (versions == null) style.Progress(Modifier)
+            else PrefNote(stringResource(R.string.appinfo_no_match))
         }
-        Arrays.sort(pkgs)
-        pkgs.forEach { pkg ->
-            AppUtils(context).getAppVerInfo(pkg)?.let { info ->
-                list.add("| ${info.name} | $pkg | ${info.versionName}(${info.versionCode})[${info.versionCommit}] |")
+        return
+    }
+    val versionLabel = stringResource(R.string.version)
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val stacked = maxWidth < 320.dp * LocalDensity.current.fontScale
+        Column(Modifier.fillMaxSize()) {
+            if (!stacked) {
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 8.dp).semantics { heading() },
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    PrefNote(stringResource(R.string.app_label), Modifier.weight(1.2f))
+                    PrefNote(versionLabel, Modifier.weight(1f), textAlign = TextAlign.End)
+                }
+                style.Divider(Modifier)
+            }
+            // 整张表共用选区，滚出视口的行仍可参与跨行复制。
+            val scroll = rememberScrollState()
+            val scrollModifier = if (LocalUiMode.current == UiMode.Coui) {
+                Modifier.couiVerticalScroll(scroll)
+            } else {
+                Modifier.verticalScroll(scroll)
+            }
+            SelectionContainer(scrollModifier) {
+                Column(Modifier.fillMaxWidth()) {
+                    versions.forEachIndexed { index, app ->
+                        if (index > 0) style.Divider(Modifier)
+                        VersionInfoRow(app, stacked, versionLabel)
+                    }
+                }
             }
         }
-        formatStringAuto(list, "\n")
     }
-    val markwon = remember(context) {
-        Markwon.builder(context).usePlugin(TablePlugin.create(context)).build()
+}
+
+@Composable
+private fun VersionInfoRow(app: AppVerInfo, stacked: Boolean, versionLabel: String) {
+    val version = app.versionName.ifBlank { "—" }
+    val build = buildString {
+        append(app.versionCode)
+        if (app.versionCommit.isNotBlank()) append(" · ${app.versionCommit}")
     }
-    Column(
-        modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-    ) {
-        AndroidView(
-            factory = { ctx -> android.widget.TextView(ctx) },
-            modifier = Modifier.fillMaxWidth(),
-            update = { tv ->
-                tv.setTextIsSelectable(true)
-                markwon.setMarkdown(tv, markdown)
-            },
-        )
+    val row = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(vertical = 12.dp)
+    val lineSpacing = Arrangement.spacedBy(2.dp)
+    if (stacked) {
+        Column(row, verticalArrangement = lineSpacing) {
+            PrefRowTitle(app.name)
+            PrefNote(app.packName)
+            PrefNote("$versionLabel $version · $build")
+        }
+        return
+    }
+    Row(row, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.weight(1.2f), verticalArrangement = lineSpacing) {
+            PrefRowTitle(app.name)
+            PrefNote(app.packName)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = lineSpacing) {
+            // 常规行尾值限制为单行，版本名需要完整换行以便复制。
+            if (LocalUiMode.current == UiMode.Coui) {
+                CouiText(
+                    modifier = Modifier.fillMaxWidth(),
+                    text = version,
+                    kind = CouiTextKind.ItemValue,
+                    color = CouiTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.End,
+                )
+            } else {
+                Text(
+                    text = version,
+                    modifier = Modifier.fillMaxWidth(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.End,
+                )
+            }
+            PrefNote(build, Modifier.fillMaxWidth(), textAlign = TextAlign.End)
+        }
     }
 }

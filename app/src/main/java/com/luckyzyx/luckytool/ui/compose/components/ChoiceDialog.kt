@@ -78,8 +78,7 @@ private class ChoiceRowModel(
 
 /**
  * 底部按钮模型：onConfirm 为 null 时只剩「取消」（动作列表形态）；
- * confirmEnabled = false 时「确定」照常占位但呈禁用态（单选未选中时不再「点了没反应」）；
- * showCancel = false 时连「取消」也不画，供「不可关闭」的调用方去掉整行动作区。
+ * confirmEnabled = false 时「确定」照常占位但呈禁用态。
  */
 private class ChoiceButtons(
     /** 取消回调，点击取消、返回键或点击外部时触发。 */
@@ -88,8 +87,6 @@ private class ChoiceButtons(
     val onConfirm: (() -> Unit)?,
     /** 确认按钮是否可用；false 时仍占位但置灰。 */
     val confirmEnabled: Boolean = true,
-    /** 是否显示取消位；false 时整行动作区不画。 */
-    val showCancel: Boolean = true,
 )
 
 /**
@@ -230,8 +227,6 @@ fun ActionListDialog(
     onSelect: (ChoiceItem) -> Unit,
     modifier: Modifier = Modifier,
     header: (@Composable () -> Unit)? = null,
-    /** 不可关闭的场景（例如 release 版下载源选择）传 false：整行动作区不画，而不是渲染一个点了没反应的「取消」 */
-    showCancel: Boolean = true,
 ) {
     val haptic = LocalHapticFeedback.current
     val onRowClick: (ChoiceItem) -> Unit = { item ->
@@ -248,15 +243,14 @@ fun ActionListDialog(
         rows = rows,
         onDismiss = onDismiss,
         onRowClick = onRowClick,
-        buttons = ChoiceButtons(onCancel = onDismiss, onConfirm = null, showCancel = showCancel),
+        buttons = ChoiceButtons(onCancel = onDismiss, onConfirm = null),
         modifier = modifier,
         header = header,
     )
 }
 
 /**
- * 三处入口共用的弹窗外壳：标题、正文与按钮行都交给弹窗版式，
- * 「只剩取消」「一个按钮都不画」由版式自己消化，这里不做分支。
+ * 三处入口共用的弹窗外壳。动作列表只显示取消按钮。
  */
 @Composable
 private fun ChoiceDialogFrame(
@@ -274,8 +268,7 @@ private fun ChoiceDialogFrame(
         onConfirm = buttons.onConfirm,
         modifier = modifier,
         title = title,
-        // showCancel = false 时不给次级位；与确认位同时为空即无按钮的展示型弹层
-        secondaryLabel = if (buttons.showCancel) stringResource(android.R.string.cancel) else null,
+        secondaryLabel = stringResource(android.R.string.cancel),
         onSecondary = buttons.onCancel,
         confirmEnabled = buttons.confirmEnabled,
         // 正文是惰性列表：外壳若再套一层滚动会内外同向抢手势

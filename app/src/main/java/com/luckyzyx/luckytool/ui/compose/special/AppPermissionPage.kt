@@ -4,8 +4,20 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -16,18 +28,41 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.composables.icons.lucide.R as LucideR
+import com.itos.coui.button.Button as CouiButton
+import com.itos.coui.button.CouiButtonDefaults
+import com.itos.coui.button.CouiButtonStyle
+import com.itos.coui.floatingactionbutton.CouiFabColor
+import com.itos.coui.floatingactionbutton.CouiFabDefaults
+import com.itos.coui.icon.Icon as CouiIcon
+import com.itos.coui.layout.CouiPageDefaults
+import com.itos.coui.text.CouiTextKind
+import com.itos.coui.text.Text as CouiText
+import com.itos.coui.text.rememberCouiTextStyle
+import com.itos.coui.theme.CouiTheme
 import com.luckyzyx.luckytool.R
-import com.luckyzyx.luckytool.ui.compose.components.PrefRow
-import com.luckyzyx.luckytool.ui.compose.components.PrefGroup
-import com.luckyzyx.luckytool.ui.compose.components.PrefTextButton
 import com.luckyzyx.luckytool.ui.compose.PageSpec
+import com.luckyzyx.luckytool.ui.compose.components.CouiRowEdge
+import com.luckyzyx.luckytool.ui.compose.components.LocalCouiRowEdge
+import com.luckyzyx.luckytool.ui.compose.components.PrefGroup
+import com.luckyzyx.luckytool.ui.compose.components.PrefRow
+import com.luckyzyx.luckytool.ui.compose.components.PrefRowValue
 import com.luckyzyx.luckytool.ui.service.XposedServiceBridge
+import com.luckyzyx.luckytool.ui.theme.LocalColorMode
+import com.luckyzyx.luckytool.ui.theme.LocalUiMode
+import com.luckyzyx.luckytool.ui.theme.UiMode
+import com.luckyzyx.luckytool.ui.theme.resolveDarkTheme
 import com.luckyzyx.luckytool.utils.AppPermission
 import com.luckyzyx.luckytool.utils.DeviceUtils
 import com.luckyzyx.luckytool.utils.PermissionUtils
@@ -65,21 +100,18 @@ object AppPermissionPage {
     }
 }
 
-/** 权限行的查询状态快照（[PermissionUtils] 的纯查询结果） */
-/** 权限行查询状态：是否已授权、是否被永久拒绝 */
-private data class PermissionRowState(
-    /** 系统是否已授予该权限 */
-    val granted: Boolean,
-    /** 是否被用户勾选「不再询问」永久拒绝，决定入口是重新申请还是跳系统设置 */
-    val doNotAskAgain: Boolean,
-)
+internal enum class PermissionRowState(@StringRes val label: Int, @DrawableRes val icon: Int? = null) {
+    Granted(R.string.app_permission_granted),
+    Request(R.string.app_permission_action_grant, LucideR.drawable.lucide_ic_key_round),
+    OpenSettings(R.string.app_permission_open_settings, LucideR.drawable.lucide_ic_settings),
+}
 
 /** Root / LSPosed 只读信息（查询要起 shell，放 IO 线程） */
-private data class RootInfo(
+internal data class RootInfo(
     /** 是否已取得 Root 权限 */
     val rooted: Boolean,
     /** Root 实现来源描述（未就绪时由界面显示占位符） */
-    val rootVersion: String,
+    val rootSource: String,
     /** Xposed 框架版本描述（未就绪时由界面显示占位符） */
     val frameworkVersion: String,
 )
@@ -88,7 +120,7 @@ private data class RootInfo(
  * 应用权限页内容（阻塞态与设置页入口共用）。
  *
  * [blocking] = true 时是冷启动阻塞态：4 项齐全后回调 [onAllGranted] 放行，并显示「退出应用」。
- * 本页只做纯查询展示，申请与跳转都只能由用户手势发起（行右侧按钮或整行点击）。
+ * 申请和跳转只由权限行右侧的按钮触发。
  *
  * 行级水平内缩由分组容器 [PrefGroup] 按外观线给，宿主（设置页列表 / 阻塞态整屏）都不再补，
  * 因此本页在两种宿主下排版一致。
@@ -126,14 +158,15 @@ fun AppPermissionContent(
             emptyMap()
         } else {
             AppPermission.entries.associateWith { kind ->
-                PermissionRowState(
-                    granted = PermissionUtils.isGranted(activity, kind),
-                    doNotAskAgain = PermissionUtils.isDoNotAskAgain(activity, kind),
-                )
+                when {
+                    PermissionUtils.isGranted(activity, kind) -> PermissionRowState.Granted
+                    PermissionUtils.isDoNotAskAgain(activity, kind) -> PermissionRowState.OpenSettings
+                    else -> PermissionRowState.Request
+                }
             }
         }
     }
-    val allGranted = states.isNotEmpty() && states.values.all { it.granted }
+    val allGranted = states.isNotEmpty() && states.values.all { it == PermissionRowState.Granted }
     // 4 项齐全即放行（不重启 Activity）：阻塞标志由 MainActivity 的纯查询驱动
     LaunchedEffect(blocking, allGranted) {
         if (blocking && allGranted) onAllGranted()
@@ -144,8 +177,8 @@ fun AppPermissionContent(
         value = withContext(Dispatchers.IO) {
             RootInfo(
                 rooted = DeviceUtils.getRootStatus(),
-                rootVersion = DeviceUtils.getRootVersion(context),
-                frameworkVersion = DeviceUtils.getFrameWorkVersion(context),
+                rootSource = DeviceUtils.getRootSource(),
+                frameworkVersion = DeviceUtils.getFrameworkDescription(),
             )
         }
     }
@@ -154,102 +187,15 @@ fun AppPermissionContent(
     // 行级水平内缩由分组容器（PrefGroup）按外观线给，宿主（设置页列表 / 阻塞态整屏）都不再补；
     // 页面底部留白也由页面自己收尾，宿主容器不提供列表底部内边距
     Column(modifier = modifier.padding(bottom = 24.dp)) {
-        // ===== Root / LSPosed：纯只读，整块放最上面（不参与门禁判定，无任何跳转）=====
-        // Root / Xposed 状态合并成单行 "title: value"，不再用 title + summary 两行展示
-        val rootStatus = stringResource(
-            if (rootInfo?.rooted == true) R.string.app_permission_root_yes else R.string.app_permission_root_no
-        )
-        val moduleStatus = stringResource(
-            if (moduleActive) R.string.app_permission_module_active else R.string.app_permission_module_inactive
-        )
-        PrefGroup(state = prefsState, title = stringResource(R.string.app_permission_root_section)) {
-            // 行都带显式 key：缺省 key 是条目序号，条件行一插一删会让后面各行换 key、连带换掉行状态
-            // 顺序固定：Root 状态 → Root 来源 → Xposed 状态 → 框架版本
-            custom(key = "root_status") {
-                PrefRow(title = "${stringResource(R.string.app_permission_root_status)}: $rootStatus")
-            }
-            // 版本行始终在位：查询未就绪时只占位，避免整行忽隐忽现（起 shell 的查询可能要等一会儿）
-            custom(key = "root_version") {
-                PrefRow(title = rootInfo?.rootVersion ?: "${stringResource(R.string.root_source)} —")
-            }
-            custom(key = "xposed_status") {
-                PrefRow(title = "${stringResource(R.string.app_permission_module_status)}: $moduleStatus")
-            }
-            custom(key = "framework_version") {
-                PrefRow(title = rootInfo?.frameworkVersion ?: "${stringResource(R.string.framework_version)} —")
-            }
-        }
+        RuntimeStatusGroup(prefsState, rootInfo, moduleActive)
 
-        PrefGroup(
+        PermissionGroup(
             state = prefsState,
-            title = stringResource(
-                if (blocking) R.string.app_permission_blocked_title else R.string.app_permission
-            ),
-            summary = stringResource(
-                if (blocking) {
-                    R.string.app_permission_blocked_summary
-                } else {
-                    R.string.app_permission_summary
-                }
-            ),
-        ) {
-            AppPermission.entries.forEach { kind ->
-                val state = states[kind]
-                val granted = state?.granted == true
-                val doNotAskAgain = state?.doNotAskAgain == true
-                // 授权：只申请、不自动跳转，回调后重算状态
-                val onGrant: (() -> Unit)? = if (!granted && activity != null) {
-                    { PermissionUtils(activity).request(kind) { revision++ } }
-                } else {
-                    null
-                }
-                // 被「不再询问」永久拒绝：只有用户点「去设置」才跳系统设置页
-                val onOpenSettings: (() -> Unit)? =
-                    if (!granted && doNotAskAgain && activity != null) {
-                        { PermissionUtils(activity).openSystemPermissionSettings(kind) }
-                    } else {
-                        null
-                    }
-                custom(key = kind.name) {
-                    PrefRow(
-                        title = stringResource(kind.labelRes),
-                        summary = stringResource(
-                            if (granted) {
-                                R.string.app_permission_granted
-                            } else {
-                                R.string.app_permission_denied
-                            }
-                        ),
-                        // 整行点击与右侧按钮同义：永久拒绝时两者都只跳系统设置（且必须由用户手势发起）
-                        onClick = onOpenSettings ?: onGrant,
-                        // 右侧按钮给出明确可点的目标：授权 / 已授权（弱化不可点）/ 去设置
-                        trailing = if (activity == null) {
-                            null
-                        } else {
-                            {
-                                when {
-                                    granted -> PrefTextButton(
-                                        text = stringResource(R.string.app_permission_granted),
-                                        enabled = false,
-                                        onClick = {},
-                                    )
-
-                                    onOpenSettings != null -> PrefTextButton(
-                                        text = stringResource(R.string.app_permission_open_settings),
-                                        onClick = onOpenSettings,
-                                    )
-
-                                    else -> PrefTextButton(
-                                        text = stringResource(R.string.app_permission_action_grant),
-                                        onClick = onGrant ?: {},
-                                    )
-                                }
-                            }
-                        },
-                    )
-                }
-            }
-        }
+            blocking = blocking,
+            permissions = states,
+            onRequest = { kind -> activity?.let { PermissionUtils(it).request(kind) { revision++ } } },
+            onOpenSettings = { kind -> activity?.let { PermissionUtils(it).openSystemPermissionSettings(kind) } },
+        )
 
         if (blocking) {
             // 无跳过出口：阻塞态只提供逐项授权与退出应用
@@ -261,6 +207,132 @@ fun AppPermissionContent(
                     )
                 }
             }
+        }
+    }
+}
+
+/** 这两项只读，查询期间保留说明行的高度。 */
+@Composable
+internal fun RuntimeStatusGroup(state: PrefState, info: RootInfo?, moduleActive: Boolean) {
+    PrefGroup(state = state, title = stringResource(R.string.app_permission_root_section)) {
+        custom(key = "root_status") {
+            PrefRow(
+                title = stringResource(R.string.app_permission_root_status),
+                summary = info?.rootSource ?: "—",
+                trailing = {
+                    PrefRowValue(when (info?.rooted) {
+                        true -> stringResource(R.string.app_permission_root_yes)
+                        false -> stringResource(R.string.app_permission_root_no)
+                        null -> "—"
+                    })
+                },
+            )
+        }
+        custom(key = "xposed_status") {
+            PrefRow(
+                title = stringResource(R.string.app_permission_module_status),
+                summary = info?.frameworkVersion ?: "—",
+                trailing = {
+                    val status = if (moduleActive) R.string.app_permission_module_active else R.string.app_permission_module_inactive
+                    PrefRowValue(stringResource(status))
+                },
+            )
+        }
+    }
+}
+
+/** 启动时保留放行条件的说明。设置页只显示组标题，权限状态由行尾按钮表达。 */
+@Composable
+internal fun PermissionGroup(
+    state: PrefState,
+    blocking: Boolean,
+    permissions: Map<AppPermission, PermissionRowState>,
+    onRequest: (AppPermission) -> Unit,
+    onOpenSettings: (AppPermission) -> Unit,
+) {
+    // 沿用双行项的高度，字体缩放时按当前主题的字形度量计算，不渲染空白说明。
+    val minHeight = if (LocalUiMode.current == UiMode.Coui) {
+        val measurer = rememberTextMeasurer()
+        val title = measurer.measure(
+            stringResource(R.string.app_permission), rememberCouiTextStyle(CouiTextKind.ItemTitle), maxLines = 1,
+        )
+        val summary = measurer.measure(
+            stringResource(R.string.app_permission_granted), rememberCouiTextStyle(CouiTextKind.ItemSummary), maxLines = 1,
+        )
+        val textHeight = with(LocalDensity.current) { (title.size.height + summary.size.height).toDp() }
+        textHeight + CouiPageDefaults.summarySpacing + CouiPageDefaults.contentPadding * 2
+    } else 72.dp
+    PrefGroup(
+        state = state,
+        title = stringResource(if (blocking) R.string.app_permission_blocked_title else R.string.app_permission),
+        summary = if (blocking) stringResource(R.string.app_permission_blocked_summary) else null,
+    ) {
+        AppPermission.entries.forEach { kind ->
+            val status = permissions[kind]
+            val action: (() -> Unit)? = when (status) {
+                PermissionRowState.Request -> ({ onRequest(kind) })
+                PermissionRowState.OpenSettings -> ({ onOpenSettings(kind) })
+                PermissionRowState.Granted, null -> null
+            }
+            custom(key = kind.name) {
+                val edge = LocalCouiRowEdge.current ?: CouiRowEdge.None
+                PrefRow(
+                    title = stringResource(kind.labelRes),
+                    modifier = Modifier.heightIn(min = minHeight + edge.top + edge.bottom),
+                    trailing = if (status == null) null else {
+                        { PermissionButton(status, action) }
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PermissionButton(status: PermissionRowState, action: (() -> Unit)?) {
+    val granted = status == PermissionRowState.Granted
+    val coui = LocalUiMode.current == UiMode.Coui
+    val color = CouiFabDefaults.containerColor(
+        if (granted) CouiFabColor.Phone else CouiFabColor.Recorder,
+        dark = if (coui) CouiTheme.isDark else LocalColorMode.current.resolveDarkTheme(),
+    )
+    val label = stringResource(status.label)
+    val icon = status.icon?.let { painterResource(it) }
+    val denied = stringResource(R.string.app_permission_denied)
+    val modifier = Modifier.padding(start = 8.dp).widthIn(min = 96.dp, max = 144.dp)
+        .semantics { if (!granted) stateDescription = denied }
+    if (coui) {
+        // 直接使用填色按钮，避免透明按钮的玻璃底在权限卡片上形成第二层轮廓。
+        val colors = CouiButtonDefaults.primaryColors(color)
+        CouiButton(
+            modifier = modifier,
+            onClick = { action?.invoke() },
+            enabled = action != null,
+            style = CouiButtonStyle.Primary,
+            colors = colors.copy(disabledSurface = color, disabledContent = colors.content),
+        ) {
+            if (icon != null) {
+                CouiIcon(Modifier.size(16.dp), painter = icon, contentDescription = null)
+                Spacer(Modifier.width(4.dp))
+            }
+            CouiText(text = label, kind = CouiTextKind.Button)
+        }
+    } else {
+        Button(
+            modifier = modifier,
+            onClick = { action?.invoke() },
+            enabled = action != null,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = color, contentColor = CouiFabDefaults.contentColor,
+                disabledContainerColor = color, disabledContentColor = CouiFabDefaults.contentColor,
+            ),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+        ) {
+            if (icon != null) {
+                Icon(icon, null, Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+            }
+            Text(label)
         }
     }
 }

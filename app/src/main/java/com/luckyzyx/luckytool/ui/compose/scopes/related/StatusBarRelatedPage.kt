@@ -8,6 +8,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.ui.compose.components.AppPickerDialog
+import com.luckyzyx.luckytool.ui.compose.components.DialogHost
 import com.luckyzyx.luckytool.ui.compose.components.PrefRow
 import com.luckyzyx.luckytool.ui.compose.components.PrefRowInset
 import com.luckyzyx.luckytool.ui.compose.PageSpec
@@ -106,7 +107,7 @@ object StatusBarRelatedPage {
                                 colors = itemColors(slot),
                             )
                         }
-                        if (showPicker) {
+                        DialogHost(visible = showPicker) {
                             AppPickerDialog(
                                 title = stringResource(R.string.set_custom_music_fluid_cloud_whitelist),
                                 multiMode = true,

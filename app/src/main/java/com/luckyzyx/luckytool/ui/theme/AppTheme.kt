@@ -24,8 +24,10 @@ import androidx.core.view.WindowCompat
 import com.luckyzyx.luckytool.ui.shell.LocalEnableBlur
 import com.luckyzyx.luckytool.ui.shell.LocalEnableFloatingBottomBar
 import com.luckyzyx.luckytool.ui.shell.LocalFloatingBottomBarStyle
+import com.luckyzyx.luckytool.ui.shell.LocalShowBottomBarLabels
 import com.luckyzyx.luckytool.ui.shell.LocalCategoryBadgeColors
 import com.luckyzyx.luckytool.ui.shell.LocalEnableNavigationBadge
+import com.luckyzyx.luckytool.ui.shell.PageScaleDefault
 import com.luckyzyx.luckytool.ui.shell.ShellSettingsController
 
 /** 关闭动态取色、且未选自定义主题色时的种子色：M3 基线紫，与 light/darkColorScheme() 的默认种子色一致。 */
@@ -128,7 +130,7 @@ fun AppTheme(
 ) {
     // 切换 ui_mode 时两条外观线位于不同的组合位置：直接切换会销毁重建整棵内容子树
     //（导航宿主、返回栈和页面状态全部丢失，观感等同重启应用）。
-    // movableContentOf 把同一份内容在两条外观线之间「搬移」：槽表（状态）随内容走，只有主题被替换。
+    // 两条外观线和 COUI 内部两种取色路径共用这份可移动内容，保留返回栈和页面状态。
     // content 通过 rememberUpdatedState 间接化，避免把首次组合的 lambda 实例永久固化。
     val currentContent = rememberUpdatedState(content)
     val movableContent = remember { movableContentOf { currentContent.value() } }
@@ -164,7 +166,7 @@ internal fun themeWindowAppearance(darkTheme: Boolean) {
  * `ThemeUtils.initTheme(context)` 同步平台 DayNight 主题（AppCompat 在明暗实际变化时
  * 会重建 Activity），否则矢量图的 `?attr/colorControlNormal` 仍按旧明暗解析而不可见。
  *
- * 界面缩放（page_scale）：覆盖 [LocalDensity]，只缩放 density，fontScale 原样透传。
+ * 界面缩放（page_scale）：100% 沿用系统 [LocalDensity]，其他比例只缩放 density，保留系统 fontScale。
  */
 @Composable
 fun AppTheme(content: @Composable () -> Unit) {
@@ -177,7 +179,8 @@ fun AppTheme(content: @Composable () -> Unit) {
 
     val systemDensity = LocalDensity.current
     val density = remember(systemDensity, shellSettings.pageScale) {
-        Density(systemDensity.density * shellSettings.pageScale, systemDensity.fontScale)
+        if (shellSettings.pageScale == PageScaleDefault) systemDensity
+        else Density(systemDensity.density * shellSettings.pageScale, systemDensity.fontScale)
     }
 
     CompositionLocalProvider(
@@ -187,6 +190,7 @@ fun AppTheme(content: @Composable () -> Unit) {
         LocalEnableBlur provides shellSettings.enableBlur,
         LocalEnableFloatingBottomBar provides shellSettings.enableFloatingBottomBar,
         LocalFloatingBottomBarStyle provides shellSettings.floatingBottomBarStyle,
+        LocalShowBottomBarLabels provides shellSettings.showBottomBarLabels,
         // 多彩分类徽标只属于 COUI 线：Material 线始终是主题色的单色徽标，偏好只在 COUI 线生效
         LocalCategoryBadgeColors provides
             (uiMode == UiMode.Coui && shellSettings.categoryBadgeColors),

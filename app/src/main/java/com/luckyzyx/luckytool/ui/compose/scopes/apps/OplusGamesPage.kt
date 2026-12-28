@@ -9,6 +9,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.ui.compose.components.AppPickerDialog
+import com.luckyzyx.luckytool.ui.compose.components.DialogHost
 import com.luckyzyx.luckytool.ui.compose.components.PrefRow
 import com.luckyzyx.luckytool.ui.compose.components.PrefRowChevron
 import com.luckyzyx.luckytool.ui.compose.components.PrefRowInset
@@ -161,7 +162,7 @@ object OplusGamesPage {
                         onClick = { show = true },
                     )
                 }
-                if (show) {
+                DialogHost(visible = show) {
                     AppPickerDialog(
                         title = stringResource(R.string.custom_media_player_support),
                         multiMode = true,
@@ -191,7 +192,7 @@ object OplusGamesPage {
                         onClick = { show = true },
                     )
                 }
-                if (show) {
+                DialogHost(visible = show) {
                     AppPickerDialog(
                         title = stringResource(R.string.custom_barrage_notification_whitelist),
                         multiMode = true,

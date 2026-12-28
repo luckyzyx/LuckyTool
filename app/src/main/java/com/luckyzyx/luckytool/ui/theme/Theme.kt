@@ -159,7 +159,7 @@ object ThemeController {
      * 读取主题设置。
      *
      * Material 线的取色由 key_color / use_dynamic_color 决定；COUI 线由 coui_dynamic_color
-     * 决定使用 COUI 预设配色还是跟随同一份取色设置，跟随时才把结果翻译成 COUI 语义色。
+     * 决定使用 COUI 局部预设还是通过全局 M3 适配器跟随同一份取色设置。
      * COUI 线的轮廓光另由 coui_contour_glow 控制，与配色选择互不影响。
      */
     fun getAppSettings(context: Context): AppSettings {

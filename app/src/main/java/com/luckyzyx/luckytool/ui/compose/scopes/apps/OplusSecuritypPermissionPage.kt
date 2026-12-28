@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.service.UserService
 import com.luckyzyx.luckytool.ui.compose.components.ChoiceItem
+import com.luckyzyx.luckytool.ui.compose.components.DialogHost
 import com.luckyzyx.luckytool.ui.compose.components.PrefRow
 import com.luckyzyx.luckytool.ui.compose.components.PrefRowInset
 import com.luckyzyx.luckytool.ui.compose.components.SingleChoiceDialog
@@ -98,7 +99,7 @@ object OplusSecuritypPermissionPage {
                         )
                     }
 
-                    userDialogData?.let { data ->
+                    DialogHost(request = userDialogData) { data ->
                         // items 用 remember(data) 固定身份：SingleChoiceDialog 的临时选中按 items 记忆，
                         // 每次重组重建列表会把用户刚点的行重置回初始值
                         val items = remember(data) {

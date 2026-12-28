@@ -34,6 +34,7 @@ import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.data.MemcConfigActivity
 import com.luckyzyx.luckytool.data.MemcConfigPackage
 import com.luckyzyx.luckytool.ui.compose.components.ActionListDialog
+import com.luckyzyx.luckytool.ui.compose.components.DialogHost
 import com.luckyzyx.luckytool.ui.compose.components.pageInset
 import com.luckyzyx.luckytool.ui.compose.components.AppPickerDialog
 import com.luckyzyx.luckytool.ui.compose.components.ChoiceItem
@@ -348,7 +349,7 @@ internal fun LazyItemScope.MemcConfigContent() {
         }
     }
 
-    if (showPkgDialog) {
+    DialogHost(visible = showPkgDialog) {
         MemcPackageDialog(
             context = context,
             initial = pkgTarget,
@@ -364,7 +365,7 @@ internal fun LazyItemScope.MemcConfigContent() {
         )
     }
 
-    if (showActDialog) {
+    DialogHost(visible = showActDialog) {
         MemcActivityDialog(
             context = context,
             initial = actTarget,
@@ -380,7 +381,7 @@ internal fun LazyItemScope.MemcConfigContent() {
         )
     }
 
-    if (showResetConfirm) {
+    DialogHost(visible = showResetConfirm) {
         ConfirmDialog(
             title = stringResource(R.string.reset),
             message = stringResource(R.string.restore_frame_insertion_configuration_data),
@@ -392,7 +393,7 @@ internal fun LazyItemScope.MemcConfigContent() {
         )
     }
 
-    if (showVersionSheet) {
+    DialogHost(visible = showVersionSheet) {
         ActionListDialog(
             title = stringResource(R.string.memc_version_select_title),
             items = listOf("x7", "x7p").map { ChoiceItem(key = it, title = it) },
@@ -632,6 +633,34 @@ internal fun MemcPackageDialog(
         onConfirm = confirm,
         secondaryLabel = stringResource(if (canRemove) R.string.remove else android.R.string.cancel),
         onSecondary = onSecondary,
+        childDialogs = {
+            DialogHost(visible = showAppPicker) {
+                AppPickerDialog(
+                    title = "PackageName",
+                    multiMode = false,
+                    onDismiss = { showAppPicker = false },
+                    onConfirm = { list ->
+                        if (list.isNotEmpty()) packName = list.first().packageName
+                        showAppPicker = false
+                    },
+                )
+            }
+
+            DialogHost(request = initial?.takeIf { showDeleteConfirm }) { target ->
+                ConfirmDialog(
+                    title = stringResource(R.string.remove),
+                    message = stringResource(
+                        R.string.confirm_to_delete_this_configuration,
+                        target.packName,
+                    ),
+                    onDismiss = { showDeleteConfirm = false },
+                    onConfirm = {
+                        showDeleteConfirm = false
+                        onDelete(target)
+                    },
+                )
+            }
+        },
         content = {
             // 外壳与按钮行两条线共用，正文的输入框由样式位按外观线画
             MemcPackageFields(
@@ -646,33 +675,6 @@ internal fun MemcPackageDialog(
             )
         },
     )
-
-    if (showAppPicker) {
-        AppPickerDialog(
-            title = "PackageName",
-            multiMode = false,
-            onDismiss = { showAppPicker = false },
-            onConfirm = { list ->
-                if (list.isNotEmpty()) packName = list.first().packageName
-                showAppPicker = false
-            },
-        )
-    }
-
-    if (showDeleteConfirm && initial != null) {
-        ConfirmDialog(
-            title = stringResource(R.string.remove),
-            message = stringResource(
-                R.string.confirm_to_delete_this_configuration,
-                initial.packName,
-            ),
-            onDismiss = { showDeleteConfirm = false },
-            onConfirm = {
-                showDeleteConfirm = false
-                onDelete(initial)
-            },
-        )
-    }
 }
 
 /**
@@ -864,6 +866,45 @@ internal fun MemcActivityDialog(
         onConfirm = confirm,
         secondaryLabel = stringResource(if (canRemove) R.string.remove else android.R.string.cancel),
         onSecondary = onSecondary,
+        childDialogs = {
+            DialogHost(visible = showAppPicker) {
+                AppPickerDialog(
+                    title = "PackageName",
+                    multiMode = false,
+                    onDismiss = { showAppPicker = false },
+                    onConfirm = { list ->
+                        if (list.isNotEmpty()) packName = list.first().packageName
+                        showAppPicker = false
+                    },
+                )
+            }
+
+            DialogHost(visible = showActivityPicker) {
+                MemcActivityPickerDialog(
+                    options = activityOptions,
+                    onDismiss = { showActivityPicker = false },
+                    onSelect = { option ->
+                        activity = option.name
+                        showActivityPicker = false
+                    },
+                )
+            }
+
+            DialogHost(request = initial?.takeIf { showDeleteConfirm }) { target ->
+                ConfirmDialog(
+                    title = stringResource(R.string.remove),
+                    message = stringResource(
+                        R.string.confirm_to_delete_this_configuration,
+                        target.activity,
+                    ),
+                    onDismiss = { showDeleteConfirm = false },
+                    onConfirm = {
+                        showDeleteConfirm = false
+                        onDelete(target)
+                    },
+                )
+            }
+        },
         content = {
             // 外壳与按钮行两条线共用，正文的输入框由样式位按外观线画
             MemcActivityFields(
@@ -879,44 +920,6 @@ internal fun MemcActivityDialog(
             )
         },
     )
-
-    if (showAppPicker) {
-        AppPickerDialog(
-            title = "PackageName",
-            multiMode = false,
-            onDismiss = { showAppPicker = false },
-            onConfirm = { list ->
-                if (list.isNotEmpty()) packName = list.first().packageName
-                showAppPicker = false
-            },
-        )
-    }
-
-    if (showActivityPicker) {
-        MemcActivityPickerDialog(
-            options = activityOptions,
-            onDismiss = { showActivityPicker = false },
-            onSelect = { option ->
-                activity = option.name
-                showActivityPicker = false
-            },
-        )
-    }
-
-    if (showDeleteConfirm && initial != null) {
-        ConfirmDialog(
-            title = stringResource(R.string.remove),
-            message = stringResource(
-                R.string.confirm_to_delete_this_configuration,
-                initial.activity,
-            ),
-            onDismiss = { showDeleteConfirm = false },
-            onConfirm = {
-                showDeleteConfirm = false
-                onDelete(initial)
-            },
-        )
-    }
 }
 
 /**

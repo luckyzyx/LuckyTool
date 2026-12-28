@@ -9,6 +9,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.ui.compose.components.ConfirmDialog
+import com.luckyzyx.luckytool.ui.compose.components.DialogHost
 import com.luckyzyx.luckytool.ui.compose.components.PrefRowInset
 import com.luckyzyx.luckytool.ui.compose.components.PrefSwitchRow
 import com.luckyzyx.luckytool.ui.compose.PageSpec
@@ -84,7 +85,7 @@ object CorePatchPage {
                         onCheckedChange = ::apply,
                     )
                 }
-                if (showWarning) {
+                DialogHost(visible = showWarning) {
                     // 两条线的弹窗与按钮样式由 ConfirmDialog 分派；这个提示只有「确定」一个出路，
                     // 因此不画取消按钮（返回键 / 点外部仍然关掉）
                     ConfirmDialog(

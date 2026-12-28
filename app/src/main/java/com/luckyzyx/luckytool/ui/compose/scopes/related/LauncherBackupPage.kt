@@ -17,6 +17,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.lucide.R as LucideR
 import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.ui.compose.components.ConfirmDialog
+import com.luckyzyx.luckytool.ui.compose.components.DialogHost
 import com.luckyzyx.luckytool.ui.compose.components.PrefIconButton
 import com.luckyzyx.luckytool.ui.compose.PageSpec
 import com.luckyzyx.luckytool.utils.LauncherBackupHint
@@ -224,8 +225,7 @@ object LauncherBackupPage {
                         }
 
                         // 恢复必须二次确认：会先自动补拍一份 pre_restore，然后整表覆盖布局
-                        val target = pendingRestoreState.value
-                        if (target != null) {
+                        DialogHost(request = pendingRestoreState.value) { target ->
                             ConfirmDialog(
                                 title = stringResource(R.string.launcher_backup_restore_title),
                                 message = stringResource(R.string.launcher_backup_restore_message, target.fileName),
@@ -244,8 +244,7 @@ object LauncherBackupPage {
                         }
 
                         // 删除同样要二次确认：文件删掉就没有回滚点，只能重新备份
-                        val deleting = pendingDeleteState.value
-                        if (deleting != null) {
+                        DialogHost(request = pendingDeleteState.value) { deleting ->
                             ConfirmDialog(
                                 title = stringResource(R.string.launcher_backup_delete_title),
                                 message = stringResource(R.string.launcher_backup_delete_message, deleting.fileName),

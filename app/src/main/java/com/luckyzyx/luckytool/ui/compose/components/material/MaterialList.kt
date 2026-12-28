@@ -367,13 +367,30 @@ fun MaterialListItem(
     /** 尾部内容，如开关、箭头或当前值。 */
     trailingContent: @Composable (() -> Unit)? = null,
 ) {
+    val shapes = LocalListItemShapes.current ?: ListItemDefaults.segmentedShapes(0, 1).withoutShapeAnimation()
+    // 空点击回调仍会触发行波纹，还会让读屏把只含尾部按钮的整行识别为按钮。
+    if (onClick == null && onLongClick == null) {
+        M3SegmentedListItem(
+            shapes = shapes,
+            modifier = modifier,
+            enabled = enabled,
+            colors = colors,
+            leadingContent = leadingContent,
+            trailingContent = trailingContent,
+            overlineContent = overlineContent,
+            supportingContent = supportingContent,
+            verticalAlignment = Alignment.CenterVertically,
+            content = headlineContent,
+        )
+        return
+    }
     M3SegmentedListItem(
         onClick = onClick ?: {},
         onLongClick = onLongClick,
         enabled = enabled,
         colors = colors,
         interactionSource = interactionSource,
-        shapes = LocalListItemShapes.current ?: ListItemDefaults.segmentedShapes(0, 1).withoutShapeAnimation(),
+        shapes = shapes,
         modifier = modifier,
         leadingContent = leadingContent,
         trailingContent = trailingContent,

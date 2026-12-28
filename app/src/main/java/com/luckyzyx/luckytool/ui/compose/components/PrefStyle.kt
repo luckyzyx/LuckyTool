@@ -1,7 +1,9 @@
 package com.luckyzyx.luckytool.ui.compose.components
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
@@ -49,13 +51,9 @@ internal interface PrefStyle {
     @Composable
     fun Chevron()
 
-    /**
-     * 行首 / 行尾图标（[icon] 与 [painter] 至少给一个）。
-     * 两条的外观线各有一套图标资源，调用点两份都给，由实现挑自己那套：本线优先 [painter]，
-     * 另一条线优先 [icon]，缺哪份就回落另一份。
-     */
+    /** 行图标由对应的外观线选取。只有 COUI 行首按 [isLeading] 缩放图形。 */
     @Composable
-    fun Icon(icon: ImageVector?, painter: Painter?)
+    fun Icon(icon: ImageVector, @DrawableRes couiIcon: Int?, isLeading: Boolean)
 
     /**
      * 分组之外的说明文字。
@@ -115,7 +113,7 @@ internal interface PrefStyle {
     @Composable
     fun TextButton(text: String, onClick: () -> Unit, modifier: Modifier, enabled: Boolean)
 
-    /** 画图标按钮：[icon] / [painter] 的取舍同 [Icon]；[danger] 为 true 时用警示配色标示删除这类不可逆动作。 */
+    /** 图标按钮在 COUI 下优先使用 [painter]，在 Material 下优先使用 [icon]。[danger] 标记删除等不可逆操作。 */
     @Composable
     fun IconButton(
         onClick: () -> Unit,
@@ -186,6 +184,7 @@ internal interface PrefStyle {
      * [readOnly] 用于值只由别的控件改写的格子：COUI 线目前不把该参数转给输入框，只作语义声明。
      * [isError] 标出格式不合法的输入；[textStyle] 只对 material 线生效（例如十六进制框要等宽字体，
      * COUI 的字体由库统一决定）。[trailingIcon] 放清空键、筛选入口这类行尾控件。
+     * [contentPadding] 可覆盖 COUI 输入行默认的卡片内边距，供已留白的弹窗正文使用。
      */
     @Composable
     fun TextField(
@@ -202,6 +201,7 @@ internal interface PrefStyle {
         isError: Boolean = false,
         keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
         textStyle: TextStyle? = null,
+        contentPadding: PaddingValues? = null,
     )
 
     /** 顶部分段切换：Material 线是带下划线的次级 Tab 行，COUI 线是库的分段选择器 */
@@ -253,8 +253,8 @@ internal interface PrefStyle {
      * 底部面板。
      *
      * [visible] 常驻传入：material 线只在可见时组合，COUI 线始终组合、显隐交给面板自身。
-     * 标题进顶栏；[closeLabel] / [doneLabel] 只是 COUI 顶栏的左右按钮（都只收起面板），
-     * material 线靠遮罩与返回键关闭，两个标签用不上。
+     * COUI 使用 [closeLabel] 和 [doneLabel] 控制左右操作。[showDragHandle] 为 false 时，
+     * Material 用 [closeLabel] 为关闭按钮提供读屏描述。隐藏拖拽条不禁用下拉关闭。
      *
      * [fullScreen] 为 true 时面板占满可用高度、打开即整块展开，正文吃满剩余高度并自己滚动；
      * 默认 false 按内容收口（COUI 固定半屏），适合排序、筛选这类短表单。
@@ -268,6 +268,7 @@ internal interface PrefStyle {
         closeLabel: String?,
         doneLabel: String?,
         fullScreen: Boolean = false,
+        showDragHandle: Boolean = true,
         content: @Composable ColumnScope.() -> Unit,
     )
 }

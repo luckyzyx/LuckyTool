@@ -1,9 +1,11 @@
 package com.luckyzyx.luckytool.ui.compose.components.style
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -26,6 +28,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -57,6 +60,7 @@ import com.luckyzyx.luckytool.ui.compose.components.CouiRowSummary
 import com.luckyzyx.luckytool.ui.compose.components.CouiRowTitle
 import com.luckyzyx.luckytool.ui.compose.components.CouiRowValue
 import com.luckyzyx.luckytool.ui.compose.components.CouiRowsColumn
+import com.luckyzyx.luckytool.ui.compose.components.LocalCouiRowEdge
 import com.luckyzyx.luckytool.ui.compose.components.PrefCardRow
 import com.luckyzyx.luckytool.ui.compose.components.PrefRow
 import com.luckyzyx.luckytool.ui.compose.components.PrefStyle
@@ -70,6 +74,7 @@ import com.luckyzyx.luckytool.ui.compose.components.coui.CouiTextField
 import com.luckyzyx.luckytool.ui.compose.components.coui.CouiIconButton
 import com.luckyzyx.luckytool.ui.compose.components.coui.CouiIconsExt
 import com.luckyzyx.luckytool.ui.compose.components.coui.CouiTextButton
+import com.luckyzyx.luckytool.ui.compose.components.couiLeadingIcon
 import com.luckyzyx.luckytool.ui.compose.components.couiTrailingIconTint
 import com.luckyzyx.luckytool.ui.compose.components.pageInset
 import com.luckyzyx.luckytool.ui.compose.components.snapToStep
@@ -112,17 +117,15 @@ internal object CouiPrefStyle : PrefStyle {
         )
     }
 
-    /** 设置行左侧图标：painter 优先，其次把 ImageVector 记成 painter；两者都无时不占位。 */
+    /** 按需加载 COUI 资源，未指定时沿用传入的矢量图标。 */
     @Composable
-    override fun Icon(icon: ImageVector?, painter: Painter?) {
-        val resolved = painter ?: icon?.let { rememberVectorPainter(it) }
-        if (resolved != null) {
-            Icon(
-                painter = resolved,
-                contentDescription = null,
-                tint = CouiTheme.colorScheme.onSurface,
-            )
-        }
+    override fun Icon(icon: ImageVector, @DrawableRes couiIcon: Int?, isLeading: Boolean) {
+        Icon(
+            modifier = if (isLeading) Modifier.couiLeadingIcon() else Modifier,
+            painter = couiIcon?.let { painterResource(it) } ?: rememberVectorPainter(icon),
+            contentDescription = null,
+            tint = CouiTheme.colorScheme.onSurface,
+        )
     }
 
     /** 说明/错误提示文本：Summary 用 COUI 说明色，Error 退回正文色（COUI 色板无 error 角色）。 */
@@ -141,13 +144,13 @@ internal object CouiPrefStyle : PrefStyle {
         )
     }
 
-    /** 等宽文本：在 COUI Search 字号基础上换成等宽字体与正文色，用于展示需要对齐的字符串。 */
+    /** 短命令使用说明字号和等宽字体，长地址可在空格处换行。 */
     @Composable
     override fun MonoText(text: String, modifier: Modifier) {
         BasicText(
             text = text,
             modifier = modifier,
-            style = rememberCouiTextStyle(CouiTextKind.Search).copy(
+            style = rememberCouiTextStyle(CouiTextKind.ItemSummary).copy(
                 color = CouiTheme.colorScheme.onSurface,
                 fontFamily = FontFamily.Monospace,
             ),
@@ -206,7 +209,9 @@ internal object CouiPrefStyle : PrefStyle {
         // 外部值变化时同步回页内值；拖动期间 value 不变，因此不会覆盖用户手势
         LaunchedEffect(value) { if (!dragging) dragValue = value.toFloat() }
         val shown = if (dragging) dragValue else value.toFloat()
-        Column(modifier = modifier.fillMaxWidth()) {
+        // 滑条行由标题与轨道组成，首尾留白放在整行两端。
+        val edge = LocalCouiRowEdge.current
+        Column(modifier = modifier.fillMaxWidth().padding(top = edge?.top ?: 0.dp, bottom = edge?.bottom ?: 0.dp)) {
             // 标题行：标题 + 当前值，行高与开关行一致
             CouiItem(
                 title = { CouiRowTitle(title, enabled, pageColors) },
@@ -415,6 +420,7 @@ internal object CouiPrefStyle : PrefStyle {
         isError: Boolean,
         keyboardOptions: KeyboardOptions,
         textStyle: TextStyle?,
+        contentPadding: PaddingValues?,
     ) {
         // readOnly 不转给 CouiTextField：接了会让格子真的进只读态，点按与选中行为随之改变，
         // 而这些格子靠浮层接点击；落盘时机依旧由调用方守着，字体也由库统一决定，textStyle 用不上
@@ -428,6 +434,7 @@ internal object CouiPrefStyle : PrefStyle {
             isError = isError,
             singleLine = singleLine,
             keyboardOptions = keyboardOptions,
+            contentPadding = contentPadding,
             leadingIcon = leadingIcon,
             trailingIcon = trailingIcon,
         )
@@ -520,6 +527,7 @@ internal object CouiPrefStyle : PrefStyle {
         closeLabel: String?,
         doneLabel: String?,
         fullScreen: Boolean,
+        showDragHandle: Boolean,
         content: @Composable ColumnScope.() -> Unit,
     ) {
         val dismiss = { visible.value = false }
@@ -532,7 +540,8 @@ internal object CouiPrefStyle : PrefStyle {
             },
             // 全屏时不再由面板替正文滚：正文拿整块高度自己滚，否则外层无界高度下正文撑不开
             scrollableContent = !fullScreen,
-            showDragHandle = true,
+            nestedScrollEnabled = fullScreen,
+            showDragHandle = showDragHandle,
             leadingButton = closeLabel?.let { CouiSheetButton(label = it, onClick = dismiss) },
             titleContent = { CouiText(text = title, kind = CouiTextKind.SheetTitle) },
             trailingButton = doneLabel?.let { CouiSheetButton(label = it, onClick = dismiss) },

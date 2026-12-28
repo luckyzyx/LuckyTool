@@ -23,7 +23,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
-import com.luckyzyx.luckytool.ui.compose.components.LocalTopBarCollapsedFraction
+import com.luckyzyx.luckytool.ui.compose.components.LocalPageTopInset
 import kotlin.math.roundToInt
 
 /** 触发刷新所需的下拉位移。 */
@@ -55,6 +55,7 @@ private val CouiRefreshIndicatorSize = 24.dp
 internal fun CouiPullToRefreshBox(
     isRefreshing: Boolean,
     onRefresh: () -> Unit,
+    enabled: Boolean,
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -64,8 +65,8 @@ internal fun CouiPullToRefreshBox(
     val pull = remember { mutableFloatStateOf(0f) }
     val atTop = remember { mutableStateOf(true) }
     val currentOnRefresh = rememberUpdatedState(onRefresh)
-    // 顶栏还没完全展开时把手势让给顶栏，否则会顶住展开动作、误触发下拉动画。
-    val canPullDown = rememberUpdatedState(LocalTopBarCollapsedFraction.current <= 0f)
+    // 固定顶栏没有可展开的行程，是否让出手势由页面判断。
+    val canPullDown = rememberUpdatedState(enabled)
     val connection = remember(thresholdPx) {
         CouiPullToRefreshConnection(
             pull = pull,
@@ -83,10 +84,11 @@ internal fun CouiPullToRefreshBox(
     Box(modifier = modifier.nestedScroll(connection)) {
         content()
         if (visiblePull > 0f) {
+            val topInset = LocalPageTopInset.current
             CouiCircularProgressIndicator(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .offset { IntOffset(0, (visiblePull - indicatorSizePx).roundToInt()) }
+                    .offset { IntOffset(0, topInset.roundToPx() + (visiblePull - indicatorSizePx).roundToInt()) }
                     .size(CouiRefreshIndicatorSize),
             )
         }
@@ -106,13 +108,13 @@ private class CouiPullToRefreshConnection(
     private val atTop: MutableState<Boolean>,
     /** 触发刷新所需的位移阈值（像素）。 */
     private val thresholdPx: Float,
-    /** 顶栏是否完全展开；为 false 时把手势让给顶栏，不累积下拉。 */
+    /** 页面不允许刷新时，手势留给顶栏或正文。 */
     private val canPullDown: State<Boolean>,
     /** 读到时取最新的刷新回调，避免闭包捕获旧 lambda。 */
     private val onRefresh: State<() -> Unit>,
 ) : NestedScrollConnection {
 
-    /** 上推时先收回已累积的下拉量；下拉时仅在内容到顶且顶栏完全展开时按阻尼累积，并夹在最大行程内。 */
+    /** 上推时先收回已累积的下拉量。下拉时仅在可刷新且内容到顶时按阻尼累积。 */
     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
         if (source != NestedScrollSource.UserInput) return Offset.Zero
         if (available.y < 0f) {

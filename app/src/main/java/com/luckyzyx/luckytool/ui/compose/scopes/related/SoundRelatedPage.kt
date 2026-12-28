@@ -14,6 +14,7 @@ import androidx.core.graphics.toColorInt
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.ui.compose.components.ColorPickerDialog
+import com.luckyzyx.luckytool.ui.compose.components.DialogHost
 import com.luckyzyx.luckytool.ui.compose.components.PrefColorPreview
 import com.luckyzyx.luckytool.ui.compose.components.PrefRow
 import com.luckyzyx.luckytool.ui.compose.components.PrefRowInset
@@ -136,7 +137,7 @@ object SoundRelatedPage {
                             onClick = { showPicker = true },
                         )
                     }
-                    if (showPicker) {
+                    DialogHost(visible = showPicker) {
                         ColorPickerDialog(
                             initialHex = hex,
                             onDismiss = { showPicker = false },

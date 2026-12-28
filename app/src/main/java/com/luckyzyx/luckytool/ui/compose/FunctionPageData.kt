@@ -12,7 +12,7 @@ import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.SignalCellularAlt
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import com.composables.icons.lucide.R as LucideR
+import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.ui.compose.components.PrefIndexItem
 import com.luckyzyx.luckytool.ui.compose.PageRegistry
 import com.luckyzyx.luckytool.ui.compose.PageSpec
@@ -78,13 +78,13 @@ internal fun rowSummary(index: List<PrefIndexItem>): String? =
 
 internal val categoryBadges: Map<String, CategoryBadge> = mapOf(
     "android_related" to CategoryBadge(Icons.Filled.Android, Color(0xFF3DDC84)),
-    "statusbar" to CategoryBadge(Icons.Filled.SignalCellularAlt, Color(0xFF4285F4), lucideRes = LucideR.drawable.lucide_ic_signal),
-    "launcher" to CategoryBadge(Icons.Filled.Home, Color(0xFFFF9800), lucideRes = LucideR.drawable.lucide_ic_house),
-    "aod" to CategoryBadge(Icons.Filled.BrightnessMedium, Color(0xFF9C27B0), lucideRes = LucideR.drawable.lucide_ic_sun_medium),
-    "lock_screen" to CategoryBadge(Icons.Filled.Lock, Color(0xFF00BCD4), lucideRes = LucideR.drawable.lucide_ic_lock),
-    "application" to CategoryBadge(Icons.Filled.Apps, Color(0xFF3F51B5), lucideRes = LucideR.drawable.lucide_ic_layout_grid),
-    "miscellaneous" to CategoryBadge(Icons.Filled.MoreHoriz, Color(0xFF607D8B), lucideRes = LucideR.drawable.lucide_ic_ellipsis),
-    "floating_window" to CategoryBadge(Icons.Filled.PictureInPictureAlt, Color(0xFF00897B), lucideRes = LucideR.drawable.lucide_ic_picture_in_picture_2),
+    "statusbar" to CategoryBadge(Icons.Filled.SignalCellularAlt, Color(0xFF4285F4), lucideRes = R.drawable.item_panel_top_filled),
+    "launcher" to CategoryBadge(Icons.Filled.Home, Color(0xFFFF9800), lucideRes = R.drawable.nav_house_filled),
+    "aod" to CategoryBadge(Icons.Filled.BrightnessMedium, Color(0xFF9C27B0), lucideRes = R.drawable.item_sun_medium_filled),
+    "lock_screen" to CategoryBadge(Icons.Filled.Lock, Color(0xFF00BCD4), lucideRes = R.drawable.item_lock_filled),
+    "application" to CategoryBadge(Icons.Filled.Apps, Color(0xFF3F51B5), lucideRes = R.drawable.nav_layout_grid_filled),
+    "miscellaneous" to CategoryBadge(Icons.Filled.MoreHoriz, Color(0xFF607D8B), lucideRes = R.drawable.item_ellipsis_filled),
+    "floating_window" to CategoryBadge(Icons.Filled.PictureInPictureAlt, Color(0xFF00897B), lucideRes = R.drawable.item_picture_in_picture_2_filled),
 )
 
 /** 页标题：登记在覆盖表的页取固定字符串资源，其余取宿主 App 标签（android_related 取 "android" 的标签） */

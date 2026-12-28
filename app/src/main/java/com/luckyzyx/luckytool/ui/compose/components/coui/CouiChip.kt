@@ -17,21 +17,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.itos.coui.chip.Chip
+import com.itos.coui.chip.CouiChipDefaults
 import com.itos.coui.effect.couiButtonFeedback
 import com.itos.coui.shape.CouiCapsuleShape
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text as CouiText
 import com.itos.coui.theme.CouiTheme
 
-/**
- * 筛选标签：可反复切换选中态。
- *
- * 选中时用半透明 accent 底 + accent 文字，未选中用 container 底 + onSurfaceVariant 文字；
- * 两种状态都保持同一胶囊轮廓，切换时只换颜色，不会跳尺寸。
- * 排版交给外层（一般放进可横向滚动的 Row），这里只负责单个标签。
- */
+/** COUI Chip 负责排版与触摸反馈，筛选状态由面板控制。 */
 @Composable
 internal fun CouiFilterChip(
     label: String,
@@ -39,29 +37,22 @@ internal fun CouiFilterChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    leadingIcon: (@Composable () -> Unit)? = null,
 ) {
-    val colors = CouiTheme.colorScheme
-    val contentColor = when {
-        // 禁用态统一降到 38% 透明度，优先于选中配色
-        !enabled -> colors.onSurfaceVariant.copy(alpha = 0.38f)
-        selected -> colors.accent
-        else -> colors.onSurfaceVariant
-    }
-    CouiChipSurface(
+    val colors = CouiChipDefaults.colors()
+    Chip(
+        modifier = modifier.semantics { this.selected = selected },
         onClick = onClick,
-        modifier = modifier,
         enabled = enabled,
-        background = if (selected) colors.accent.copy(alpha = 0.16f) else colors.container,
+        colors = if (selected) {
+            colors.copy(
+                container = CouiTheme.colorScheme.accent.copy(alpha = 0.15f),
+                content = CouiTheme.colorScheme.accentOnSurface,
+            )
+        } else colors,
     ) {
-        if (leadingIcon != null) {
-            leadingIcon()
-            Spacer(Modifier.width(4.dp))
-        }
         CouiText(
             text = label,
-            kind = CouiTextKind.ItemValue,
-            color = contentColor,
+            kind = CouiTextKind.Chip,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

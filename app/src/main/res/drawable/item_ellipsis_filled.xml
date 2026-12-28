@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lucide Studio · ellipsis · Fill -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M3 12A2 2 0 1 0 7 12A2 2 0 1 0 3 12Z
+            M10 12A2 2 0 1 0 14 12A2 2 0 1 0 10 12Z
+            M17 12A2 2 0 1 0 21 12A2 2 0 1 0 17 12Z" />
+</vector>

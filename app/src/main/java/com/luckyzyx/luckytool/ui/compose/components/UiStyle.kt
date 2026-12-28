@@ -6,6 +6,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.requiredWidth
@@ -86,8 +88,6 @@ import com.itos.coui.theme.CouiTheme
 import com.itos.coui.topappbar.CouiTopAppBarDefaults
 import com.itos.coui.topappbar.CouiTopAppBarScrollBehavior
 import com.luckyzyx.luckytool.ui.compose.MainTab
-import com.luckyzyx.luckytool.ui.compose.icon
-import com.luckyzyx.luckytool.ui.compose.iconPair
 import com.luckyzyx.luckytool.ui.compose.isRenderEffectSupported
 import com.luckyzyx.luckytool.ui.compose.components.coui.CouiBadge
 import com.luckyzyx.luckytool.ui.compose.components.coui.CouiBadgedBox
@@ -106,6 +106,7 @@ import com.luckyzyx.luckytool.ui.shell.LocalEnableBlur
 import com.luckyzyx.luckytool.ui.shell.LocalEnableFloatingBottomBar
 import com.luckyzyx.luckytool.ui.shell.LocalEnableNavigationBadge
 import com.luckyzyx.luckytool.ui.shell.LocalFloatingBottomBarStyle
+import com.luckyzyx.luckytool.ui.shell.LocalShowBottomBarLabels
 import com.luckyzyx.luckytool.ui.shell.ShellBadgeState
 import top.yukonga.miuix.kmp.blur.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -415,7 +416,7 @@ private object MaterialUiStyle : UiStyle {
                                 onClick = { onSelect(tab.ordinal) },
                                 icon = {
                                     val icon: @Composable () -> Unit = {
-                                        Icon(tab.icon(), contentDescription = null, modifier = Modifier.size(24.dp))
+                                        Icon(tab.icon(selected), contentDescription = null, modifier = Modifier.size(24.dp))
                                     }
                                     if (showUpdateBadge && tab == MainTab.Home) {
                                         BadgedBox(
@@ -471,7 +472,7 @@ private object MaterialUiStyle : UiStyle {
                     if (floatingStyle == FloatingBottomBarStyle.LiquidGlass && isRuntimeShaderSupported()) {
                         LiquidGlassBottomBar(
                             items = MainTab.entries.map { tab ->
-                                LiquidGlassItem(label = stringResource(tab.labelRes), icon = tab.icon())
+                                LiquidGlassItem(label = stringResource(tab.labelRes), icon = tab.icon(selectedIndex == tab.ordinal))
                             },
                             selectedIndex = selectedIndex,
                             onSelected = onSelect,
@@ -654,7 +655,7 @@ private object CouiUiStyle : UiStyle {
         }
     }
 
-    /** COUI 线刷新容器：交 COUI 的下拉刷新容器，手势让位由内部按顶栏折叠比例自行处理。 */
+    /** 固定顶栏由页面直接启用刷新，折叠顶栏按展开状态启用。 */
     @Composable
     override fun RefreshBox(
         isRefreshing: Boolean,
@@ -663,10 +664,10 @@ private object CouiUiStyle : UiStyle {
         modifier: Modifier,
         content: @Composable BoxScope.() -> Unit,
     ) {
-        // COUI 线的下拉手势由容器内部的嵌套滚动接管，本身就会在顶栏未展开时让位
         CouiPullToRefreshBox(
             isRefreshing = isRefreshing,
             onRefresh = onRefresh,
+            enabled = enabled,
             modifier = modifier,
             content = content,
         )
@@ -827,9 +828,6 @@ internal fun RootScaffold(content: @Composable (PaddingValues) -> Unit) {
 /** kit 在菜单两侧预留的附件位：每侧 56dp 圆 + 12dp 间距，不挂附件也照样占位。 */
 private val CouiBarAttachmentSpace = 136.dp
 
-/** 底栏单个页签的目标宽度：kit 的设计基准 70dp 铺满时过于扁平，取更紧凑的一档。 */
-private val CouiBarItemWidth = 52.dp
-
 /**
  * COUI 底栏：能构造出背景渲染器时用悬浮胶囊，否则退回同一套配色的平铺底栏。
  *
@@ -845,26 +843,25 @@ private fun CouiTabsBar(
     val tabs = MainTab.entries
     val showUpdateBadge = LocalEnableNavigationBadge.current && ShellBadgeState.updateAvailable
     if (renderer != null && LocalCouiTabsBarSlot.current) {
-        // kit 的菜单宽 = 可用宽 - 136dp（两端附件位），5 个页签只剩每项约 37dp。
-        // 这里按页签目标宽度反推菜单宽，再把这 136dp 加回去：kit 扣完正好落在目标宽度上，
-        // 胶囊宽度因此不随屏宽浮动，页签也拿到设计宽度；溢出的部分落在屏幕外，不参与绘制。
+        // 底栏没有左右附件，只补回库预留的附件宽度。屏幕边距和大屏最大宽度由 NavigationBar 处理。
         BoxWithConstraints(
             modifier = Modifier.fillMaxWidth(),
             contentAlignment = Alignment.BottomCenter,
         ) {
-            // 窄屏兜底：菜单不超过整条可用宽（屏宽减去 kit 左右各 16dp 的内边距）。
-            val menuWidth = (24.dp + CouiBarItemWidth * tabs.size + 8.dp * (tabs.size - 1))
-                .coerceAtMost(maxWidth - 32.dp)
             CouiNavigationBar(
-                modifier = Modifier.requiredWidth(menuWidth + CouiBarAttachmentSpace + 32.dp),
+                modifier = Modifier.requiredWidth(maxWidth + CouiBarAttachmentSpace),
                 renderer = renderer,
                 // 两态在图形上就分开（未选中描边、选中实心），文字透明度只是附加区分。
                 items = tabs.map { tab ->
-                    val icons = tab.iconPair()
-                    CouiNavigationItem(stringResource(tab.labelRes), icons.unselected, icons.selected)
+                    CouiNavigationItem(
+                        title = stringResource(tab.labelRes),
+                        icon = tab.icon(selected = false),
+                        selectedIcon = tab.icon(selected = true),
+                    )
                 },
                 selectedIndex = selectedIndex,
                 dark = CouiTheme.isDark,
+                showLabels = LocalShowBottomBarLabels.current,
                 onSelection = onSelect,
             )
         }
@@ -887,6 +884,7 @@ private fun CouiFlatTabsBar(
     onSelect: (Int) -> Unit,
     showUpdateBadge: Boolean,
 ) {
+    val showLabels = LocalShowBottomBarLabels.current
     val dark = CouiTheme.isDark
     val colors = CouiTheme.colorScheme
     Row(
@@ -905,6 +903,7 @@ private fun CouiFlatTabsBar(
             Column(
                 modifier = Modifier
                     .weight(1f)
+                    .fillMaxHeight()
                     .clip(CouiCapsuleShape)
                     .couiNavigationFeedback(dark, interactionSource)
                     .selectable(
@@ -916,13 +915,13 @@ private fun CouiFlatTabsBar(
                     )
                     .padding(vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
             ) {
                 val tabIcon: @Composable () -> Unit = {
-                    val icons = tab.iconPair()
                     CouiIcon(
-                        imageVector = if (selected) icons.selected else icons.unselected,
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp),
+                        imageVector = tab.icon(selected),
+                        contentDescription = if (showLabels) null else stringResource(tab.labelRes),
+                        modifier = Modifier.size(if (showLabels) 24.dp else 26.dp),
                         tint = tint,
                     )
                 }
@@ -932,15 +931,17 @@ private fun CouiFlatTabsBar(
                 } else {
                     tabIcon()
                 }
-                Spacer(Modifier.height(2.dp))
-                CouiText(
-                    text = stringResource(tab.labelRes),
-                    kind = CouiTextKind.GroupFooter,
-                    color = tint,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                if (showLabels) {
+                    Spacer(Modifier.height(2.dp))
+                    CouiText(
+                        text = stringResource(tab.labelRes),
+                        kind = CouiTextKind.GroupFooter,
+                        color = tint,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }

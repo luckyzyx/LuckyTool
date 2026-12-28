@@ -30,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import com.itos.coui.button.CouiButtonDefaults
 import com.itos.coui.icon.Icon as CouiIcon
 import com.itos.coui.icons.CouiIcons
 import com.itos.coui.search.CouiSearchBarDefaults
@@ -138,8 +139,9 @@ private fun appSearchFieldColors(enabled: Boolean): AppSearchFieldColors = when 
         val scheme = CouiTheme.colorScheme
         val defaults = CouiSearchBarDefaults.colors(CouiTheme.isDark)
         AppSearchFieldColors(
-            // 底色用库内搜索条那一档：COUI 色板里页面与卡片同档，叠半透明正文色分不开，必须取实色
-            fill = defaults.fallbackBackground,
+            // 弹层内只叠加中性半透明色，保留面板的背景模糊。
+            fill = if (LocalFlatRows.current) CouiButtonDefaults.secondaryColors().surface
+                else defaults.fallbackBackground,
             accent = scheme.accent,
             hint = defaults.secondary,
             text = rememberCouiTextStyle(CouiTextKind.Search).copy(

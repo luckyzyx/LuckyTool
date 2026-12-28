@@ -41,23 +41,23 @@ fun UpdateDialogHost(
     stage: UpdateStage?,
     onStageChange: (UpdateStage?) -> Unit
 ) {
-    when (stage) {
-        // 没有更新阶段：不渲染任何弹窗
-        null -> Unit
-        is UpdateStage.Changelog -> UpdateChangelogDialog(
-            context, stage.info,
+    DialogHost(request = stage as? UpdateStage.Changelog) { changelog ->
+        UpdateChangelogDialog(
+            context, changelog.info,
             // 本地已有装好的包：交给「已下载」弹窗直接安装，选源菜单由更新日志弹窗自己弹
-            onInstallExisting = { apkFile -> onStageChange(UpdateStage.Downloaded(stage.info, apkFile)) },
+            onInstallExisting = { apkFile -> onStageChange(UpdateStage.Downloaded(changelog.info, apkFile)) },
             onDismiss = { onStageChange(null) },
         )
-        is UpdateStage.Downloaded -> UpdateDownloadedDialog(
-            context, stage.apkFile,
+    }
+    DialogHost(request = stage as? UpdateStage.Downloaded) { downloaded ->
+        UpdateDownloadedDialog(
+            context, downloaded.apkFile,
             onDismiss = { onStageChange(null) },
             onDownloadAgain = {
-                stage.apkFile.delete()
-                onStageChange(UpdateStage.Changelog(stage.info))
+                downloaded.apkFile.delete()
+                onStageChange(UpdateStage.Changelog(downloaded.info))
             },
-            onInstall = { UpdateUtils(context).installApk(stage.apkFile) },
+            onInstall = { UpdateUtils(context).installApk(downloaded.apkFile) },
         )
     }
 }

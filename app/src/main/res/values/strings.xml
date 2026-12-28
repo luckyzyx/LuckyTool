@@ -57,6 +57,7 @@
     <string name="settings_floating_bottom_bar_summary">Use a floating bottom bar with icons only.</string>
     <string name="settings_category_badge_colors">Colorful category icons</string>
     <string name="settings_category_badge_colors_summary">Use colored badges for category rows (Apps, Status bar, …). Turn off for single-color icons that follow the theme.</string>
+    <string name="settings_show_bottom_bar_labels">Show bottom bar labels</string>
     <string name="color_red">Red</string>
     <string name="color_pink">Pink</string>
     <string name="color_purple">Purple</string>
@@ -185,6 +186,9 @@
     <string name="menu_search">Search menu</string>
     <string name="search_history">Recent searches</string>
     <string name="search_history_clear">Clear search history</string>
+    <string name="search_history_remove">Remove “%1$s” from search history</string>
+    <string name="search_history_expand">Show more recent searches</string>
+    <string name="search_history_collapse">Show fewer recent searches</string>
     <string name="search_no_results">No matching results</string>
     <string name="search_index_loading">Building search index…</string>
     <string name="cancel">Cancel</string>

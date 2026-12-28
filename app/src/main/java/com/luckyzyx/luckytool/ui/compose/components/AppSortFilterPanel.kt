@@ -1,5 +1,8 @@
 package com.luckyzyx.luckytool.ui.compose.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,10 +16,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.luckyzyx.luckytool.R
 
 /**
- * 应用列表头部下方的内联排序/筛选面板，由搜索框漏斗按钮开合（是否显示由调用方套 AnimatedVisibility）。
+ * 搜索条下方的内联排序和筛选面板。展开时只改变高度，标题和选项始终在原位。
  *
  * 用内联面板而不是底部弹层：弹层要额外一次开合、盖住列表，改个排序还得先关掉；
  * 面板展开时列表跟着让位，调完直接能看到结果。
@@ -30,59 +35,67 @@ import com.luckyzyx.luckytool.R
  */
 @Composable
 fun AppSortFilterPanel(
+    visible: Boolean,
     reverse: Boolean,
     sortMode: Int,
     sortLabels: List<String>,
     onReverseChange: () -> Unit,
     onSortChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     filterContent: (@Composable () -> Unit)? = null,
 ) {
-    Column(
-        modifier = modifier.fillMaxWidth(),
+    AnimatedVisibility(
+        visible = visible,
+        modifier = Modifier.fillMaxWidth(),
+        enter = expandVertically(expandFrom = Alignment.Top),
+        exit = shrinkVertically(shrinkTowards = Alignment.Top),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // 标题与标签各占一半、各自单行省略：长语种（有的译文比原文长得多）不会把行尾开关挤出屏幕
-            Box(Modifier.weight(1f)) {
-                PrefRowTitle(stringResource(R.string.appinfo_sort_by), maxLines = 1)
-            }
-            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                PrefRowSummary(stringResource(R.string.appinfo_reverse), maxLines = 1)
-            }
-            Spacer(Modifier.width(AppListHeadSpec.PanelChipGap))
-            currentPrefStyle().Switch(
-                checked = reverse,
-                onCheckedChange = { onReverseChange() },
-                modifier = Modifier,
-                enabled = true,
-            )
-        }
-        FlowRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = AppListHeadSpec.PanelTitleGap),
-            horizontalArrangement = Arrangement.spacedBy(AppListHeadSpec.PanelChipGap),
-            verticalArrangement = Arrangement.spacedBy(AppListHeadSpec.PanelChipGap),
-        ) {
-            sortLabels.forEachIndexed { index, label ->
-                currentPrefStyle().FilterChip(
-                    label = label,
-                    selected = sortMode == index,
-                    onClick = { onSortChange(index) },
-                    modifier = Modifier,
-                    enabled = true,
+        Column(modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // 标题与标签各占一半、各自单行省略：长语种（有的译文比原文长得多）不会把行尾开关挤出屏幕
+                Box(Modifier.weight(1f)) {
+                    PrefRowTitle(stringResource(R.string.appinfo_sort_by), maxLines = 1)
+                }
+                val reverseLabel = stringResource(R.string.appinfo_reverse)
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                    PrefRowSummary(reverseLabel, maxLines = 1)
+                }
+                Spacer(Modifier.width(AppListHeadSpec.PanelChipGap))
+                currentPrefStyle().Switch(
+                    checked = reverse,
+                    onCheckedChange = { onReverseChange() },
+                    modifier = Modifier.semantics { contentDescription = reverseLabel },
+                    enabled = enabled,
                 )
             }
-        }
-        if (filterContent != null) {
-            Column(Modifier.padding(top = AppListHeadSpec.PanelSectionGap)) {
-                PrefRowTitle(stringResource(R.string.appinfo_filter), maxLines = 1)
+            FlowRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = AppListHeadSpec.PanelTitleGap),
+                horizontalArrangement = Arrangement.spacedBy(AppListHeadSpec.PanelChipGap),
+                verticalArrangement = Arrangement.spacedBy(AppListHeadSpec.PanelChipGap),
+            ) {
+                sortLabels.forEachIndexed { index, label ->
+                    currentPrefStyle().FilterChip(
+                        label = label,
+                        selected = sortMode == index,
+                        onClick = { onSortChange(index) },
+                        modifier = Modifier,
+                        enabled = enabled,
+                    )
+                }
             }
-            Column(Modifier.padding(top = AppListHeadSpec.PanelTitleGap)) {
-                filterContent()
+            if (filterContent != null) {
+                Column(Modifier.padding(top = AppListHeadSpec.PanelSectionGap)) {
+                    PrefRowTitle(stringResource(R.string.appinfo_filter), maxLines = 1)
+                }
+                Column(Modifier.padding(top = AppListHeadSpec.PanelTitleGap)) {
+                    filterContent()
+                }
             }
         }
     }

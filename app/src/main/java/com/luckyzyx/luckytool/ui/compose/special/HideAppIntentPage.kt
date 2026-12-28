@@ -43,6 +43,7 @@ import com.luckyzyx.luckytool.ui.compose.components.AppFilterChip
 import com.luckyzyx.luckytool.ui.compose.components.AppFilterChips
 import com.luckyzyx.luckytool.ui.compose.components.AppListHead
 import com.luckyzyx.luckytool.ui.compose.components.AppListHeadSpec
+import com.luckyzyx.luckytool.ui.compose.components.DialogHost
 import com.luckyzyx.luckytool.ui.compose.components.pageInset
 import com.luckyzyx.luckytool.ui.compose.components.ScrollAppListToTopOnChange
 import com.luckyzyx.luckytool.ui.compose.components.rememberAppListState
@@ -517,7 +518,7 @@ internal fun LazyItemScope.HideAppIntentContent() {
         }
     }
 
-    if (showClearDialog) {
+    DialogHost(visible = showClearDialog) {
         // 清空是整页批量操作，两条线的确认弹窗都只放按钮、不带标题正文
         val onConfirm: () -> Unit = {
             showClearDialog = false
@@ -537,7 +538,7 @@ internal fun LazyItemScope.HideAppIntentContent() {
         )
     }
 
-    selectDialog?.let { data ->
+    DialogHost(request = selectDialog) { data ->
         IntentInfoSelectDialog(
             data = data,
             resolveMap = allResolveInfoMap.filterKeys { it.packName == data.packName },

@@ -1,7 +1,6 @@
 package com.luckyzyx.luckytool.ui.compose.special
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.DisposableEffect
@@ -23,6 +22,7 @@ import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.data.DisplayMode
 import com.luckyzyx.luckytool.service.RefreshRateService
 import com.luckyzyx.luckytool.ui.compose.PageSpec
+import com.luckyzyx.luckytool.ui.compose.components.PrefActionColumn
 import com.luckyzyx.luckytool.ui.compose.components.PrefButton
 import com.luckyzyx.luckytool.ui.compose.components.PrefGroup
 import com.luckyzyx.luckytool.ui.compose.components.PrefNote
@@ -106,7 +106,7 @@ object ForceFpsPage {
         onRefresh = { reloader?.invoke() },
     ) {
         val c = requireNotNull(context) { "PageScreen 未注入 Context" }
-        custom(key = "force_fps_body") {
+        custom(key = "force_fps_body", fillViewport = true) {
             // 进程级缓存做种子：进入子页不重新绑定，直接用 RefreshRateService 已缓存的存活控制器
             var controller by remember { mutableStateOf(RefreshRateService.getCachedController()) }
             // 每次 load 读一次的 root IPC 快照（不在组合期反复读）
@@ -175,11 +175,32 @@ object ForceFpsPage {
             val fpsAutostart = state.getBoolean(keyFpsAutoStart, false)
 
             // 页级只留垂直外边距：分组卡片的水平内缩由 PrefGroup 提供
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+            PrefActionColumn(
+                padding = PaddingValues(vertical = 8.dp),
+                spacing = 8.dp,
+                action = {
+                    // fpsRecover：持久化 -1 + 重置模式；开关可用性随 fpsCur==-1 自动失效
+                    PrefButton(
+                        text = stringResource(R.string.restore_default_refresh_rate),
+                        onClick = {
+                            controller?.resetRefreshRateMode()
+                            state.set(keyFpsCur, -1)
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .pageInset(),
+                        enabled = controller != null,
+                    )
+                },
+                footer = {
+                    PrefNote(
+                        text = stringResource(R.string.fps_tips),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, top = 10.dp, end = 16.dp),
+                        textAlign = TextAlign.Center,
+                    )
+                },
             ) {
                 // FPS 数据卡：displayMode 模式列表置顶，独立一张卡片
                 // 单选以列表位置 index 为准：点击与选中态比的都是 index，mode.id 仅用于展示文本，
@@ -187,7 +208,7 @@ object ForceFpsPage {
                 PrefGroup(state = state) {
                     if (!isUnsupport) {
                         modes.forEachIndexed { index, mode ->
-                            custom {
+                            custom(hasLeading = true) {
                                 val title =
                                     "${mode.id}   ${mode.width} x ${mode.height}   ${mode.refreshRate}"
                                 val onSelect: () -> Unit = {
@@ -241,26 +262,6 @@ object ForceFpsPage {
                         )
                     }
                 }
-                // fpsRecover：持久化 -1 + 重置模式；开关可用性随 fpsCur==-1 自动失效
-                // COUI 线是 accent 填充胶囊，Material 线保持 M3 Button
-                PrefButton(
-                    text = stringResource(R.string.restore_default_refresh_rate),
-                    onClick = {
-                        controller?.resetRefreshRateMode()
-                        state.set(keyFpsCur, -1)
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .pageInset(),
-                    enabled = controller != null,
-                )
-                PrefNote(
-                    text = stringResource(R.string.fps_tips),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, top = 10.dp, end = 16.dp),
-                    textAlign = TextAlign.Center,
-                )
             }
         }
     }

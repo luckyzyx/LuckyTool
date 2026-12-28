@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lucide Studio · ethernet-port · Fill -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M19 17A2 2 0 0 0 17.235 18.059L16.765 18.941A2 2 0 0 1 15 20H9A2 2 0 0 1 7.235 18.941L6.765 18.059A2 2 0 0 0 5 17H4
+            A2 2 0 0 1 2 15V6A2 2 0 0 1 4 4H20A2 2 0 0 1 22 6V15A2 2 0 0 1 20 17Z
+            M6 7H6A1 1 0 0 1 7 8V9A1 1 0 0 1 6 10H6A1 1 0 0 1 5 9V8A1 1 0 0 1 6 7Z
+            M10 7H10A1 1 0 0 1 11 8V9A1 1 0 0 1 10 10H10A1 1 0 0 1 9 9V8A1 1 0 0 1 10 7Z
+            M14 7H14A1 1 0 0 1 15 8V9A1 1 0 0 1 14 10H14A1 1 0 0 1 13 9V8A1 1 0 0 1 14 7Z
+            M18 7H18A1 1 0 0 1 19 8V9A1 1 0 0 1 18 10H18A1 1 0 0 1 17 9V8A1 1 0 0 1 18 7Z" />
+    <path
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M19 17A2 2 0 0 0 17.235 18.059L16.765 18.941A2 2 0 0 1 15 20H9A2 2 0 0 1 7.235 18.941L6.765 18.059A2 2 0 0 0 5 17H4
+            A2 2 0 0 1 2 15V6A2 2 0 0 1 4 4H20A2 2 0 0 1 22 6V15A2 2 0 0 1 20 17Z" />
+</vector>

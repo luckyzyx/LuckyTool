@@ -54,6 +54,7 @@
     <string name="settings_floating_bottom_bar_summary">使用仅显示图标的悬浮底栏</string>
     <string name="settings_category_badge_colors">多彩分类图标</string>
     <string name="settings_category_badge_colors_summary">功能页分类行（应用相关、状态栏相关等）使用彩色徽标；关闭后改用跟随主题的单色图标</string>
+    <string name="settings_show_bottom_bar_labels">显示底栏标签</string>
     <string name="color_red">红色</string>
     <string name="color_pink">粉色</string>
     <string name="color_purple">紫色</string>
@@ -175,6 +176,9 @@
     <string name="menu_search">搜索菜单</string>
     <string name="search_history">最近搜索</string>
     <string name="search_history_clear">清空搜索历史</string>
+    <string name="search_history_remove">移除搜索记录“%1$s”</string>
+    <string name="search_history_expand">展开最近搜索</string>
+    <string name="search_history_collapse">收起最近搜索</string>
     <string name="search_no_results">无匹配结果</string>
     <string name="search_index_loading">正在构建搜索索引…</string>
     <string name="cancel">取消</string>

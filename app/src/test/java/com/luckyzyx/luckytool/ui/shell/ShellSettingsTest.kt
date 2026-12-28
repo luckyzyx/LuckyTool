@@ -24,6 +24,24 @@ class ShellSettingsTest {
         prefs.edit().clear().commit()
     }
 
+    /** 默认值、手动缩放和旧版连续滑条的取值都由同一个读取入口处理。 */
+    @Test
+    fun `page scale defaults to system size and preserves saved choices without rewriting them`() {
+        val key = ShellSettingsController.KEY_PAGE_SCALE
+        assertEquals(1f, ShellSettings().pageScale, 0f)
+        assertEquals(1f, ShellSettingsController.get(context).pageScale, 0f)
+        assertFalse(prefs.contains(key))
+
+        for ((saved, expected) in listOf(
+            0.90f to 0.90f, 0.925f to 0.925f, 0.998f to 1f, 1.004f to 1f,
+            0.5f to 0.8f, 1.3f to 1.1f, Float.NaN to 1f,
+        )) {
+            prefs.edit().putFloat(key, saved).commit()
+            assertEquals(expected, ShellSettingsController.get(context).pageScale, 0f)
+            assertEquals(saved, prefs.getFloat(key, 0f), 0f)
+        }
+    }
+
     @Test
     fun `new installs use the classic bar and legacy glass selects liquid glass without changing global blur`() {
         assertEquals(FloatingBottomBarStyle.Classic, ShellSettingsController.get(context).floatingBottomBarStyle)

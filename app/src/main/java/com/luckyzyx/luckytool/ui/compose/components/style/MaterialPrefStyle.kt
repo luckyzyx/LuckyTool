@@ -3,11 +3,13 @@ package com.luckyzyx.luckytool.ui.compose.components.style
 import com.luckyzyx.luckytool.ui.compose.components.IconBadgeColors
 import com.luckyzyx.luckytool.ui.compose.components.NoteTone
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +20,8 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -133,16 +137,14 @@ internal object MaterialPrefStyle : PrefStyle {
         )
     }
 
-    /** 行首图标：只接 ImageVector（painter 留给 COUI 自有图标集），着色取正文色。 */
+    /** Material 的行图标只使用自身的矢量资源和默认尺寸。 */
     @Composable
-    override fun Icon(icon: ImageVector?, painter: Painter?) {
-        if (icon != null) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurface,
-            )
-        }
+    override fun Icon(icon: ImageVector, @DrawableRes couiIcon: Int?, isLeading: Boolean) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurface,
+        )
     }
 
     /** 说明/错误提示：Summary 用次要内容色，Error 用主题 error 色；对齐缺省起始。 */
@@ -418,6 +420,7 @@ internal object MaterialPrefStyle : PrefStyle {
         isError: Boolean,
         keyboardOptions: KeyboardOptions,
         textStyle: TextStyle?,
+        contentPadding: PaddingValues?,
     ) {
         OutlinedTextField(
             value = value,
@@ -541,7 +544,6 @@ internal object MaterialPrefStyle : PrefStyle {
     /**
      * 底部弹层：可见时用 ModalBottomSheet 展示标题与内容。
      *
-     * `closeLabel` / `doneLabel` 是 COUI 顶栏按钮，material 线不显示，只靠遮罩与返回键关闭；
      * 全屏时跳过半屏停靠点并撑满高度，正文自行滚动。
      */
     @OptIn(ExperimentalMaterial3Api::class)
@@ -553,9 +555,9 @@ internal object MaterialPrefStyle : PrefStyle {
         closeLabel: String?,
         doneLabel: String?,
         fullScreen: Boolean,
+        showDragHandle: Boolean,
         content: @Composable ColumnScope.() -> Unit,
     ) {
-        // closeLabel / doneLabel 是 COUI 顶栏的按钮，这里靠遮罩与返回键关闭
         if (!visible.value) return
         // 跳过半屏停靠点：打开就是整块展开，不会先停在半屏等用户往上拖
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = fullScreen)
@@ -563,6 +565,7 @@ internal object MaterialPrefStyle : PrefStyle {
             onDismissRequest = { visible.value = false },
             modifier = modifier,
             sheetState = sheetState,
+            dragHandle = if (showDragHandle) { { BottomSheetDefaults.DragHandle() } } else null,
         ) {
             Column(
                 Modifier
@@ -572,7 +575,19 @@ internal object MaterialPrefStyle : PrefStyle {
                     .pageInset()
                     .padding(bottom = 24.dp)
             ) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = title,
+                        modifier = Modifier.weight(1f).semantics { heading() },
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    // 隐藏拖拽条时，保留一个能直接点击和被读屏识别的关闭入口。
+                    if (!showDragHandle && closeLabel != null) {
+                        IconButton(onClick = { visible.value = false }) {
+                            Icon(imageVector = Icons.Rounded.Close, contentDescription = closeLabel)
+                        }
+                    }
+                }
                 content()
             }
         }

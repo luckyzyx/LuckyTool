@@ -1,7 +1,6 @@
 package com.luckyzyx.luckytool.ui.compose.components
 
 import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -127,17 +126,17 @@ internal fun SortFilterHead(
             filterActive = panelOpen,
             onFilterClick = onPanelToggle,
         )
-        AnimatedVisibility(visible = panelOpen) {
-            AppSortFilterPanel(
-                modifier = Modifier.padding(top = AppListHeadSpec.FieldToPanelGap),
-                reverse = reverse,
-                sortMode = sortIndex,
-                sortLabels = sortLabels,
-                onReverseChange = onReverseChange,
-                onSortChange = onSortIndexChange,
-                filterContent = filterContent,
-            )
-        }
+        AppSortFilterPanel(
+            visible = panelOpen,
+            modifier = Modifier.padding(top = AppListHeadSpec.FieldToPanelGap),
+            reverse = reverse,
+            sortMode = sortIndex,
+            sortLabels = sortLabels,
+            onReverseChange = onReverseChange,
+            onSortChange = onSortIndexChange,
+            enabled = enabled,
+            filterContent = filterContent,
+        )
     }
 }
 
@@ -230,7 +229,7 @@ internal fun AppListRows(
         verticalArrangement = Arrangement.spacedBy(currentUiStyle().listRowSpacing),
     ) {
         itemsIndexed(infos, key = { _, info -> info.packageName }) { index, info ->
-            AppItem(index = index, count = infos.size) { row(index, info) }
+            AppItem(index, infos.size, leadingIconSize = AppRowIconSize) { row(index, info) }
         }
     }
 }

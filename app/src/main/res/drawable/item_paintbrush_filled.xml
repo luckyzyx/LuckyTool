@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lucide Studio · paintbrush · Fill -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M17.67 1.915A3.123 3.123 0 0 1 22.085 6.33L18.42 10L19.01 10.59A3.41 3.41 0 0 1 19.01 15.41L17.8 16.62
+            Q17.42 15.18 16.46 14.05L10 7.613Q9 6.614 7.04 6.637L8.59 4.99A3.41 3.41 0 0 1 13.41 4.99L14 5.58Z" />
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M2.2 11C4.1 10.65 5.57 10.08 6.83 9.34Q8.04 8.55 9.02 9.85L15.06 15.89Q16.21 17.21 15.31 18.65Q13.7 21 11.22 22.65
+            Q9.75 23.54 8.62 22.24L1.37 13.41Q0.37 11.79 2.2 11Z
+            M6.86 16.93L12.55 18.49Q11.54 19.77 10.15 20.97Z" />
+</vector>

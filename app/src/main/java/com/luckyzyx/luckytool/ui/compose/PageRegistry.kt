@@ -145,9 +145,10 @@ class PageAction(
  * @param scopes         Xposed 作用域包名列表（重启作用域对话框用）
  * @param restartEnabled 是否显示"重启作用域"菜单（默认显示；仅没有可重启作用域的页面显式关闭）
  * @param isVisible      页面级可见性：false 时功能树、搜索与子页入口均不出现此页
- * @param onRefresh      下拉刷新回调（null = 无下拉刷新；如 OTA 提取、捐赠数据页）
+ * @param onRefresh      共享页面骨架的下拉刷新回调，如 OTA 提取
  * @param content        页面内容 DSL（每次重组重跑，条件可见性写 Kotlin if）
- * @param contentMaterial 页面自带的整页呈现（null = 走共享渲染层 [PageScreen]）
+ * @param contentMaterial 共享顶栏下的自定义正文，默认由 [PageScreen] 渲染
+ * @param screen         顶栏控件与正文需要共享状态时，由页面接管整个页面骨架和刷新状态
  *
  * 页面需要自带主题布局时，提供**槽位** [contentMaterial]：
  * 槽位非空时由页面自有布局渲染整页内容（见 [PageContent]），共享层只负责状态、动作与搜索跳转。
@@ -190,6 +191,7 @@ class PageSpec(
      */
     val topActions: List<PageAction> = emptyList(),
     val contentMaterial: (@Composable PageContentScope.(PrefPageBuilder) -> Unit)? = null,
+    val screen: (@Composable (title: String, onBack: () -> Unit) -> Unit)? = null,
     /**
      * 共享行声明。72 个既有页面用尾随 lambda 传入，因此**必须保持最后一个参数**；
      * 无槽位时由 [PageScreen] 渲染，有槽位时由页面布局渲染同一批条目。

@@ -11,6 +11,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.ui.compose.components.AppPickerDialog
+import com.luckyzyx.luckytool.ui.compose.components.DialogHost
 import com.luckyzyx.luckytool.ui.compose.components.PrefRow
 import com.luckyzyx.luckytool.ui.compose.components.PrefRowInset
 import com.luckyzyx.luckytool.ui.compose.PageSpec
@@ -104,7 +105,7 @@ object OplusGesturePage {
                             enabled = c.checkPackName("com.aiunit.aon"),
                         )
                     }
-                    if (show) {
+                    DialogHost(visible = show) {
                         AppPickerDialog(
                             title = stringResource(R.string.custom_aon_gesture_scroll_page_whitelist),
                             multiMode = true,

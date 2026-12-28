@@ -3,6 +3,7 @@ package com.luckyzyx.luckytool.ui.compose.pages
 import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Build
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
@@ -76,7 +77,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
@@ -93,7 +93,6 @@ import androidx.compose.ui.unit.dp
 import com.itos.coui.icon.Icon as CouiIcon
 import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.text.CouiTextKind
-import com.itos.coui.theme.CouiTheme
 import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.ui.compose.components.AppCard
 import com.luckyzyx.luckytool.ui.compose.components.AppSlider
@@ -112,6 +111,7 @@ import com.luckyzyx.luckytool.ui.shell.FloatingBottomBarStyle
 import com.luckyzyx.luckytool.ui.shell.PageScaleMax
 import com.luckyzyx.luckytool.ui.shell.PageScaleMin
 import com.luckyzyx.luckytool.ui.shell.ShellSettingsController
+import com.luckyzyx.luckytool.ui.shell.normalizePageScale
 import com.luckyzyx.luckytool.ui.theme.AppSettings
 import com.luckyzyx.luckytool.ui.theme.ColorMode
 import com.luckyzyx.luckytool.ui.theme.LocalUiMode
@@ -127,7 +127,6 @@ import com.luckyzyx.luckytool.utils.PrefState
 import com.luckyzyx.luckytool.utils.SettingsPrefs
 import com.luckyzyx.luckytool.utils.ThemeUtils
 import com.luckyzyx.luckytool.utils.getBoolean
-import com.luckyzyx.luckytool.utils.getFloat
 import com.luckyzyx.luckytool.utils.getInt
 import com.luckyzyx.luckytool.utils.getString
 import com.luckyzyx.luckytool.utils.putBoolean
@@ -158,7 +157,7 @@ import com.itos.coui.text.Text as CouiText
  * 偏好键沿用 LuckyTool 既有约定（SettingsPrefs）：
  * dark_theme（0 跟随系统 / 1 深色 / 2 浅色，3 / 7 为存量的 AMOLED 取值）、dark_theme_amoled、key_color、
  * palette_style、color_spec、use_dynamic_color、coui_dynamic_color 与
- * coui_contour_glow（COUI 线专用）、
+ * coui_contour_glow、enable_category_badge_colors、show_bottom_bar_labels（COUI 线专用）、
  * enable_predictive_back、enable_swipe_dismiss。
  * 写入后通过 [ThemePrefs.notifyChanged] 让应用主题即时重算，无需 recreate。
  */
@@ -327,10 +326,11 @@ private class ThemeScreenState(context: Context) {
         context.getBoolean(SettingsPrefs, KeyEnableFloatingBottomBar, false)
     )
 
-    /** 悬浮底栏形态，初值取外壳当前生效值，选择后写偏好并通知外壳重算 */
-    var floatingBottomBarStyle by mutableStateOf(
-        ShellSettingsController.get(context).floatingBottomBarStyle
-    )
+    /** 进入页面时复用外壳的偏好解析，保证缩放读数与实际显示比例一致。 */
+    private val initialShellSettings = ShellSettingsController.get(context)
+
+    /** 悬浮底栏形态，选择后写偏好并通知外壳重算。 */
+    var floatingBottomBarStyle by mutableStateOf(initialShellSettings.floatingBottomBarStyle)
 
     /** 预测式返回手势（需 Android 14+，反射 ApplicationInfo.setEnableOnBackInvokedCallback） */
     var predictiveBack by mutableStateOf(
@@ -346,11 +346,8 @@ private class ThemeScreenState(context: Context) {
         )
     )
 
-    /** 页面缩放比例，读取时夹到 PageScaleMin..PageScaleMax，滑条松手后才提交 */
-    var pageScale by mutableFloatStateOf(
-        context.getFloat(SettingsPrefs, ShellSettingsController.KEY_PAGE_SCALE, 1.0f)
-            .coerceIn(PageScaleMin, PageScaleMax)
-    )
+    /** 界面缩放的即时读数，滑条松手后才提交。 */
+    var pageScale by mutableFloatStateOf(initialShellSettings.pageScale)
 }
 
 /** 页内状态与页面同生命周期，只在进入页面时读一次偏好 */
@@ -405,6 +402,7 @@ private class ThemeScreenText(
     val categoryBadgeColors: String,
     /** 多彩分类徽标开关说明 */
     val categoryBadgeColorsSummary: String,
+    val showBottomBarLabels: String,
     /** 预测性返回开关标题 */
     val predictiveBack: String,
     /** 预测性返回开关说明 */
@@ -437,6 +435,7 @@ private fun themeScreenText(): ThemeScreenText = ThemeScreenText(
     floatingStyleLiquidGlass = stringResource(R.string.settings_floating_style_liquid_glass),
     categoryBadgeColors = stringResource(R.string.settings_category_badge_colors),
     categoryBadgeColorsSummary = stringResource(R.string.settings_category_badge_colors_summary),
+    showBottomBarLabels = stringResource(R.string.settings_show_bottom_bar_labels),
     predictiveBack = stringResource(R.string.settings_enable_predictive_back),
     predictiveBackSummary = stringResource(R.string.settings_enable_predictive_back_summary),
     pageScale = stringResource(R.string.settings_page_scale),
@@ -522,7 +521,7 @@ private fun PrefPageBuilder.themeScreenRows(
             leading = {
                 PrefIcon(
                     icon = Icons.Rounded.DarkMode,
-                    painter = painterResource(LucideR.drawable.lucide_ic_moon),
+                    couiIcon = R.drawable.item_moon_filled,
                 )
             },
             onChange = {
@@ -545,7 +544,7 @@ private fun PrefPageBuilder.themeScreenRows(
                 leading = {
                     PrefIcon(
                         icon = Icons.Rounded.Style,
-                        painter = painterResource(LucideR.drawable.lucide_ic_paintbrush),
+                        couiIcon = R.drawable.item_paintbrush_filled,
                     )
                 },
                 onChange = { name ->
@@ -563,7 +562,7 @@ private fun PrefPageBuilder.themeScreenRows(
                 leading = {
                     PrefIcon(
                         icon = Icons.Rounded.DesignServices,
-                        painter = painterResource(LucideR.drawable.lucide_ic_pencil_ruler),
+                        couiIcon = R.drawable.item_pencil_ruler_filled,
                     )
                 },
                 onChange = { name ->
@@ -588,7 +587,7 @@ private fun PrefPageBuilder.themeScreenRows(
                     leading = {
                         PrefIcon(
                             icon = Icons.Rounded.Colorize,
-                            painter = painterResource(LucideR.drawable.lucide_ic_pipette),
+                            couiIcon = R.drawable.item_pipette_filled,
                         )
                     },
                     onChange = {
@@ -602,7 +601,7 @@ private fun PrefPageBuilder.themeScreenRows(
                     title = text.couiContourGlow,
                     summary = text.couiContourGlowSummary,
                     default = true,
-                    leading = { PrefIcon(Icons.Rounded.Flare) },
+                    leading = { PrefIcon(Icons.Rounded.Flare, couiIcon = R.drawable.item_sparkles_filled) },
                     onChange = {
                         state.couiContourGlow = it
                         ThemePrefs.notifyChanged()
@@ -620,7 +619,7 @@ private fun PrefPageBuilder.themeScreenRows(
                     leading = {
                         PrefIcon(
                             icon = Icons.Rounded.Style,
-                            painter = painterResource(LucideR.drawable.lucide_ic_paintbrush),
+                            couiIcon = R.drawable.item_paintbrush_filled,
                         )
                     },
                     onChange = { enabled ->
@@ -692,13 +691,25 @@ private fun PrefPageBuilder.themeScreenRows(
                 leading = {
                     PrefIcon(
                         icon = Icons.Rounded.Palette,
-                        painter = painterResource(LucideR.drawable.lucide_ic_palette),
+                        couiIcon = R.drawable.item_palette_filled,
                     )
                 },
                 onChange = {
                     state.categoryBadgeColors = it
                     ThemePrefs.notifyChanged()
                 },
+            )
+            switch(
+                key = ShellSettingsController.KEY_SHOW_BOTTOM_BAR_LABELS,
+                title = text.showBottomBarLabels,
+                default = true,
+                leading = {
+                    PrefIcon(
+                        icon = Icons.Rounded.CallToAction,
+                        couiIcon = R.drawable.item_panel_bottom_filled,
+                    )
+                },
+                onChange = { ThemePrefs.notifyChanged() },
             )
         }
         if (PredictiveBackUtils.isSupported()) {
@@ -710,7 +721,7 @@ private fun PrefPageBuilder.themeScreenRows(
                 leading = {
                     PrefIcon(
                         icon = Icons.AutoMirrored.Rounded.MenuOpen,
-                        painter = painterResource(LucideR.drawable.lucide_ic_panel_left_open),
+                        couiIcon = R.drawable.item_panel_left_open_filled,
                     )
                 },
                 onChange = { enabled ->
@@ -727,14 +738,14 @@ private fun PrefPageBuilder.themeScreenRows(
     custom(raw = true) {
         ThemeSliderCard(
             icon = Icons.Rounded.AspectRatio,
-            painter = painterResource(LucideR.drawable.lucide_ic_scaling),
+            couiIcon = R.drawable.item_proportions_filled,
             title = text.pageScale,
             summary = text.pageScaleSummary,
             valueText = "${(state.pageScale * 100).roundToInt()}%",
             value = state.pageScale,
             valueRange = PageScaleMin..PageScaleMax,
             steps = 0,
-            onValueChange = { state.pageScale = it },
+            onValueChange = { state.pageScale = normalizePageScale(it) },
             onValueChangeFinished = {
                 context.putFloat(SettingsPrefs, ShellSettingsController.KEY_PAGE_SCALE, state.pageScale)
                 ThemePrefs.notifyChanged()
@@ -836,8 +847,8 @@ private fun ThemeModeSelector(state: ThemeScreenState) {
 /**
  * 滑杆卡片：图标 + 标题 / 说明 + 当前值，下面一条滑杆。
  *
- * 行首图标按外观线取：[painter] 给 COUI 线，[icon] 给 Material 线，前景色也随线走，
- * 与同页开关 / 下拉行的行首图标保持同一来源与同一颜色。
+ * [PrefIcon] 在 COUI 下加载 [couiIcon]，在 Material 下使用 [icon]。
+ * 图形的大小、颜色与同页的开关和下拉行保持一致。
  *
  * 取值由调用方持有（页内状态），[AppSlider] 在两条外观线上写回的都是同一份；
  * material3 的 SliderState 是非受控语义，值必须由调用方写回，否则滑块不跟手。
@@ -846,7 +857,7 @@ private fun ThemeModeSelector(state: ThemeScreenState) {
 @Composable
 private fun ThemeSliderCard(
     icon: ImageVector,
-    painter: Painter? = null,
+    @DrawableRes couiIcon: Int,
     title: String,
     summary: String,
     valueText: String,
@@ -856,8 +867,7 @@ private fun ThemeSliderCard(
     onValueChange: (Float) -> Unit,
     onValueChangeFinished: () -> Unit,
 ) {
-    // 行首图标走样式位：两条线各自优先自己的图标资源集（矢量图 / 绘画），
-    // 着色与尺寸由样式位统一，和同页开关、下拉行保持一致
+    // 行首图标使用同页开关、下拉行的资源选择、着色与尺寸。
     AppCard(
         modifier = Modifier
             .fillMaxWidth()
@@ -868,8 +878,9 @@ private fun ThemeSliderCard(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                PrefIcon(icon = icon, painter = painter)
-                Spacer(modifier = Modifier.width(12.dp))
+                PrefIcon(icon = icon, couiIcon = couiIcon)
+                val gap = if (LocalUiMode.current == UiMode.Coui) CouiPageDefaults.iconSpacing else 12.dp
+                Spacer(modifier = Modifier.width(gap))
                 Column(modifier = Modifier.weight(1f)) {
                     ThemeCardTitle(text = title)
                     ThemeCardSummary(text = summary)
@@ -1026,10 +1037,7 @@ private fun MaterialPreviewCard(
     }
 }
 
-/**
- * 主题预览卡片（COUI 线）：色板取自当前主题（含壁纸动态取色），窗口底色取页面卡片色，
- * 内部两块取容器的两档填充，与真实的 COUI 页面层次一致。
- */
+/** COUI 预览沿用实际页面和分组卡片的配色，原生预设与跟随取色时都能看到卡片边界。 */
 @SuppressLint("ConfigurationScreenWidthHeight")
 @Composable
 private fun CouiPreviewCard(isDark: Boolean) {
@@ -1038,8 +1046,7 @@ private fun CouiPreviewCard(isDark: Boolean) {
     val screenHeight = configuration.screenHeightDp.toFloat()
     val screenRatio = screenWidth / screenHeight
 
-    val colors = CouiTheme.colorScheme
-    val pageColors = CouiPageDefaults.themeColors(isDark)
+    val colors = CouiPageDefaults.themeColors(isDark)
     val shape = CouiPageDefaults.shape
 
     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
@@ -1048,8 +1055,8 @@ private fun CouiPreviewCard(isDark: Boolean) {
                 .fillMaxWidth(0.4f)
                 .aspectRatio(screenRatio)
                 .clip(shape)
-                .background(pageColors.card)
-                .border(1.dp, colors.outlineVariant, shape),
+                .background(colors.background)
+                .border(1.dp, colors.divider, shape),
         ) {
             // 顶栏
             Row(
@@ -1063,7 +1070,7 @@ private fun CouiPreviewCard(isDark: Boolean) {
                     text = stringResource(id = R.string.app_name),
                     kind = CouiTextKind.Search,
                     textAlign = TextAlign.Start,
-                    color = pageColors.title,
+                    color = colors.title,
                 )
             }
 
@@ -1080,7 +1087,7 @@ private fun CouiPreviewCard(isDark: Boolean) {
                             .fillMaxWidth()
                             .height(40.dp)
                             .clip(RoundedCornerShape(8.dp))
-                            .background(colors.container),
+                            .background(colors.card),
                     )
                     if (showInfoCard) {
                         Box(
@@ -1088,7 +1095,7 @@ private fun CouiPreviewCard(isDark: Boolean) {
                                 .fillMaxWidth()
                                 .weight(1f)
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(colors.surface),
+                                .background(colors.card),
                         )
                     }
                 }

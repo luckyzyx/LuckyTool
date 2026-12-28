@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lucide Studio · cloud-check · Fill -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M6.052 17.439A8 8 0 1 1 16.416 7H17.5A5.5 5.5 0 0 1 18.3 17.942L19.121 17.121A3 3 0 1 0 14.879 12.879L11.5 16.257
+            L11.121 15.879A3 3 0 0 0 6.052 17.439Z" />
+    <path
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M17 15L11.5 20.5L9 18" />
+</vector>

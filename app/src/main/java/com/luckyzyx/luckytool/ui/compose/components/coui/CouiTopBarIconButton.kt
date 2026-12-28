@@ -9,16 +9,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.itos.coui.effect.CouiFloatingRenderer
-import com.itos.coui.effect.LocalCouiContourGlowEnabled
 import com.itos.coui.effect.couiButtonFeedback
 import com.itos.coui.shape.CouiShape
 import com.itos.coui.theme.CouiTheme
-import com.itos.coui.topappbar.CouiTopAppBarButtonDefaults
 import com.itos.coui.topappbar.TopAppBarButton
 
 /**
@@ -33,6 +32,8 @@ import com.itos.coui.topappbar.TopAppBarButton
 internal fun CouiTopBarIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    themeTint: Color = Color.Unspecified,
     icon: @Composable () -> Unit,
 ) {
     val dark = CouiTheme.isDark
@@ -43,25 +44,12 @@ internal fun CouiTopBarIconButton(
         null
     }
     if (renderer != null) {
-        val density = LocalDensity.current.density
-        val contour = LocalCouiContourGlowEnabled.current
         TopAppBarButton(
             modifier = modifier,
             onClick = onClick,
+            enabled = enabled,
             renderer = renderer,
-            style = CouiTopAppBarButtonDefaults.style(dark).copy(
-                material = { CouiTopAppBarButtonDefaults.systemMaterial(dark, it) },
-                shadow = {
-                    CouiTopAppBarButtonDefaults.shadow(
-                        dark,
-                        it,
-                        density,
-                        contour,
-                        alphaScale = 1f,
-                    )
-                },
-            ),
-            themeTint = CouiTheme.materialTintFor(dark),
+            themeTint = themeTint,
         ) {
             icon()
         }
@@ -70,9 +58,11 @@ internal fun CouiTopBarIconButton(
     Box(
         modifier = modifier
             .size(48.dp)
+            .alpha(if (enabled) 1f else 0.38f)
             .clip(CouiShape(24.dp, 2f))
-            .couiButtonFeedback(dark = dark, interactionSource = interactionSource)
+            .couiButtonFeedback(dark = dark, interactionSource = interactionSource, enabled = enabled)
             .clickable(
+                enabled = enabled,
                 interactionSource = interactionSource,
                 indication = null,
                 role = Role.Button,

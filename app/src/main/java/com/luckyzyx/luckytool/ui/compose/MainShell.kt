@@ -25,16 +25,17 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.R as LucideR
 import com.luckyzyx.luckytool.R
-import com.itos.coui.icons.CouiIcons
 import com.luckyzyx.luckytool.ui.activity.MainActivity
 import com.luckyzyx.luckytool.ui.activity.PageActivity
+import com.luckyzyx.luckytool.ui.compose.components.DialogHost
 import com.luckyzyx.luckytool.ui.compose.components.GateDialog
 import com.luckyzyx.luckytool.ui.compose.components.RootScaffold
 import com.luckyzyx.luckytool.ui.compose.components.currentUiStyle
-import com.luckyzyx.luckytool.ui.compose.components.coui.CouiIconsExt
 import com.luckyzyx.luckytool.ui.compose.components.material.LocalBottomBarPresent
 import com.luckyzyx.luckytool.ui.compose.components.material.LocalShellBottomInset
 import com.luckyzyx.luckytool.ui.compose.pages.HomePage
@@ -53,53 +54,25 @@ data class FunctionRequest(
 )
 
 /** 一级页签枚举：声明顺序即分页器页面顺序与底栏顺序，[labelRes] 为底栏文字资源。 */
-internal enum class MainTab(val labelRes: Int) {
+internal enum class MainTab(
+    val labelRes: Int,
+    private val outlineRes: Int,
+    private val filledRes: Int,
+) {
     /** 其他页 */
-    Other(R.string.nav_other),
+    Other(R.string.nav_other, LucideR.drawable.lucide_ic_layout_grid, R.drawable.nav_layout_grid_filled),
     /** 功能页 */
-    Function(R.string.nav_function),
+    Function(R.string.nav_function, LucideR.drawable.lucide_ic_sliders_horizontal, R.drawable.nav_sliders_horizontal_filled),
     /** 主页（冷启动起始页） */
-    Home(R.string.nav_home),
+    Home(R.string.nav_home, LucideR.drawable.lucide_ic_house, R.drawable.nav_house_filled),
     /** 搜索页 */
-    Search(R.string.nav_search),
+    Search(R.string.nav_search, LucideR.drawable.lucide_ic_search, R.drawable.nav_search_filled),
     /** 设置页 */
-    Setting(R.string.nav_setting),
-}
+    Setting(R.string.nav_setting, LucideR.drawable.lucide_ic_bolt, R.drawable.nav_bolt_filled);
 
-/**
- * 页签图标。COUI 图标是资源型向量，要在组合期按当前日夜配置解析，所以不能挂在枚举常量上。
- */
-@Composable
-internal fun MainTab.icon(): ImageVector = when (this) {
-    MainTab.Other -> CouiIcons.Filled.Grid
-    MainTab.Function -> CouiIcons.Outlined.SliderCustom
-    MainTab.Home -> CouiIconsExt.Home
-    MainTab.Search -> CouiIcons.Outlined.Search
-    MainTab.Setting -> CouiIcons.Filled.Setting
-}
-
-/** 底栏页签图标的一对形态：未选中描边、选中实心。 */
-internal class MainTabIcons(
-    /** 未选中态图标 */
-    val unselected: ImageVector,
-    /** 选中态图标 */
-    val selected: ImageVector,
-)
-
-/**
- * 要表达选中态的底栏图标对。
- *
- * COUI 底栏在库内部画图标，染色固定成黑/白、没有逐项的透明度，改色调或渐变都没有入口，
- * 能区分选中态的只有换图形，所以未选中给描边、选中给实心。官方集里只有齿轮两态齐全，
- * 其余页签缺的那一半由 [CouiIconsExt] 补齐。
- */
-@Composable
-internal fun MainTab.iconPair(): MainTabIcons = when (this) {
-    MainTab.Other -> MainTabIcons(CouiIconsExt.GridOutlined, CouiIcons.Filled.Grid)
-    MainTab.Function -> MainTabIcons(CouiIcons.Outlined.SliderCustom, CouiIconsExt.SliderCustomFilled)
-    MainTab.Home -> MainTabIcons(CouiIconsExt.Home, CouiIconsExt.HomeFilled)
-    MainTab.Search -> MainTabIcons(CouiIcons.Outlined.Search, CouiIconsExt.SearchFilled)
-    MainTab.Setting -> MainTabIcons(CouiIcons.Outlined.Setting, CouiIcons.Filled.Setting)
+    @Composable
+    fun icon(selected: Boolean): ImageVector =
+        ImageVector.vectorResource(if (selected) filledRes else outlineRes)
 }
 
 /** 主界面根壳：按权限门/启动门决定渲染权限页或分页骨架，并接线跨标签页跳转与功能页数据预取。 */
@@ -163,7 +136,7 @@ fun MainShell(activity: MainActivity) {
                     }
                 }
             }
-            activity.gateDialog?.let { spec ->
+            DialogHost(request = activity.gateDialog) { spec ->
                 GateDialog(
                     spec = spec,
                     onConfirm = { exitProcess(0) },
