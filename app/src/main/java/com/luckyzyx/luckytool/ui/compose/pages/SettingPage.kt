@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DisplaySettings
 import androidx.compose.material.icons.rounded.Feedback
 import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Settings
@@ -272,6 +273,8 @@ fun SettingPage(activity: MainActivity, onOpenTheme: () -> Unit = {}) {
             val participateTranslationTitle = stringResource(R.string.participate_translation)
             val participateTranslationSummary =
                 stringResource(R.string.participate_translation_summary)
+            val contributorsTitle = stringResource(R.string.contributors)
+            val contributorsSummary = stringResource(R.string.contributors_summary)
             val appPermissionTitle = stringResource(R.string.app_permission)
             val appPermissionSummary = stringResource(R.string.app_permission_summary)
             CompositionLocalProvider(
@@ -513,6 +516,16 @@ fun SettingPage(activity: MainActivity, onOpenTheme: () -> Unit = {}) {
                         leading = { PrefIcon(Icons.Rounded.Translate, couiIcon = R.drawable.item_globe_filled) },
                         onClick = {
                             context.openUrl("https://github.com/luckyzyx/LuckyTool-Localization")
+                        },
+                    )
+                    click(
+                        title = contributorsTitle,
+                        summary = contributorsSummary,
+                        leading = { PrefIcon(Icons.Rounded.Groups, couiIcon = R.drawable.item_user_round_filled) },
+                        value = "",
+                        trailing = { PrefRowChevron() },
+                        onClick = {
+                            activity.requestFunctionNavigation("contributors", contributorsTitle)
                         },
                     )
                     }

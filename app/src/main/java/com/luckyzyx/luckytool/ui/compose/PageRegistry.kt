@@ -97,6 +97,7 @@ import com.luckyzyx.luckytool.ui.compose.scopes.statusbar.StatusBarNotifyRemoval
 import com.luckyzyx.luckytool.ui.compose.scopes.statusbar.StatusBarTilesPage
 import com.luckyzyx.luckytool.ui.compose.special.AppPermissionPage
 import com.luckyzyx.luckytool.ui.compose.special.BatteryInfoPage
+import com.luckyzyx.luckytool.ui.compose.special.ContributorsPage
 import com.luckyzyx.luckytool.ui.compose.special.DarkModePage
 import com.luckyzyx.luckytool.ui.compose.special.DonatePage
 import com.luckyzyx.luckytool.ui.compose.special.ExtraDimPage
@@ -572,6 +573,8 @@ object PageRegistry {
         "miscellaneous" to R.string.Miscellaneous,
         // 排序页不是功能树 root，登记标题只为顶栏兜底标题（经 page() 进入时用入口行标题）
         "statusbar_icon_order" to R.string.statusbar_icon_order,
+        // 贡献者页从设置页进入、不在功能树中，登记标题让顶栏与搜索索引都能取到本地化标题
+        "contributors" to R.string.contributors,
     )
 
     /** DSL page(target=...) 的驼峰 target 串 → pageKey：target 沿用历史 nav 参数名（如 statusBarClock），这里翻成页面注册键（如 statusbar_clock） */
@@ -732,6 +735,7 @@ object PageRegistry {
         // P4 special 批
         register(AppPermissionPage.spec)
         register(BatteryInfoPage.spec)
+        register(ContributorsPage.spec)
         register(DonatePage.spec)
         register(ExtractOTAPage.spec)
         register(ForceFpsPage.spec)

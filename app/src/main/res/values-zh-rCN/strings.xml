@@ -164,6 +164,13 @@
     <string name="open_source_summary">点击查看开放源代码列表</string>
     <string name="participate_translation">参与模块翻译</string>
     <string name="participate_translation_summary">前往 Github 贡献您的翻译</string>
+    <string name="contributors">贡献者</string>
+    <string name="contributors_summary">感谢所有为本仓库做出贡献的人</string>
+    <string name="contributors_contributions">%1$d 次贡献</string>
+    <string name="contributors_empty">暂无贡献者</string>
+    <string name="contributors_load_failed">贡献者加载失败</string>
+    <string name="contributors_retry">重试</string>
+    <string name="contributors_source_footer">贡献者信息来自 GitHub 仓库</string>
     <!-- check lsposed -->
     <string name="system_not_support">当前系统不支持!</string>
     <string name="unsupported_xposed">请使用LSPosed框架进行激活后重试!</string>

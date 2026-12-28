@@ -172,6 +172,13 @@
     <string name="open_source_summary">Click to view the open source list</string>
     <string name="participate_translation">Participate in module translations</string>
     <string name="participate_translation_summary">Go to Github to contribute your translation</string>
+    <string name="contributors">Contributors</string>
+    <string name="contributors_summary">Thanks to everyone who contributed to this repository</string>
+    <string name="contributors_contributions">%1$d contributions</string>
+    <string name="contributors_empty">No contributors found</string>
+    <string name="contributors_load_failed">Failed to load contributors</string>
+    <string name="contributors_retry">Retry</string>
+    <string name="contributors_source_footer">Contributor information comes from the GitHub repository</string>
     
     <!-- check lsposed -->
     <string name="system_not_support">The current system does not support!</string>

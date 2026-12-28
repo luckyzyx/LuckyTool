@@ -33,6 +33,7 @@ Entries for versions before `1.3.5_beta` are currently only available in the
 - Custom status bar network speed refresh interval (0.1-5 s)
 - Force enable the Xiaobu keyboard liquid glass blur (strength adjustable)
 - App permission page (notifications / all files access / app list / install apps)
+- Contributors page (contributor data comes from the GitHub repository, avatars load automatically)
 - MEMC configuration Activity list supports searching and shows activity names
 - Launcher layout backup and restore
 - Feature switch for the launcher layout backup and restore page (off by default; restart the launcher scope after enabling)

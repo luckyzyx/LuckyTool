@@ -7,6 +7,8 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import com.itos.coui.layout.CouiPageDefaults
 import com.luckyzyx.luckytool.ui.compose.components.material.materialGroupColors
 
 /**
@@ -69,6 +71,9 @@ internal fun PrefRowChevron() {
  *
  * 需要长按时由行自己接管手势（COUI 的 Item 只表达单击）；[trailing] 优先于内容，
  * 行尾要「当前值」用 [PrefRowValue]、要前进箭头用 [PrefRowChevron]。
+ *
+ * [iconSize] 只作用于 COUI 线的行首图标槽：槽与内容同宽，行首放头像等大图时传入对应边长，
+ * 否则槽会把内容压成默认图标大小；Material 线忽略此参数。
  */
 @Composable
 fun PrefRow(
@@ -80,6 +85,7 @@ fun PrefRow(
     enabled: Boolean = true,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
+    iconSize: Dp = CouiPageDefaults.iconSize,
     colors: ListItemColors = materialGroupColors(),
 ) {
     AppListItem(
@@ -88,6 +94,7 @@ fun PrefRow(
         onLongClick = onLongClick,
         enabled = enabled,
         colors = colors,
+        iconSize = iconSize,
         headlineContent = { PrefRowTitle(title, enabled) },
         supportingContent = summary?.let { text -> { PrefRowSummary(text, enabled) } },
         leadingContent = leading,
