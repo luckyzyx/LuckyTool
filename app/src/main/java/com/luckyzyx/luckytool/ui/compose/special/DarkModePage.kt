@@ -2,12 +2,18 @@ package com.luckyzyx.luckytool.ui.compose.special
 
 import android.util.ArraySet
 import androidx.collection.ArrayMap
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.rememberSliderState
@@ -15,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -42,8 +49,7 @@ import com.luckyzyx.luckytool.ui.compose.components.ScrollAppListToTopOnChange
 import com.luckyzyx.luckytool.ui.compose.components.currentPrefStyle
 import com.luckyzyx.luckytool.ui.compose.components.pageInset
 import com.luckyzyx.luckytool.ui.compose.components.rememberAppListState
-import com.luckyzyx.luckytool.ui.compose.components.searchAppInfos
-import com.luckyzyx.luckytool.ui.compose.components.sortedAppInfos
+import com.luckyzyx.luckytool.ui.compose.components.rememberVisibleAppInfos
 import com.luckyzyx.luckytool.utils.IntentUtils
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.PackageUtils
@@ -57,6 +63,7 @@ import com.luckyzyx.luckytool.utils.sendPrefsValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlin.math.roundToInt
 
 /**
  * P4 特殊页：暗色模式应用列表。
@@ -115,26 +122,18 @@ internal fun LazyItemScope.DarkModeContent(builder: PrefPageBuilder) {
 
     var allAppInfos by remember { mutableStateOf(ArrayList<AppInfo>()) }
     var allEnabledInfos by remember { mutableStateOf(ArrayMap<String, DarkModeInfo>()) }
+    // 数据刷新版本：加载 / 下拉刷新完成后递增，驱动「已启用在前」的排序快照重建；
+    // 切换单个应用的开关只改实时启用集合、不动它，列表顺序因此保持不变
+    var refreshVersion by remember { mutableIntStateOf(0) }
 
-    // 可见列表由头部状态与启用集合派生：换排序、换方向、改搜索词都只重算这一份，
+    // 可见列表由头部状态与排序快照派生：换排序、换方向、改搜索词都只重算这一份，
     // 不重新枚举应用，也就不会闪一次加载罩、不会丢滚动进度
-    val visibleApps = remember(
+    val visibleApps = rememberVisibleAppInfos(
         allAppInfos,
-        allEnabledInfos,
-        listState.query,
-        listState.sortMode,
-        listState.reverse,
-    ) {
-        searchAppInfos(
-            sortedAppInfos(
-                allAppInfos,
-                allEnabledInfos.keys,
-                listState.sortMode,
-                listState.reverse,
-            ),
-            listState.query,
-        )
-    }
+        allEnabledInfos.keys,
+        listState,
+        refreshVersion,
+    )
 
     /** 把已启用应用编码为 JSON 集合落盘，并通知 system/settings 两侧刷新配置 */
     fun saveEnableList() {
@@ -171,11 +170,13 @@ internal fun LazyItemScope.DarkModeContent(builder: PrefPageBuilder) {
     suspend fun reload() {
         loading = true
         listState.query = ""
-        withContext(Dispatchers.IO) {
+        // IO 线程只收集数据，状态统一回到主线程一次性写入：排序快照读取到的启用集合
+        // 与数据基线因此总是同一次刷新的结果，刷新过程中也不会出现新旧混杂的列表
+        val loaded = withContext(Dispatchers.IO) {
+            val appInfos = packageUtils.getInstalledAppInfos(0).apply { removeIf { it.isOverlay } }
+            // 枚举应用耗时最长，放在读偏好之前：刷新期间用户改过的开关不会丢
             val enableData =
                 context.getStringSet(ModulePrefs, DarkModePage.SUPPORT_KEY, ArraySet())
-            val appInfos = packageUtils.getInstalledAppInfos(0)
-            appInfos.removeIf { it.isOverlay }
             val enabledInfos = ArrayMap<String, DarkModeInfo>()
             enableData.forEach { js ->
                 val info = safeOfNull { Json.decodeFromString<DarkModeInfo>(js) }
@@ -185,9 +186,11 @@ internal fun LazyItemScope.DarkModeContent(builder: PrefPageBuilder) {
                     enabledInfos[info.packName] = info
                 }
             }
-            allEnabledInfos = enabledInfos
-            allAppInfos = appInfos
+            appInfos to enabledInfos
         }
+        allAppInfos = loaded.first
+        allEnabledInfos = loaded.second
+        refreshVersion++
         loading = false
     }
 
@@ -201,7 +204,8 @@ internal fun LazyItemScope.DarkModeContent(builder: PrefPageBuilder) {
     }
 
     AppListLoadingContainer(
-        visible = loading,
+        // 已有数据时刷新不再顶替列表：下拉刷新只出刷新指示器，展开的滑条与滚动位置都留在原处
+        visible = loading && allAppInfos.isEmpty(),
         modifier = Modifier.fillParentMaxHeight(),
     ) {
         Column(modifier = Modifier.fillParentMaxHeight()) {
@@ -230,6 +234,7 @@ internal fun LazyItemScope.DarkModeContent(builder: PrefPageBuilder) {
                 listState.sortMode,
                 listState.reverse,
                 listState.query,
+                refreshVersion,
             )
             AppListRows(visibleApps, appListScrollState, Modifier.weight(1f)) { _, info ->
                 DarkModeAppRow(
@@ -278,11 +283,18 @@ internal fun DarkModeAppRow(
     val body: @Composable () -> Unit = {
         Column {
             AppToggleRow(info = info, enabled = enabled, onToggle = onToggle)
-            if (enabled) {
+            // 启用后在卡片内展开类型滑条：显隐走纵向展开 / 收起，卡片高度与下方行跟着连续过渡，
+            // 滑条从开关行下沿长出并收回同一处，切换开关时不再瞬间撑开或塌陷
+            AnimatedVisibility(
+                visible = enabled,
+                enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
+                exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
+            ) {
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .pageInset().padding(vertical = 8.dp),
+                        .pageInset()
+                        .padding(top = 4.dp, bottom = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     AppSlider(
@@ -296,7 +308,9 @@ internal fun DarkModeAppRow(
                         modifier = Modifier.weight(1f),
                         onValueChangeFinished = { onTypeChange(sliderValue.toInt()) },
                     )
-                    PrefRowValue(curType.toString())
+                    Spacer(Modifier.width(8.dp))
+                    // 拖动过程中同步显示当前档位，松手落盘后由 curType 回读覆盖
+                    PrefRowValue(sliderValue.roundToInt().toString())
                 }
             }
         }

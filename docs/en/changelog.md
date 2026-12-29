@@ -119,6 +119,8 @@ Entries for versions before `1.3.5_beta` are currently only available in the
 - Fixed the status bar clock custom format field refusing line breaks and showing a single line only
 - Fixed developer tile long-press: Wireless debugging opens its page, and the other developer tiles open Developer options scrolled to the matching entry
 - Fixed the input dialog crashing when tapping the clear button in COUI style (the library requires a non-empty accessibility description)
+- Fixed the special app lists reordering and jumping items to the top when toggling a switch (now re-segments only on load, pull-to-refresh, or sort changes)
+- Improved the expanded slider in the dark mode list with a proper layout and expand/collapse animation, and kept the list visible during pull-to-refresh
 
 #### Adapted
 

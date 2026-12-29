@@ -128,4 +128,39 @@ class AppListEngineTest {
         // 返回新列表，页面把它交给列表时不与源数据共享结构
         assertNotSame(apps, all)
     }
+    @Test
+    fun `toggling an app keeps the order until the data is refreshed`() {
+        val snapshot = AppListOrderSnapshot()
+        val live = mutableSetOf<String>()
+        // 首次加载：以当时的实时启用集合建立空快照
+        snapshot.snapshot(refreshVersion = 1, sortMode = AppSortMode.Name, reverse = false, liveEnabledPackages = live)
+        // 打开某个应用的开关：只改实时集合，刷新版本不变，排序快照必须保持原样
+        live.add("Charlie")
+        val afterToggle = snapshot.snapshot(1, AppSortMode.Name, false, live)
+        assertTrue(afterToggle.isEmpty())
+        assertEquals(
+            listOf("Bravo", "Charlie", "alpha"),
+            sortedAppInfos(apps, afterToggle, AppSortMode.Name, false).map { it.name },
+        )
+        // 刷新数据：刷新版本递增，快照采纳最新启用集合，已启用应用整体排到前面
+        val afterRefresh = snapshot.snapshot(2, AppSortMode.Name, false, live)
+        assertEquals(setOf("Charlie"), afterRefresh)
+        assertEquals(
+            listOf("Charlie", "Bravo", "alpha"),
+            sortedAppInfos(apps, afterRefresh, AppSortMode.Name, false).map { it.name },
+        )
+    }
+
+    @Test
+    fun `changing sort condition rebuilds the snapshot from live enabled apps`() {
+        val snapshot = AppListOrderSnapshot()
+        snapshot.snapshot(refreshVersion = 1, sortMode = AppSortMode.Name, reverse = false, liveEnabledPackages = emptyList())
+        val live = setOf("Charlie")
+        // 只切换排序方向：按当前实时启用集合重建快照
+        assertEquals(setOf("Charlie"), snapshot.snapshot(1, AppSortMode.Name, true, live))
+        // 只切换排序方式：同样按当前实时启用集合重建
+        assertEquals(setOf("Charlie"), snapshot.snapshot(1, AppSortMode.Package, false, live))
+        // 刷新版本与排序条件都没变：沿用旧快照，即使实时启用集合又变了
+        assertEquals(setOf("Charlie"), snapshot.snapshot(1, AppSortMode.Package, false, setOf("Bravo")))
+    }
 }

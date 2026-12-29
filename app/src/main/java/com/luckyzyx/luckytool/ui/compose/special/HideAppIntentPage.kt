@@ -23,6 +23,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -47,8 +48,7 @@ import com.luckyzyx.luckytool.ui.compose.components.DialogHost
 import com.luckyzyx.luckytool.ui.compose.components.pageInset
 import com.luckyzyx.luckytool.ui.compose.components.ScrollAppListToTopOnChange
 import com.luckyzyx.luckytool.ui.compose.components.rememberAppListState
-import com.luckyzyx.luckytool.ui.compose.components.searchAppInfos
-import com.luckyzyx.luckytool.ui.compose.components.sortedAppInfos
+import com.luckyzyx.luckytool.ui.compose.components.rememberVisibleAppInfos
 import com.luckyzyx.luckytool.ui.compose.components.ChoiceItem
 import com.luckyzyx.luckytool.ui.compose.components.ConfirmDialog
 import com.luckyzyx.luckytool.ui.compose.components.MultiChoiceDialog
@@ -146,6 +146,22 @@ internal const val HIDE_APP_INTENT_ENABLED_LIST_KEY = "enable_app_hide_list"
 /** 页面组合时注册的刷新加载器，供下拉刷新调用；离开组合后置空 */
 internal var hideAppIntentRefresh: (suspend () -> Unit)? = null
 
+/** 隐藏应用 Intent 页一次加载的结果：在 IO 线程构建，回到主线程后统一写入页面状态。 */
+private class HideIntentLoadResult(
+    /** 全量 Intent 类型，首次加载时用来初始化类型筛选 */
+    val allTypes: ArraySet<IntentType>,
+    /** Intent 条目到查询结果的映射，行内打开弹窗时取标签 */
+    val resolveMap: ArrayMap<AppIntentInfo, ResolveInfo>,
+    /** 全量可选 Intent 条目 */
+    val intentInfos: ArrayList<AppIntentInfo>,
+    /** 已启用的 Intent 条目 */
+    val enabledInfos: ArrayList<AppIntentInfo>,
+    /** 有可隐藏 Intent 的应用 */
+    val appInfos: ArrayList<AppInfo>,
+    /** 已启用的应用包名 */
+    val enabledPacks: ArraySet<String>,
+)
+
 /** 把 Intent 类型映射为界面展示用的中文标签资源 */
 @Composable
 internal fun intentTypeLabel(type: IntentType): String = stringResource(
@@ -189,6 +205,9 @@ internal fun LazyItemScope.HideAppIntentContent() {
     var baseEnabledPacks by remember { mutableStateOf(ArraySet<String>()) }
     var showClearDialog by remember { mutableStateOf(false) }
     var selectDialog by remember { mutableStateOf<IntentDialogData?>(null) }
+    // 数据刷新版本：加载 / 下拉刷新完成后递增，驱动「已启用在前」的排序快照重建；
+    // 在弹窗里选择 Intent 只改实时启用集合、不动它，行因此不会跳到顶部
+    var refreshVersion by remember { mutableIntStateOf(0) }
 
     // 类型筛选：一个类型都没选时按「不过滤」处理，与加载时的默认行为一致
     val noTypeFilter = intentFilter.isEmpty()
@@ -206,27 +225,27 @@ internal fun LazyItemScope.HideAppIntentContent() {
 
     // 可见列表从基线派生：系统应用开关与类型筛选决定留下哪些应用，
     // 排序与搜索词只改顺序和可见性——都不重新查询应用与 Intent，也就不会闪一次加载罩
-    val visibleApps = remember(
+    val keptAppInfos = remember(
         baseAppInfos,
         baseEnabledPacks,
         visibleIntents,
         showSystemApps,
         noTypeFilter,
-        listState.sortMode,
-        listState.reverse,
-        listState.query,
     ) {
         val matched = visibleIntents.mapTo(ArraySet<String>()) { it.packName }
         // 已启用的应用在当前类型下没有条目也照旧列出，只有未启用的应用按筛选隐藏
-        val keep = baseAppInfos.filter { info ->
+        baseAppInfos.filter { info ->
             (showSystemApps || !info.isSystem) &&
                 (noTypeFilter || info.packageName in matched || info.packageName in baseEnabledPacks)
         }
-        searchAppInfos(
-            sortedAppInfos(keep, baseEnabledPacks, listState.sortMode, listState.reverse),
-            listState.query,
-        )
     }
+    // 排序快照只在数据刷新或改排序条件时重建，弹窗里改启用集合不会让列表重排
+    val visibleApps = rememberVisibleAppInfos(
+        keptAppInfos,
+        baseEnabledPacks,
+        listState,
+        refreshVersion,
+    )
 
     /** 把某应用在某组类型下的隐藏条目写回 IntentPrefs：先移除同组旧条目再并入新列表，并同步基线状态 */
     fun saveAppIntentList(
@@ -314,7 +333,8 @@ internal fun LazyItemScope.HideAppIntentContent() {
         loading = true
         listState.query = ""
         try {
-            withContext(Dispatchers.IO) {
+            // IO 线程只收集数据，状态统一回到主线程写入：排序快照与数据基线总是同一次刷新的结果
+            val loaded = withContext(Dispatchers.IO) {
                 val allIntentFilter = arrayMapOf(
                     IntentType.SINGLE_SHARE to Intent(Intent.ACTION_SEND),
                     IntentType.MULTI_SHARE to Intent(Intent.ACTION_SEND_MULTIPLE),
@@ -328,8 +348,6 @@ internal fun LazyItemScope.HideAppIntentContent() {
                     if (it.value.data == null) it.value.setType("*/*")
                     it.value.putExtra("result_origin_data", true)
                 }
-
-                if (intentFilter.isEmpty()) intentFilter = ArraySet(allIntentFilter.map { it.key })
 
                 val existIntentApps = ArraySet<String>()
                 val intentInfos = ArrayList<AppIntentInfo>()
@@ -370,12 +388,22 @@ internal fun LazyItemScope.HideAppIntentContent() {
                 }
                 // 基线只放全量：所有类型、含系统应用。系统应用开关与类型筛选都由下方派生值处理，
                 // 这样切筛选项不必再走一次查询
-                allResolveInfoMap = resolveMap
-                baseIntentInfos = intentInfos
-                baseEnabledInfos = enabledInfos
-                baseAppInfos = appInfos
-                baseEnabledPacks = ArraySet(enabledApps)
+                HideIntentLoadResult(
+                    allTypes = ArraySet(allIntentFilter.map { it.key }),
+                    resolveMap = resolveMap,
+                    intentInfos = intentInfos,
+                    enabledInfos = enabledInfos,
+                    appInfos = appInfos,
+                    enabledPacks = ArraySet(enabledApps),
+                )
             }
+            if (intentFilter.isEmpty()) intentFilter = loaded.allTypes
+            allResolveInfoMap = loaded.resolveMap
+            baseIntentInfos = loaded.intentInfos
+            baseEnabledInfos = loaded.enabledInfos
+            baseAppInfos = loaded.appInfos
+            baseEnabledPacks = loaded.enabledPacks
+            refreshVersion++
         } catch (e: Exception) {
             LogUtils.e("HideAppIntentPage", "reload", "reload intent list failed: $e", true)
         } finally {
@@ -421,7 +449,8 @@ internal fun LazyItemScope.HideAppIntentContent() {
 
 
     AppListLoadingContainer(
-        visible = loading,
+        // 已有数据时刷新不再顶替列表：下拉刷新只出刷新指示器，列表与滚动位置都留在原处
+        visible = loading && baseAppInfos.isEmpty(),
         modifier = Modifier.fillParentMaxHeight(),
     ) {
         Column(modifier = Modifier.fillParentMaxHeight()) {
@@ -506,6 +535,7 @@ internal fun LazyItemScope.HideAppIntentContent() {
                 listState.query,
                 showSystemApps,
                 intentFilter,
+                refreshVersion,
             )
             AppListRows(visibleApps, appListScrollState, Modifier.weight(1f)) { _, info ->
                 IntentAppRow(

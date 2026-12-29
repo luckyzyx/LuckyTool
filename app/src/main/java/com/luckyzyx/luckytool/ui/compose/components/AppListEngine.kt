@@ -312,7 +312,7 @@ internal fun AppToggleRow(
 }
 
 /**
- * 排序方式、方向或筛选条件变化后把列表拉回顶部。
+ * 排序方式、方向、筛选条件或数据刷新变化后把列表拉回顶部。
  *
  * 列表项都带 key，Compose 在数据重排后按 key 把「第一个可见项」钉在原处：反转后屏幕上
  * 第一行还是原来那个应用，只有它下面的数据换了顺序，看起来像没生效、也和数据对不上。
@@ -328,11 +328,98 @@ internal fun ScrollAppListToTopOnChange(state: LazyListState, vararg keys: Any?)
 }
 
 /**
+ * 应用列表的排序快照：决定「已启用应用整体在前」分段使用哪一份启用集合。
+ *
+ * 页面在数据加载 / 下拉刷新（刷新版本递增）或用户切换排序方式、方向时，才把实时启用集合
+ * 采纳为新的排序快照；切换单个应用的启用状态只改实时集合，不改变快照，
+ * 列表顺序因此保持不变，行不会因为开关状态变化跳到顶部。
+ *
+ * 纯 Kotlin 状态，由 [rememberVisibleAppInfos] 放在 remember 里持有一份。
+ */
+internal class AppListOrderSnapshot {
+
+    /** 当前排序分段使用的已启用包名集合；只在 [snapshot] 判定需要重建时改写 */
+    var enabledPackages: Set<String> = emptySet()
+        private set
+
+    /** 上一次建立快照时的数据刷新版本；null 表示尚未建立 */
+    private var refreshVersion: Int? = null
+
+    /** 上一次建立快照时的排序方式 */
+    private var sortMode: AppSortMode? = null
+
+    /** 上一次建立快照时的排序方向 */
+    private var reverse: Boolean = false
+
+    /**
+     * 取当前排序快照。
+     *
+     * @param refreshVersion 数据刷新版本：加载 / 下拉刷新完成后递增
+     * @param sortMode 当前排序方式，变化时按实时启用集合重建快照
+     * @param reverse 当前排序方向，变化时按实时启用集合重建快照
+     * @param liveEnabledPackages 页面实时持有的已启用包名集合，只在这里被采纳进快照
+     * @return 本次排序应使用的已启用包名集合
+     */
+    fun snapshot(
+        refreshVersion: Int,
+        sortMode: AppSortMode,
+        reverse: Boolean,
+        liveEnabledPackages: Collection<String>,
+    ): Set<String> {
+        if (this.refreshVersion != refreshVersion ||
+            this.sortMode != sortMode ||
+            this.reverse != reverse
+        ) {
+            this.refreshVersion = refreshVersion
+            this.sortMode = sortMode
+            this.reverse = reverse
+            enabledPackages = liveEnabledPackages.toSet()
+        }
+        return enabledPackages
+    }
+}
+
+/**
+ * 派生应用列表当前可见内容：搜索词与排序方式即时生效，「已启用应用在前」按排序快照分段。
+ *
+ * 调用方只在加载 / 下拉刷新完成后递增 [refreshVersion]；切换单个应用的启用态时保持它不变，
+ * 快照沿用旧值，列表不会重排。用户切换排序方式或方向时，快照按当时的实时启用集合重建。
+ *
+ * @param appInfos 页面筛选后的应用基线
+ * @param liveEnabledPackages 页面实时持有的已启用包名集合
+ * @param listState 列表头状态（搜索词 / 排序方式 / 方向）
+ * @param refreshVersion 数据刷新版本：加载 / 下拉刷新完成后递增
+ */
+@Composable
+internal fun rememberVisibleAppInfos(
+    appInfos: Collection<AppInfo>,
+    liveEnabledPackages: Collection<String>,
+    listState: AppListState,
+    refreshVersion: Int,
+): ArrayList<AppInfo> {
+    val orderSnapshot = remember { AppListOrderSnapshot() }
+    val orderEnabled = orderSnapshot.snapshot(
+        refreshVersion,
+        listState.sortMode,
+        listState.reverse,
+        liveEnabledPackages,
+    )
+    return remember(appInfos, orderEnabled, listState.query, listState.sortMode, listState.reverse) {
+        searchAppInfos(
+            sortedAppInfos(appInfos, orderEnabled, listState.sortMode, listState.reverse),
+            listState.query,
+        )
+    }
+}
+
+/**
  * 按排序方式与方向重排应用列表：已启用的应用整体在前，两段各自排序。
  *
  * 排序方式与方向只改顺序、不改数据来源，切换时重排内存里的这份列表即可：不重新枚举已装应用，
  * 页面因此不会闪一次加载罩，搜索词与筛选条件也留在原处。
- * 启用状态传包名集合，因为各页持有它的结构不同（字符串集合、包名到配置的映射、Intent 条目列表）。
+ * 启用状态传包名集合，因为各页持有它的结构不同（字符串集合、包名到配置的映射、Intent 条目列表）；
+ * 页面应传刷新时的排序快照（[AppListOrderSnapshot] / [rememberVisibleAppInfos]），不要直接传
+ * 实时启用集合，否则开关状态一变列表就会重排、行跳到顶部。
  */
 internal fun sortedAppInfos(
     appInfos: Collection<AppInfo>,
