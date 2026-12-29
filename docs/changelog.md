@@ -164,6 +164,7 @@ in [TG Channel’s associated groups](https://t.me/LuckyTool)**
 - 移除「禁用FLAG_SECURE」及截屏页从未展示的「移除截屏隐私限制」
 - 移除软件商店详情页与搜索页的应用推荐过滤
 - 移除「页面切换手势」，一级页切换统一为跨轴拦截
+- 移除设置页「参与模块翻译」入口
 
 ### 1.3.4
 

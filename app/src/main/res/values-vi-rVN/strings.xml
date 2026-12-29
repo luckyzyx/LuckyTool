@@ -73,8 +73,6 @@
     <string name="github_repo">Kho lưu trữ Github</string>
     <string name="open_source">Mã nguồn mở</string>
     <string name="open_source_summary">Bấm để xem danh sách mã nguồn mở</string>
-    <string name="participate_translation">Tham gia dịch module</string>
-    <string name="participate_translation_summary">Truy cập Github để đóng góp bản dịch của bạn</string>
     <!-- check lsposed -->
     <string name="system_not_support">Hệ thống hiện tại không hỗ trợ!</string>
     <string name="unsupported_xposed">Vui lòng kích hoạt mô-đun trong khung LSPosed và thử lại!</string>

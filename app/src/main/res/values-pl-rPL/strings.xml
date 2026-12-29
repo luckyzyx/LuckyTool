@@ -71,8 +71,6 @@
     <string name="github_repo">Repozytorium GitHub</string>
     <string name="open_source">Otwarty kod źródłowy</string>
     <string name="open_source_summary">Kliknij, aby wyświetlić listę wykorzystanych otwartych kodów źródłowych</string>
-    <string name="participate_translation">Przetłumacz aplikację</string>
-    <string name="participate_translation_summary">Przejdź do Github, aby przetłumaczyć moduł</string>
     <!-- check lsposed -->
     <string name="system_not_support">Obecny system nie jest wspierany!</string>
     <string name="unsupported_xposed">Aktywuj moduł w LSPosed i spróbuj ponownie!</string>

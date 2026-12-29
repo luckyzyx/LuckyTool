@@ -162,8 +162,6 @@
     <string name="github_repo">Github 仓库</string>
     <string name="open_source">开放源代码</string>
     <string name="open_source_summary">点击查看开放源代码列表</string>
-    <string name="participate_translation">参与模块翻译</string>
-    <string name="participate_translation_summary">前往 Github 贡献您的翻译</string>
     <string name="contributors">贡献者</string>
     <string name="contributors_summary">感谢所有为本仓库做出贡献的人</string>
     <string name="contributors_contributions">%1$d 次贡献</string>

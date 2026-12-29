@@ -169,8 +169,6 @@
     <string name="github_repo">Github倉庫</string>
     <string name="open_source">開放原始碼</string>
     <string name="open_source_summary">點選檢視開放原始碼列表</string>
-    <string name="participate_translation">參與模組翻譯</string>
-    <string name="participate_translation_summary">前往 Github 貢獻您的翻譯</string>
 
     <!-- check lsposed -->
     <string name="system_not_support">當前系統不支援!</string>

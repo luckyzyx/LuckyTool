@@ -80,8 +80,6 @@
     <string name="github_repo">Github Deposu</string>
     <string name="open_source">Açık Kaynak</string>
     <string name="open_source_summary">Açık kaynak listesini görüntülemek için tıklayın</string>
-    <string name="participate_translation">Modül çevirilerine katılın</string>
-    <string name="participate_translation_summary">Çevirinize katkıda bulunmak için Github\'a gidin</string>
     
     <!-- check lsposed -->
     <string name="system_not_support">Mevcut sistem desteklenmiyor!</string>

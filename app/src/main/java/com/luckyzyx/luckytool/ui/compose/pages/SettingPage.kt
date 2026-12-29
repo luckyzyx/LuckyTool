@@ -34,7 +34,6 @@ import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.SystemUpdateAlt
-import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Update
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.Widgets
@@ -270,9 +269,6 @@ fun SettingPage(activity: MainActivity, onOpenTheme: () -> Unit = {}) {
             val donateSummary = stringResource(R.string.donate_summary)
             val feedbackDownloadTitle = stringResource(R.string.feedback_download)
             val feedbackDownloadSummary = stringResource(R.string.feedback_download_summary)
-            val participateTranslationTitle = stringResource(R.string.participate_translation)
-            val participateTranslationSummary =
-                stringResource(R.string.participate_translation_summary)
             val contributorsTitle = stringResource(R.string.contributors)
             val contributorsSummary = stringResource(R.string.contributors_summary)
             val appPermissionTitle = stringResource(R.string.app_permission)
@@ -509,14 +505,6 @@ fun SettingPage(activity: MainActivity, onOpenTheme: () -> Unit = {}) {
                         summary = feedbackDownloadSummary,
                         leading = { PrefIcon(Icons.Rounded.Feedback, couiIcon = R.drawable.item_message_square_exclamation_point_filled) },
                         onClick = { showFeedbackDialog = true },
-                    )
-                    click(
-                        title = participateTranslationTitle,
-                        summary = participateTranslationSummary,
-                        leading = { PrefIcon(Icons.Rounded.Translate, couiIcon = R.drawable.item_globe_filled) },
-                        onClick = {
-                            context.openUrl("https://github.com/luckyzyx/LuckyTool-Localization")
-                        },
                     )
                     click(
                         title = contributorsTitle,

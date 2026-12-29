@@ -71,8 +71,6 @@
     <string name="github_repo">Репозиторій Github</string>
     <string name="open_source">Відкритий програмний код</string>
     <string name="open_source_summary">Клацніть, щоб переглянути список з відкритим кодом</string>
-    <string name="participate_translation">Взяти участь у перекладі модуля</string>
-    <string name="participate_translation_summary">Перейдіть в Github, щоб додати свій переклад</string>
     <!-- check lsposed -->
     <string name="system_not_support">Поточна система не підтримується!</string>
     <string name="unsupported_xposed">Будь ласка, активуйте модуль у LSPosed і повторіть спробу!</string>

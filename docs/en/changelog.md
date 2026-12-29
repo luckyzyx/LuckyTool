@@ -162,3 +162,4 @@ Entries for versions before `1.3.5_beta` are currently only available in the
 - Removed the super volume mode and its call variant
 - Removed "Disable FLAG_SECURE" and the never-shown "Remove screenshot privacy limit" item
 - Removed the app recommendation filters on the app market detail and search pages
+- Removed the "Participate in module translations" entry from settings
