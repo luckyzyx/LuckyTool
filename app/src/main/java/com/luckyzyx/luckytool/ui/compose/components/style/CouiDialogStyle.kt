@@ -93,13 +93,22 @@ internal object CouiDialogStyle : DialogStyle {
             dismissAction = if (confirmAction == null) null else dismissAction,
             menuAnchor = confirmAnchor,
             childDialogs = childDialogs,
-            // 库只给标题与正文加 24dp 内边距，content 槽是裸 ColumnScope：自定义内容自己补留白，
-            // 否则两条外观线共用外壳时 COUI 侧内容会贴着卡片边缘（material 的 text 槽自带 24dp）
+            // 库的 content 槽不给任何留白：有标题或说明时正文跟在它们下面，与 24dp 的文字列对齐；
+            // 只有自定义正文时它就是整张卡片的正文，横向贴到按钮行外沿（16dp），上下补上卡片的正文留白，
+            // 否则内容会贴着卡片顶边、宽度又比按钮行窄一圈（material 的 text 槽自带 24dp）
             content = if (content == null) {
                 {}
             } else {
                 {
-                    Column(Modifier.padding(horizontal = CouiDialogDefaults.contentPadding)) {
+                    val standalone = title.isNullOrEmpty() && message.isNullOrEmpty()
+                    Column(
+                        Modifier.padding(
+                            start = if (standalone) CouiDialogDefaults.buttonEdgePadding else CouiDialogDefaults.contentPadding,
+                            top = if (standalone) CouiDialogDefaults.messageTopWithoutTitle else 0.dp,
+                            end = if (standalone) CouiDialogDefaults.buttonEdgePadding else CouiDialogDefaults.contentPadding,
+                            bottom = if (standalone) CouiDialogDefaults.messageBottom else 0.dp,
+                        )
+                    ) {
                         content()
                     }
                 }

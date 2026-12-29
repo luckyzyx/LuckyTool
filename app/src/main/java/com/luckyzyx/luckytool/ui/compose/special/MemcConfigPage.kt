@@ -678,10 +678,17 @@ internal fun MemcPackageDialog(
 }
 
 /**
+ * 弹窗内输入框的内容内边距：横向留给弹窗外壳的正文缩进，输入框自己不再缩进，
+ * 输入文字与下划线才能与提示文字、按钮行两侧对齐；纵向沿用 COUI 带小标题输入框的 10/11dp。
+ */
+private val MemcDialogFieldPadding = PaddingValues(top = 10.dp, bottom = 11.dp)
+
+/**
  * 包名配置弹窗正文：三个字段 + 提示，字段的外形与配色由样式位按外观线画。
  *
  * 只负责渲染与回调透传，校验、落盘与按钮行动由调用方统一持有。
- * 字段间 8dp 由容器给，两条线一致。
+ * 字段间 8dp 由容器给，两条线一致；输入框横向内边距交给 [MemcDialogFieldPadding] 清掉，
+ * 文字左边界与上方提示、下方按钮行外沿对齐。
  *
  * 包名格只用于展示选中的应用：空白浮层接住点击后打开选择器（输入框自己会吞掉按下/抬起），
  * 所以它带 readOnly——material 线的输入框真的进只读态；COUI 线不转该参数，只作语义声明，
@@ -712,6 +719,7 @@ private fun MemcPackageFields(
                 leadingIcon = null,
                 label = "PackageName",
                 readOnly = true,
+                contentPadding = MemcDialogFieldPadding,
             )
         }
         currentPrefStyle().TextField(
@@ -722,6 +730,7 @@ private fun MemcPackageFields(
             singleLine = true,
             leadingIcon = null,
             label = "ScreenRate",
+            contentPadding = MemcDialogFieldPadding,
         )
         currentPrefStyle().TextField(
             value = type,
@@ -731,6 +740,7 @@ private fun MemcPackageFields(
             singleLine = true,
             leadingIcon = null,
             label = "Type",
+            contentPadding = MemcDialogFieldPadding,
         )
         PrefNote(
             text = tips,
@@ -929,7 +939,8 @@ internal fun MemcActivityDialog(
  * 并带 readOnly——material 线的输入框真的进只读态；COUI 线不转该参数，只作语义声明，
  * 实际可编辑性由浮层挡掉。
  * ActivityName 在未选包名时会由 [onPickActivity] 先弹提示，这里不重复校验。
- * 字段间 8dp 由容器给，两条线一致。
+ * 字段间 8dp 由容器给，两条线一致；输入框横向内边距交给 [MemcDialogFieldPadding] 清掉，
+ * 文字左边界与上方提示、下方按钮行外沿对齐。
  */
 @Composable
 private fun MemcActivityFields(
@@ -957,6 +968,7 @@ private fun MemcActivityFields(
                 leadingIcon = null,
                 label = "PackageName",
                 readOnly = true,
+                contentPadding = MemcDialogFieldPadding,
             )
         }
         PickerField(onClick = onPickActivity) {
@@ -969,6 +981,7 @@ private fun MemcActivityFields(
                 leadingIcon = null,
                 label = "ActivityName",
                 readOnly = true,
+                contentPadding = MemcDialogFieldPadding,
             )
         }
         currentPrefStyle().TextField(
@@ -979,6 +992,7 @@ private fun MemcActivityFields(
             singleLine = true,
             leadingIcon = null,
             label = "Type",
+            contentPadding = MemcDialogFieldPadding,
         )
         PrefNote(
             text = tips,
