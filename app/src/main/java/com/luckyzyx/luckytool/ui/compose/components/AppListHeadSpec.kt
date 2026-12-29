@@ -17,12 +17,11 @@ internal object AppListHeadSpec {
     /**
      * 搜索条高度。
      *
-     * 刻意比库内胶囊的 40dp（[CouiSearchBarDefaults.surfaceHeight]）高：
-     * 库里的搜索条在无障碍树里报出来的触控节点是 48dp（535dpi 机器上 160px），
-     * 内联条按 48dp 做，和用户在 demo 里量到的高度一致。
-     * 不用整条动画区域的高度（52dp），常驻搜索条没有展开/收起动画，会多出一圈空白。
+     * 取 56dp（Material 搜索栏的标准高度）：库内胶囊只有 40dp（[CouiSearchBarDefaults.surfaceHeight]），
+     * 内联条横跨整页放置，沿用 48dp 或更低会显得扁，和下方分段卡片行的体量不匹配。
+     * 应用选择器与四个应用列表页共用同一个高度，弹层与整页里的搜索框观感保持一致。
      */
-    val FieldHeight = 48.dp
+    val FieldHeight = 56.dp
 
     /** 搜索条内图标的绘制尺寸（放大镜、清除叉、筛选键同档）。 */
     val FieldIconSize = CouiSearchBarDefaults.iconSize

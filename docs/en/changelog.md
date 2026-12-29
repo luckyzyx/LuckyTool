@@ -81,6 +81,7 @@ Entries for versions before `1.3.5_beta` are currently only available in the
 - Split the dark mode choice into light / dark / follow-system plus a separate pure-black (AMOLED) switch, so following the system can use pure black too
 - Update check now parses the release with a cache: only uploaded APK assets, verified by SHA-256, falling back to the cached release silently on failure
 - Update dialogs follow the COUI style, download sources are chosen from a popup menu, and the download progress is drawn on the "Update now" button
+- Raised the inline search field in the app list pages and picker from 48dp to 56dp so pages and dialogs read consistently
 
 #### Fixed
 

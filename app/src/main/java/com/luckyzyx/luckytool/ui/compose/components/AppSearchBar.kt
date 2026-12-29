@@ -47,8 +47,8 @@ import com.luckyzyx.luckytool.ui.theme.UiMode
  *
  * 库里的 [com.itos.coui.search.SearchBar] 是「常驻搜索 + 分裂取消胶囊」的顶栏浮层形态，要自己的采样背景源，
  * 放进页面正文或弹层会取不到背景而抛错；所以这里自己画一条，但尺寸与着色照抄库的搜索条：
- * 高度、图标尺寸与图标槽、胶囊形状、底色与清除键的圆形底都取自 [CouiSearchBarDefaults]，
- * 间距见 [AppListHeadSpec]，material 线只换配色，版式一致。
+ * 图标尺寸与图标槽、胶囊形状、底色与清除键的圆形底取自 [CouiSearchBarDefaults]，
+ * 搜索条高度与间距见 [AppListHeadSpec]，material 线只换配色，版式一致。
  *
  * - [onFilterClick] 为 null 时不出筛选入口（只搜索、不排序时用）。
  * - 输入非空才出清除键，点击即回调空串，清空动作由页面自己落库。

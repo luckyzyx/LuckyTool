@@ -295,7 +295,8 @@ internal fun AppPickerBody(
         AppFlatRows {
             if (!inSheet) header()
             val listModifier = if (inSheet) Modifier.weight(1f) else {
-                Modifier.heightIn(max = dialogListMaxHeight(PickerListMaxHeight, chrome = 280.dp))
+                // chrome 预算包含搜索条 56dp（搜索条调高后同步多留 8dp）
+                Modifier.heightIn(max = dialogListMaxHeight(PickerListMaxHeight, chrome = 288.dp))
             }
             LazyColumn(
                 state = scrollState,
