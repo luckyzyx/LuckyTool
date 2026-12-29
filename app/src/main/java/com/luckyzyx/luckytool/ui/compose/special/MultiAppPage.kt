@@ -159,6 +159,7 @@ internal fun LazyItemScope.MultiAppContent(builder: PrefPageBuilder) {
             AppListHead(
                 state = listState,
                 modifier = Modifier.pageInset(),
+                atPageTop = true,
                 enabled = !loading,
             )
             ScrollAppListToTopOnChange(

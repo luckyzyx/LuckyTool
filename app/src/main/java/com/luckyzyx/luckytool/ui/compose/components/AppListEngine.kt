@@ -33,6 +33,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.data.AppInfo
+import com.luckyzyx.luckytool.ui.theme.LocalUiMode
+import com.luckyzyx.luckytool.ui.theme.UiMode
 
 /**
  * 应用列表引擎：排序维度、头部状态、头部与列表的排版、排序 / 搜索 / 加载罩 / 行原语。
@@ -144,6 +146,10 @@ internal fun SortFilterHead(
  * 应用列表的列表头：[SortFilterHead] 绑到 [AppListState] 上，排序片由 [AppSortMode] 的枚举顺序与标签生成。
  *
  * 页面不接任何排序 / 开关回调，改写 [state] 里的字段就是全部交互。
+ *
+ * @param atPageTop 搜索头是否作为整页正文的第一项：为 true 且处于 COUI 线时，
+ *   在搜索头上方预留 [AppListHeadSpec.PageTopGap]，让搜索条避开固定顶栏向正文延伸的模糊带；
+ *   排在开关卡片等已自带顶部留白的内容之后时保持 false，避免重复留白。
  */
 @Composable
 internal fun AppListHead(
@@ -152,7 +158,15 @@ internal fun AppListHead(
     enabled: Boolean = true,
     placeholder: String? = null,
     filterContent: (@Composable () -> Unit)? = null,
+    atPageTop: Boolean = false,
 ) {
+    // 页面正文从顶栏布局底边开始排，COUI 固定顶栏的背景还会向下延伸一段；
+    // 首项是分组卡片时那段留白由卡片自己给，搜索头没有，这里补上，Material 线不补。
+    val headModifier = if (atPageTop && LocalUiMode.current == UiMode.Coui) {
+        modifier.padding(top = AppListHeadSpec.PageTopGap)
+    } else {
+        modifier
+    }
     SortFilterHead(
         query = state.query,
         onQueryChange = { state.query = it },
@@ -163,7 +177,7 @@ internal fun AppListHead(
         onReverseChange = { state.reverse = !state.reverse },
         panelOpen = state.panelOpen,
         onPanelToggle = { state.panelOpen = !state.panelOpen },
-        modifier = modifier,
+        modifier = headModifier,
         enabled = enabled,
         placeholder = placeholder,
         filterContent = filterContent,

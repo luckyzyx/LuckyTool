@@ -1,7 +1,9 @@
 package com.luckyzyx.luckytool.ui.compose.components
 
 import androidx.compose.ui.unit.dp
+import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.search.CouiSearchBarDefaults
+import com.itos.coui.topappbar.CouiTopAppBarDefaults
 
 /**
  * 应用列表头部（搜索条 + 排序筛选面板）的统一尺寸标准。
@@ -22,6 +24,17 @@ internal object AppListHeadSpec {
      * 应用选择器与四个应用列表页共用同一个高度，弹层与整页里的搜索框观感保持一致。
      */
     val FieldHeight = 56.dp
+
+    /**
+     * 整页正文以搜索条为首项时，搜索条上方预留的避让间距。
+     *
+     * COUI 固定顶栏的背景（模糊与渐变）比它的布局高度多向下画一段
+     * （[CouiTopAppBarDefaults.bottomExtension]，当前 12dp），而页面正文从顶栏布局底边开始排，
+     * 首项不带页面级上沿留白时会被这段模糊带盖住。这里取一档分组间距（16dp）：模糊带在搜索条上方结束，
+     * 搜索条上沿的留白也与其他页面首张分组卡片（[CouiPageDefaults.groupSpacing] / [CouiPageDefaults.categoryTopSpacing]）一致；
+     * 库把延伸段调大时跟随取更大值，保证搜索条始终落在模糊带之外。Material 线没有顶栏模糊，不使用这段留白。
+     */
+    val PageTopGap = maxOf(CouiTopAppBarDefaults.bottomExtension, CouiPageDefaults.groupSpacing)
 
     /** 搜索条内图标的绘制尺寸（放大镜、清除叉、筛选键同档）。 */
     val FieldIconSize = CouiSearchBarDefaults.iconSize
