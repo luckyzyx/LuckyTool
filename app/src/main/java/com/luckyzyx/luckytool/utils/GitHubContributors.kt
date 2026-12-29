@@ -16,7 +16,8 @@ import java.util.concurrent.TimeUnit
  *
  * 通过 GitHub REST contributors 接口拉取仓库贡献者，过滤机器人账号后按贡献次数降序写入应用私有缓存；
  * 页面打开先读缓存、缓存过期再刷新，下拉刷新强制联网。网络请求复用 NetConfig.okHttpClient，
- * 因此设置页配置的代理同样作用于贡献者请求。缓存放在独立的私有 SharedPreferences 中，不参与备份同步。
+ * 因此设置页配置的代理同样作用于贡献者请求。缓存写在本机 SettingsPrefs 中，用带 cache 前缀的键
+ * 与设置项区分，只保存在本机。
  */
 object GitHubContributors {
 
@@ -27,26 +28,31 @@ object GitHubContributors {
     internal const val API_URL =
         "https://api.github.com/repos/luckyzyx/LuckyTool/contributors?per_page=100&anon=false"
 
-    /** 贡献者缓存使用的私有偏好文件名：派生数据，不跟设置项一起备份 */
-    private const val CACHE_PREFS = "github_contributors_cache"
+    /** 贡献者缓存在本机 SettingsPrefs 中的键前缀：把缓存键与设置项的键区分开 */
+    private const val KEY_CACHE_PREFIX = "github_contributors_cache_"
+
     /** 缓存里保存原始响应 JSON 的键 */
-    private const val KEY_JSON = "json"
+    private const val KEY_JSON = KEY_CACHE_PREFIX + "json"
+
     /** 缓存里记录最近一次成功拉取时间的键（毫秒时间戳） */
-    private const val KEY_FETCHED_AT = "fetched_at"
+    private const val KEY_FETCHED_AT = KEY_CACHE_PREFIX + "fetched_at"
+
     /** 缓存有效期：贡献者变化不快，未授权接口每小时只允许 60 次请求 */
     private const val CACHE_TTL_MS = 6 * 60 * 60 * 1000L
+
     /** 单次贡献者请求的等待上限（秒） */
     private const val REQUEST_TIMEOUT_SECONDS = 15L
 
     /** 读取上次成功拉取的缓存；未缓存或缓存内容已无法解析时返回 null。 */
     fun cached(context: Context): List<ContributorInfo>? {
-        val raw = prefs(context).getString(KEY_JSON, null) ?: return null
+        val raw = context.getString(SettingsPrefs, KEY_JSON)
+        if (raw.isEmpty()) return null
         return parse(raw)
     }
 
     /** 缓存是否仍在有效期内；无缓存、写入时间无效或已过期时返回 false。 */
     fun isCacheFresh(context: Context): Boolean {
-        val fetchedAt = prefs(context).getLong(KEY_FETCHED_AT, 0L)
+        val fetchedAt = context.getLong(SettingsPrefs, KEY_FETCHED_AT, 0L)
         return fetchedAt > 0L && System.currentTimeMillis() - fetchedAt < CACHE_TTL_MS
     }
 
@@ -80,10 +86,8 @@ object GitHubContributors {
             null
         }
         val parsed = body?.let(::parse) ?: return@withContext null
-        prefs(context).edit()
-            .putString(KEY_JSON, body)
-            .putLong(KEY_FETCHED_AT, System.currentTimeMillis())
-            .apply()
+        context.putString(SettingsPrefs, KEY_JSON, body)
+        context.putLong(SettingsPrefs, KEY_FETCHED_AT, System.currentTimeMillis())
         parsed
     }
 
@@ -128,9 +132,5 @@ object GitHubContributors {
     /** 只接受 http/https 绝对地址，避免把空串或非网络地址交给图片加载器。 */
     private fun isHttpUrl(value: String): Boolean =
         value.startsWith("https://", ignoreCase = true) ||
-            value.startsWith("http://", ignoreCase = true)
-
-    /** 贡献者缓存专用的私有偏好：派生数据，不放进设置项也不参与备份恢复。 */
-    private fun prefs(context: Context) =
-        context.applicationContext.getSharedPreferences(CACHE_PREFS, Context.MODE_PRIVATE)
+                value.startsWith("http://", ignoreCase = true)
 }
