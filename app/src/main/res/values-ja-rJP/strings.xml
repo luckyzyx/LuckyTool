@@ -994,7 +994,6 @@
     <string name="appinfo_sort_and_filter">並べ替えとフィルター</string>
     <string name="appinfo_sort_by">並べ替え</string>
     <string name="appinfo_filter">フィルター</string>
-    <string name="appinfo_reverse">反転</string>
     <string name="appinfo_app_name">アプリ名</string>
     <string name="appinfo_package_name">パッケージ名</string>
     <string name="appinfo_app_size">アプリのサイズ</string>

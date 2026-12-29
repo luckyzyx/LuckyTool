@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -16,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -24,12 +26,13 @@ import androidx.compose.ui.unit.dp
 import com.itos.coui.chip.Chip
 import com.itos.coui.chip.CouiChipDefaults
 import com.itos.coui.effect.couiButtonFeedback
+import com.itos.coui.icon.Icon as CouiIcon
 import com.itos.coui.shape.CouiCapsuleShape
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text as CouiText
 import com.itos.coui.theme.CouiTheme
 
-/** COUI Chip 负责排版与触摸反馈，筛选状态由面板控制。 */
+/** COUI Chip 负责排版与触摸反馈，筛选状态由面板控制；[leadingIcon] 非空时画在标签文字前。 */
 @Composable
 internal fun CouiFilterChip(
     label: String,
@@ -37,12 +40,23 @@ internal fun CouiFilterChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    leadingIcon: ImageVector? = null,
 ) {
     val colors = CouiChipDefaults.colors()
+    val icon: (@Composable () -> Unit)? = leadingIcon?.let { vector ->
+        {
+            CouiIcon(
+                modifier = Modifier.size(16.dp),
+                imageVector = vector,
+                contentDescription = null,
+            )
+        }
+    }
     Chip(
         modifier = modifier.semantics { this.selected = selected },
         onClick = onClick,
         enabled = enabled,
+        icon = icon,
         colors = if (selected) {
             colors.copy(
                 container = CouiTheme.colorScheme.accent.copy(alpha = 0.15f),

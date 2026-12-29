@@ -994,7 +994,6 @@
     <string name="appinfo_sort_and_filter">Ordina e Filtra</string>
     <string name="appinfo_sort_by">Ordina per</string>
     <string name="appinfo_filter">Filtro</string>
-    <string name="appinfo_reverse">Inverti</string>
     <string name="appinfo_app_name">Nome app</string>
     <string name="appinfo_package_name">Nome Pacchetto</string>
     <string name="appinfo_app_size">Dimensione app</string>

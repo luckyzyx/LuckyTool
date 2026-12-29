@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.animation.animateColorAsState
@@ -26,6 +27,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -480,7 +482,7 @@ internal object MaterialPrefStyle : PrefStyle {
         )
     }
 
-    /** 可选中筛选标签：委托 M3 FilterChip。 */
+    /** 可选中筛选标签：委托 M3 FilterChip，[leadingIcon] 用芯片的前置图标槽显示。 */
     @Composable
     override fun FilterChip(
         label: String,
@@ -488,13 +490,24 @@ internal object MaterialPrefStyle : PrefStyle {
         onClick: () -> Unit,
         modifier: Modifier,
         enabled: Boolean,
+        leadingIcon: ImageVector?,
     ) {
+        val icon: (@Composable () -> Unit)? = leadingIcon?.let { vector ->
+            {
+                Icon(
+                    imageVector = vector,
+                    contentDescription = null,
+                    modifier = Modifier.size(FilterChipDefaults.IconSize),
+                )
+            }
+        }
         FilterChip(
             selected = selected,
             onClick = onClick,
             label = { Text(label) },
             modifier = modifier,
             enabled = enabled,
+            leadingIcon = icon,
         )
     }
 

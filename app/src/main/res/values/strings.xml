@@ -1427,7 +1427,8 @@
     <string name="appinfo_sort_and_filter">Sort And Filter</string>
     <string name="appinfo_sort_by">Sort By</string>
     <string name="appinfo_filter">Filter</string>
-    <string name="appinfo_reverse">Reverse</string>
+    <string name="appinfo_sort_ascending">Ascending</string>
+    <string name="appinfo_sort_descending">Descending</string>
     <string name="appinfo_search_hint">Search App Name Or Package Name</string>
     <string name="activity_search_hint">Search Activity</string>
     

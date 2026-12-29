@@ -83,7 +83,7 @@ internal class AppListState {
     /** 当前排序维度 */
     var sortMode by mutableStateOf(AppSortMode.Name)
 
-    /** 是否反向排序 */
+    /** 是否反向排序（降序）：首次点某排序片为升序，再点当前片切换；切换排序方式会回到升序 */
     var reverse by mutableStateOf(false)
 
     /** 排序筛选面板是否展开：入口是搜索条行尾的漏斗按钮 */

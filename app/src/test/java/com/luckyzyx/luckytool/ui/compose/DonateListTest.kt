@@ -6,7 +6,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -130,16 +129,24 @@ class DonateListTest {
             assertEquals(0, list.firstVisibleItemIndex)
             assertTrue(ui.textNode("A|lice")!!.boundsInRoot.top < ui.textNode("山间有风")!!.boundsInRoot.top)
             ui.snapshot("donate-filters")
-            val reverse = ui.nodes().single { it.config.getOrNull(SemanticsProperties.Role) == Role.Switch }
-            assertTrue(reverse.boundsInRoot.center.x > bounds("反转").right)
-            assertTrue(reverse.config[SemanticsActions.OnClick].action!!.invoke())
+            fun stateOf(text: String) = generateSequence(requireNotNull(ui.textNode(text))) { it.parent }
+                .firstNotNullOfOrNull { it.config.getOrNull(SemanticsProperties.StateDescription) }
+            assertEquals("升序", stateOf("金额"))
+            // 排序片再点一次切换方向：箭头与列表一起掉头
+            ui.clickText("金额")
             ui.advance()
+            assertEquals("降序", stateOf("金额"))
             assertNull(ui.textNode("A|lice"))
             ui.clickText("订单数")
+            ui.advance()
+            // 换排序方式后第一次点击回到升序
+            assertEquals("升序", stateOf("订单数"))
             ui.clickText("详细数据")
             ui.advance()
             assertTrue(prefs.getBoolean(showDetailedKey, false))
             assertNull(ui.textNode("订单数"))
+            // 退回默认排序方式后仍是升序
+            assertEquals("升序", stateOf("时间"))
             assertNotNull(ui.textNode("2026-01-02 · 微信"))
             ui.clickText("其他货币")
             color = ColorMode.DARK
@@ -197,6 +204,16 @@ class DonateListTest {
             assertNotNull(ui.textNode("山间有风"))
             ui.clickLabel("排序与过滤")
             ui.advance()
+            fun stateOf(text: String) = generateSequence(requireNotNull(ui.textNode(text))) { it.parent }
+                .firstNotNullOfOrNull { it.config.getOrNull(SemanticsProperties.StateDescription) }
+            assertEquals("升序", stateOf("时间"))
+            ui.clickText("时间")
+            ui.advance()
+            assertEquals("降序", stateOf("时间"))
+            // 点其他排序片第一次是升序
+            ui.clickText("金额")
+            ui.advance()
+            assertEquals("升序", stateOf("金额"))
             ui.snapshot("donate-material-narrow")
             ui.clickText("其他货币")
             ui.advance()

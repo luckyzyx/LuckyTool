@@ -1195,7 +1195,6 @@
     <string name="appinfo_sort_and_filter">Sırala / Ayrıştır ve Filtrele</string>
     <string name="appinfo_sort_by">Şuna Göre Sırala</string>
     <string name="appinfo_filter">Bu Kritere Göre vs. Filitrele</string>
-    <string name="appinfo_reverse">Tersyüz (Zıt) vs Et (Reverse - Listeleme türü sanrım Z\'den A ya Vs. Eskiden Yeniye.)</string>
     
     <string name="appinfo_app_name">Uygulama Adı</string>
     <string name="appinfo_package_name">Uygulamanın Core - System İçi Kimlik Paket (Package) Adı</string>

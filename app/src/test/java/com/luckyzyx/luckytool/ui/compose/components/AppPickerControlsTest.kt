@@ -97,13 +97,26 @@ class AppPickerControlsTest {
             ui.advance()
             fun selected(text: String) = generateSequence(requireNotNull(ui.textNode(text))) { it.parent }
                 .firstNotNullOf { it.config.getOrNull(SemanticsProperties.Selected) }
+            fun stateOf(text: String) = generateSequence(requireNotNull(ui.textNode(text))) { it.parent }
+                .firstNotNullOfOrNull { it.config.getOrNull(SemanticsProperties.StateDescription) }
             assertTrue(selected("应用名称"))
             assertTrue(selected("系统应用"))
+            assertEquals("升序", stateOf("应用名称"))
+            assertNull(stateOf("安装时间"))
+            // 选中的排序片再点一次：从升序切到降序
+            ui.clickText("应用名称")
+            ui.advance()
+            assertTrue(listState.reverse)
+            assertEquals("降序", stateOf("应用名称"))
+            assertTrue(selected("应用名称"))
+            // 点其他排序片：第一次点击是升序，不沿用上一片的降序
             ui.clickText("安装时间")
             ui.clickText("系统应用")
             ui.advance()
             assertEquals(AppSortMode.InstallTime, listState.sortMode)
+            assertEquals(false, listState.reverse)
             assertTrue(selected("安装时间"))
+            assertEquals("升序", stateOf("安装时间"))
             assertEquals(false, selected("应用名称"))
             assertEquals(false, state.includeSystem)
             assertEquals(false, selected("系统应用"))

@@ -1386,7 +1386,6 @@
     <string name="appinfo_sort_and_filter">排序與過濾</string>
     <string name="appinfo_sort_by">排序方式</string>
     <string name="appinfo_filter">過濾器</string>
-    <string name="appinfo_reverse">反轉</string>
     <string name="appinfo_search_hint">搜尋應用名或包名</string>
 
     <string name="appinfo_app_name">應用名稱</string>

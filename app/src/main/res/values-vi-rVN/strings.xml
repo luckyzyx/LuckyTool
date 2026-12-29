@@ -997,7 +997,6 @@
     <string name="appinfo_sort_and_filter">Sắp xếp và lọc</string>
     <string name="appinfo_sort_by">Sắp xếp theo</string>
     <string name="appinfo_filter">Lọc</string>
-    <string name="appinfo_reverse">Đảo ngược</string>
     <string name="appinfo_app_name">Tên ứng dụng</string>
     <string name="appinfo_package_name">Tên gói</string>
     <string name="appinfo_app_size">Kích thước ứng dụng</string>

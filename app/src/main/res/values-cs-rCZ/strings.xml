@@ -995,7 +995,6 @@
     <string name="appinfo_sort_and_filter">Seřadit a filtrovat</string>
     <string name="appinfo_sort_by">Seřadit podle</string>
     <string name="appinfo_filter">Třídit</string>
-    <string name="appinfo_reverse">Obrátit</string>
     <string name="appinfo_app_name">Název aplikace</string>
     <string name="appinfo_package_name">Název balíčku</string>
     <string name="appinfo_app_size">Velikost aplikace</string>
