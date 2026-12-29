@@ -43,6 +43,8 @@ import com.luckyzyx.luckytool.data.AppIntentInfo
 import com.luckyzyx.luckytool.enums.IntentType
 import com.luckyzyx.luckytool.ui.compose.components.AppFilterChip
 import com.luckyzyx.luckytool.ui.compose.components.AppFilterChips
+import com.luckyzyx.luckytool.ui.compose.components.AppFlatRows
+import com.luckyzyx.luckytool.ui.compose.components.AppSearchBar
 import com.luckyzyx.luckytool.ui.compose.components.AppListHead
 import com.luckyzyx.luckytool.ui.compose.components.AppListHeadSpec
 import com.luckyzyx.luckytool.ui.compose.components.DialogHost
@@ -749,7 +751,7 @@ private fun RowScope.IntentCountChip(
 }
 
 /**
- * 多选 Intent 对话框：已启用项置顶预选、按 label/activity 过滤、全选/清空，
+ * 多选 Intent 对话框：已启用项置顶预选、按 label/activity 过滤、单个按钮切换全选/取消全选，
  * confirm 回传 ArrayList(selected)（对话框内临时态，取消不落盘）。
  *
  * 行渲染、全选/计数行与按钮行统一交给 MultiChoiceDialog，
@@ -807,16 +809,15 @@ internal fun IntentInfoSelectDialog(
 /** 行 key（也是 confirm 回传时还原对象的索引）：沿用旧的 action|type|activity 组合 */
 private fun AppIntentInfo.choiceKey(): String = "$action|$type|$activity"
 
-/** 对话框内搜索框：调用点的 header 里只保留这一次调用。 */
+/** 对话框内搜索框：沿用应用列表页与应用选择器的内联搜索条，调用点的 header 只保留这一次调用。 */
 @Composable
 private fun IntentQueryField(query: String, onQueryChange: (String) -> Unit) {
-    currentPrefStyle().TextField(
-        value = query,
-        onValueChange = onQueryChange,
-        placeholder = stringResource(R.string.activity_search_hint),
-        modifier = Modifier.fillMaxWidth(),
-        enabled = true,
-        singleLine = true,
-        leadingIcon = null,
-    )
+    // 对话框正文没有卡片底：切到无卡片行组，让搜索条取弹层内的中性半透明底色
+    AppFlatRows {
+        AppSearchBar(
+            query = query,
+            onQueryChange = onQueryChange,
+            placeholder = stringResource(R.string.activity_search_hint),
+        )
+    }
 }

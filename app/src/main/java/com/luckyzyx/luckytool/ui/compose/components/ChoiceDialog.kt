@@ -21,10 +21,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.R as LucideR
 import com.luckyzyx.luckytool.R
 
 /**
@@ -138,8 +140,9 @@ fun SingleChoiceDialog(
  * 内部按钮自带 clickable，指针事件在子层被消费，行点击收不到。
  *
  * [header] 渲染在列表上方、正文内（不随 LazyColumn 滚动），供调用方放搜索框；
- * [showSelectAll] 额外画一行「全选 / 清空 + 已选 x/y」——选中态是组件内部临时态，调用方改不了，
- * 所以这行只能由组件自己画，作用范围是当前传入的 [items]（调用方过滤后即「全选可见项」）。
+ * [showSelectAll] 额外画一行「已选 x/y + 全选切换图标按钮」——选中态是组件内部临时态，调用方改不了，
+ * 所以这行只能由组件自己画，切换只作用于当前传入的 [items] 中 enabled 的项
+ * （调用方过滤后即「全选可见项」），全部已选时再点同一按钮取消这些可见项。
  */
 @Composable
 fun MultiChoiceDialog(
@@ -187,13 +190,16 @@ fun MultiChoiceDialog(
                         // 直接取 selection.size 会算出「已选 5 / 3」这种荒唐值
                         selectedCount = items.count { it.key in selection },
                         totalCount = items.size,
-                        onSelectAll = {
+                        allSelected = allEnabledKeys.isNotEmpty() && allEnabledKeys.all { it in selection },
+                        enabled = allEnabledKeys.isNotEmpty(),
+                        onToggleAll = {
                             haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
-                            selection = selection + allEnabledKeys
-                        },
-                        onClear = {
-                            haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
-                            selection = emptySet()
+                            // 与全选同一范围：只并入或移除当前可见的 enabled 项，隐藏项保持原样
+                            selection = if (allEnabledKeys.all { it in selection }) {
+                                selection - allEnabledKeys
+                            } else {
+                                selection + allEnabledKeys
+                            }
                         },
                     )
                 }
@@ -368,38 +374,44 @@ private fun ChoiceRow(
 }
 
 /**
- * 多选的「全选 / 清空 + 已选 x/y」行。选中态是组件内部临时态，调用方改不了，所以这行只能由组件自己画；
- * 全选只并入当前传入的 enabled 项，调用方已按搜索过滤，因此等价于「全选可见项」。
+ * 多选的「已选 x/y + 全选切换」行。选中态是组件内部临时态，调用方改不了，所以这行只能由组件自己画；
+ * 按钮形态与应用选择器状态行一致：单个图标按钮，未全选时显示全选图标，全选后换成取消全选图标。
+ * 切换只作用于当前传入的 enabled 项，调用方已按搜索过滤，因此等价于「全选可见项」。
  */
 @Composable
 private fun ChoiceSelectAllRow(
     selectedCount: Int,
     totalCount: Int,
-    onSelectAll: () -> Unit,
-    onClear: () -> Unit,
+    allSelected: Boolean,
+    enabled: Boolean,
+    onToggleAll: () -> Unit,
 ) {
     val countText =
         stringResource(R.string.appinfo_selected_count, selectedCount) + " / " + totalCount
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        // 上方是搜索条：留出与应用选择器状态行一致的间距，避免图标按钮贴着搜索框底边
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         PrefNote(text = countText)
-        Row {
-            currentPrefStyle().TextButton(
-                text = stringResource(R.string.appinfo_select_all),
-                onClick = onSelectAll,
-                modifier = Modifier,
-                enabled = true,
-            )
-            currentPrefStyle().TextButton(
-                text = stringResource(R.string.appinfo_deselect_all),
-                onClick = onClear,
-                modifier = Modifier,
-                enabled = true,
-            )
-        }
+        val description = stringResource(
+            if (allSelected) R.string.appinfo_deselect_all else R.string.appinfo_select_all,
+        )
+        val painter = painterResource(
+            if (allSelected) LucideR.drawable.lucide_ic_list_x else LucideR.drawable.lucide_ic_list_checks,
+        )
+        currentPrefStyle().IconButton(
+            onClick = onToggleAll,
+            contentDescription = description,
+            modifier = Modifier,
+            enabled = enabled,
+            icon = null,
+            painter = painter,
+            danger = false,
+        )
     }
 }
 
