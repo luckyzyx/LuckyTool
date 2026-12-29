@@ -26,7 +26,7 @@ import com.luckyzyx.luckytool.R
  * 面板展开时列表跟着让位，调完直接能看到结果。
  *
  * 选中态都由调用方持有，本函数不缓存任何状态；[filterContent] 为 null 时不出筛选段。
- * 排序方向合并在排序片上：选中的片带升降序箭头，[reverse] 为 true 时显示向下箭头、否则显示向上箭头；
+ * 排序方向合并在排序片上：选中的片在标签右侧带升降序箭头，[reverse] 为 true 时显示向下箭头、否则显示向上箭头；
  * 一片同时表示排序方式与方向：第一次点某片是升序，再点同一片在升序与降序之间切换；
  * 点其他片切换排序方式并回到升序。未选中的片不带箭头，方向同时写进选中片的无障碍状态描述；
  * [sortMode] 越界时不选中任何一项。
@@ -85,7 +85,7 @@ fun AppSortFilterPanel(
                             Modifier
                         },
                         enabled = enabled,
-                        leadingIcon = if (selected) {
+                        trailingIcon = if (selected) {
                             if (reverse) Icons.Rounded.ArrowDownward else Icons.Rounded.ArrowUpward
                         } else {
                             null

@@ -211,7 +211,7 @@ internal interface PrefStyle {
     /**
      * 带选中态的按钮（筛选条件与排序方式用）。
      *
-     * [leadingIcon] 非空时画在标签文字前，排序片用它显示升降序箭头；为 null 时只显示文字。
+     * [trailingIcon] 非空时画在标签文字右侧，排序片用它显示升降序箭头；为 null 时只显示文字。
      */
     @Composable
     fun FilterChip(
@@ -220,7 +220,7 @@ internal interface PrefStyle {
         onClick: () -> Unit,
         modifier: Modifier,
         enabled: Boolean,
-        leadingIcon: ImageVector? = null,
+        trailingIcon: ImageVector? = null,
     )
 
     /** 只执行动作、不带选中态的按钮（计数与动作入口用） */

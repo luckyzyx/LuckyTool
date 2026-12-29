@@ -451,7 +451,7 @@ internal object CouiPrefStyle : PrefStyle {
         )
     }
 
-    /** 可选中筛选标签：委托 COUI FilterChip 渲染并回传点击，[leadingIcon] 原样转给芯片的前置图标槽。 */
+    /** 可选中筛选标签：委托 COUI FilterChip 渲染并回传点击，[trailingIcon] 画在标签文字右侧。 */
     @Composable
     override fun FilterChip(
         label: String,
@@ -459,7 +459,7 @@ internal object CouiPrefStyle : PrefStyle {
         onClick: () -> Unit,
         modifier: Modifier,
         enabled: Boolean,
-        leadingIcon: ImageVector?,
+        trailingIcon: ImageVector?,
     ) {
         CouiFilterChip(
             label = label,
@@ -467,7 +467,7 @@ internal object CouiPrefStyle : PrefStyle {
             onClick = onClick,
             modifier = modifier,
             enabled = enabled,
-            leadingIcon = leadingIcon,
+            trailingIcon = trailingIcon,
         )
     }
 

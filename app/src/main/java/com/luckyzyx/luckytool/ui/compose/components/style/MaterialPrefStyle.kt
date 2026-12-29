@@ -482,7 +482,7 @@ internal object MaterialPrefStyle : PrefStyle {
         )
     }
 
-    /** 可选中筛选标签：委托 M3 FilterChip，[leadingIcon] 用芯片的前置图标槽显示。 */
+    /** 可选中筛选标签：委托 M3 FilterChip，[trailingIcon] 用芯片的尾随图标槽显示。 */
     @Composable
     override fun FilterChip(
         label: String,
@@ -490,9 +490,9 @@ internal object MaterialPrefStyle : PrefStyle {
         onClick: () -> Unit,
         modifier: Modifier,
         enabled: Boolean,
-        leadingIcon: ImageVector?,
+        trailingIcon: ImageVector?,
     ) {
-        val icon: (@Composable () -> Unit)? = leadingIcon?.let { vector ->
+        val icon: (@Composable () -> Unit)? = trailingIcon?.let { vector ->
             {
                 Icon(
                     imageVector = vector,
@@ -507,7 +507,7 @@ internal object MaterialPrefStyle : PrefStyle {
             label = { Text(label) },
             modifier = modifier,
             enabled = enabled,
-            leadingIcon = icon,
+            trailingIcon = icon,
         )
     }
 

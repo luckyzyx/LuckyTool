@@ -32,7 +32,7 @@ import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text as CouiText
 import com.itos.coui.theme.CouiTheme
 
-/** COUI Chip 负责排版与触摸反馈，筛选状态由面板控制；[leadingIcon] 非空时画在标签文字前。 */
+/** COUI Chip 负责排版与触摸反馈，筛选状态由面板控制；[trailingIcon] 非空时画在标签文字右侧。 */
 @Composable
 internal fun CouiFilterChip(
     label: String,
@@ -40,23 +40,13 @@ internal fun CouiFilterChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    leadingIcon: ImageVector? = null,
+    trailingIcon: ImageVector? = null,
 ) {
     val colors = CouiChipDefaults.colors()
-    val icon: (@Composable () -> Unit)? = leadingIcon?.let { vector ->
-        {
-            CouiIcon(
-                modifier = Modifier.size(16.dp),
-                imageVector = vector,
-                contentDescription = null,
-            )
-        }
-    }
     Chip(
         modifier = modifier.semantics { this.selected = selected },
         onClick = onClick,
         enabled = enabled,
-        icon = icon,
         colors = if (selected) {
             colors.copy(
                 container = CouiTheme.colorScheme.accent.copy(alpha = 0.15f),
@@ -64,12 +54,33 @@ internal fun CouiFilterChip(
             )
         } else colors,
     ) {
-        CouiText(
-            text = label,
-            kind = CouiTextKind.Chip,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        if (trailingIcon == null) {
+            CouiText(
+                text = label,
+                kind = CouiTextKind.Chip,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        } else {
+            // COUI Chip 只有前置图标槽，尾随箭头放进标签内容里：文字限宽省略，箭头始终留在右侧
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                CouiText(
+                    text = label,
+                    kind = CouiTextKind.Chip,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                CouiIcon(
+                    modifier = Modifier.size(16.dp),
+                    imageVector = trailingIcon,
+                    contentDescription = null,
+                )
+            }
+        }
     }
 }
 
