@@ -354,7 +354,8 @@ private fun runtimeInfoValue(text: String): String {
 /**
  * 设备信息卡：主区展示机型、系统、版本三项，其余条目收进可展开明细。
  *
- * 主区随读取结果淡入淡出切换；长按转发为复制设备信息。
+ * 主区随读取结果淡入淡出切换；有可展开明细时，点击卡片内任意一处（设备参数、明细行或底部切换行）
+ * 都切换展开与折叠，长按转发为复制设备信息。
  */
 @Composable
 private fun HomeDeviceCard(
@@ -372,7 +373,13 @@ private fun HomeDeviceCard(
     // 展开按钮始终排在可见明细之后，切换时按实际可见项数计算卡片首尾。
     val detailCount = details.orEmpty().size
     val rowCount = primary.orEmpty().size + (if (expanded) detailCount else 0) + (if (detailCount > 0) 1 else 0)
-    HomeCard(colors.card, colors.foreground, onLongClick = onCopy) {
+    // 没有可展开明细（仍在读取或条目不足）时卡片不接管点击，只保留长按复制
+    HomeCard(
+        colors.card,
+        colors.foreground,
+        onClick = if (detailCount > 0) onExpandedChange else null,
+        onLongClick = onCopy,
+    ) {
         Column(Modifier.fillMaxWidth().padding(rowGap)) {
             // 读完设备信息时用淡入淡出换掉占位文案，OTA 变化后的刷新也走同一过渡，
             // 避免整块文字瞬间替换；高度由 AnimatedContent 一并动画。

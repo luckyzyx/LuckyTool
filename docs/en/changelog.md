@@ -83,6 +83,7 @@ Entries for versions before `1.3.5_beta` are currently only available in the
 - Update dialogs follow the COUI style, download sources are chosen from a popup menu, and the download progress is drawn on the "Update now" button
 - Raised the inline search field in the app list pages and picker from 48dp to 56dp so pages and dialogs read consistently
 - The dark mode list slider now shows COUI tick marks at every step with snapping
+- Tapping anywhere on the home device info card now expands or collapses the extra device details
 
 #### Fixed
 

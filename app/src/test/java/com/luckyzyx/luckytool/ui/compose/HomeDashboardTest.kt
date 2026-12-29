@@ -149,6 +149,40 @@ class HomeDashboardTest {
     }
 
     @Test
+    fun `device rows toggle details expansion in both themes`() {
+        val buildValue = "RMX5200_17.0.0.106(CN01) 97 b45da55c"
+        val flashValue = "SKhynix HN8T274EJKX130 A401"
+        for (mode in UiMode.entries) {
+            HomeHost(mode, ColorMode.LIGHT).use { h ->
+                assertNull(h.ui.textNode(buildValue))
+                // 点击主区设备参数即可展开明细
+                h.scrollTo(model)
+                h.ui.clickText(model)
+                h.ui.advance()
+                h.scrollTo(buildValue)
+                assertNotNull(h.ui.textNode(buildValue))
+                // 点击已展开的明细行同样可以折叠
+                h.ui.clickText(buildValue)
+                h.ui.advance()
+                assertNull(h.ui.textNode(buildValue))
+                // 底部切换文案展开后，再点主区设备参数也能折叠
+                h.scrollTo("更多设备信息")
+                h.ui.clickText("更多设备信息")
+                h.ui.advance()
+                h.scrollTo(flashValue)
+                assertNotNull(h.ui.textNode(flashValue))
+                h.scrollTo(model)
+                h.ui.clickText(model)
+                h.ui.advance()
+                assertNull(h.ui.textNode(flashValue))
+                // 卡片可点后长按仍转发复制设备信息
+                h.longClick(model)
+                assertEquals(1, h.copy)
+            }
+        }
+    }
+
+    @Test
     fun `inactive and loading states remain readable with large text on narrow RTL screens`() {
         for (mode in UiMode.entries) {
             HomeHost(mode, ColorMode.DARK, width = 720, fontScale = 1.4f, rtl = true).use { h ->
