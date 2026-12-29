@@ -281,7 +281,10 @@ jobs:
           ]))
           PY
           )
+          # TG 偶发 Connection reset / 5xx：有限次重试并退避，避免一次网络抖动把整条构建标红。
+          # 重试会重发整组文件，若上一次其实已被服务端接收可能产生重复消息，因此只重试 5 次。
           curl --request POST --silent --show-error --fail-with-body \
+            --retry 5 --retry-all-errors --retry-delay 5 --retry-max-time 300 \
             "https://api.telegram.org/bot${TG_BOT_TOKEN}/sendMediaGroup" \
             --form-string "chat_id=${TG_CHAT_ID}" \
             --form-string "media=${MEDIA}" \
