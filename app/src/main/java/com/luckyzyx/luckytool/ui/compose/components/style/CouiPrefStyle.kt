@@ -469,7 +469,7 @@ internal object CouiPrefStyle : PrefStyle {
         )
     }
 
-    /** 轻量建议标签：委托 COUI SuggestionChip，只触发点击不保持选中态。 */
+    /** 轻量建议标签：委托 COUI Chip，只触发点击不保持选中态。 */
     @Composable
     override fun SuggestionChip(label: String, onClick: () -> Unit, modifier: Modifier, enabled: Boolean) {
         CouiSuggestionChip(label = label, onClick = onClick, modifier = modifier, enabled = enabled)

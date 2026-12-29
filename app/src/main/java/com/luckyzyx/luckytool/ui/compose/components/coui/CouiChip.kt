@@ -62,7 +62,8 @@ internal fun CouiFilterChip(
 /**
  * 建议标签：点一下就执行某个动作，本身不保持选中态。
  *
- * 底色始终是 container，和筛选标签区分开，避免用户以为它也是一组二选一的开关。
+ * 直接用 COUI Chip 渲染，底色取 Chip 的默认 container，和筛选标签区分开，
+ * 避免用户以为它也是一组二选一的开关。
  */
 @Composable
 internal fun CouiSuggestionChip(
@@ -71,17 +72,14 @@ internal fun CouiSuggestionChip(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    val colors = CouiTheme.colorScheme
-    CouiChipSurface(
-        onClick = onClick,
+    Chip(
         modifier = modifier,
+        onClick = onClick,
         enabled = enabled,
-        background = colors.container,
     ) {
         CouiText(
             text = label,
-            kind = CouiTextKind.ItemValue,
-            color = if (enabled) colors.onSurface else colors.onSurfaceVariant.copy(alpha = 0.38f),
+            kind = CouiTextKind.Chip,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
