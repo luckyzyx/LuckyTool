@@ -25,10 +25,12 @@ import kotlinx.serialization.json.Json
  */
 class HookIPackageManager : YukiBaseHooker() {
 
-    /** 当前生效的屏蔽配置集合，initData 时全量重建，dataChannel 回调中按应用增量更新 */
-    val allIntent = ArraySet<AppIntentInfo>()
-    /** 启用了自定义 Intent 配置的应用包名集合，dataChannel 回调中按应用增删 */
-    private val allEnabledApps = ArraySet<String>()
+    /** 当前生效的屏蔽配置集合；每次重建完成后再整份替换，查询钩子不会读到清空中的中间态 */
+    @Volatile
+    private var allIntent = ArraySet<AppIntentInfo>()
+    /** 启用了自定义 Intent 配置的应用包名集合，随 initData 整份替换 */
+    @Volatile
+    private var allEnabledApps = ArraySet<String>()
 
     /** 自定义 Intent 配置总开关，onHook 时读取预配置值，dataChannel 回调实时更新 */
     var isEnable = preferences(IntentPrefs).getBoolean("custom_config_app_intent_list", false)
@@ -52,43 +54,43 @@ class HookIPackageManager : YukiBaseHooker() {
         else loadHooker(HookQueryIntentActivitieV12())
     }
 
-    /** 从 IntentPrefs 读取启用的应用及其 Intent 配置，解析失败的条目跳过。 */
+    /**
+     * 从 IntentPrefs 读取启用的应用及其 Intent 配置，解析失败的条目跳过。
+     * 一次读出整份偏好快照再从内存取值，避免每个应用都走一遍偏好读取。
+     */
     private fun initData() {
-        allIntent.clear()
-        allEnabledApps.clear()
-
-        allEnabledApps.addAll(preferences(IntentPrefs).getStringSet("enable_app_hide_list", ArraySet()))
-        allEnabledApps.forEachIndexed { _, packName ->
-            preferences(IntentPrefs).getStringSet(packName, ArraySet()).forEachIndexed { _, js ->
+        val all = runCatching { preferences(IntentPrefs).all() }.getOrElse {
+            YLog.warn("init app intent configs failed: $it")
+            return
+        }
+        // 先在新集合上完整构建，全部解析完再整体替换，读取失败或重建期间沿用旧配置
+        val enabledApps = ArraySet<String>().apply { addAll(all.stringSet("enable_app_hide_list")) }
+        val intents = ArraySet<AppIntentInfo>()
+        enabledApps.forEachIndexed { _, packName ->
+            all.stringSet(packName).forEachIndexed { _, js ->
                 val info = safeOfNull { Json.decodeFromString<AppIntentInfo>(js) }
                     ?: return@forEachIndexed
-                allIntent.add(info)
+                intents.add(info)
             }
         }
-        YLog.debug("init app intent configs success -> ${allEnabledApps.size}")
+        allEnabledApps = enabledApps
+        allIntent = intents
+        YLog.debug("init app intent configs success -> ${enabledApps.size}")
     }
 
-    /** 监听开关、单应用配置与启用应用列表的变化，实时维护内存中的过滤数据。 */
+    /** 把偏好快照里的集合值读成字符串集合；类型不符或不存在时返回空集合。 */
+    private fun Map<String, *>.stringSet(key: String): Set<String> =
+        (this[key] as? Set<*>)?.filterIsInstance<String>()?.toSet().orEmpty()
+
+    /** 监听开关变化与批量配置落盘通知，实时维护内存中的过滤数据。 */
     private fun initDataChannel() {
         dataChannel.wait<Boolean>("custom_config_app_intent_list") {
             isEnable = it
             YLog.debug("update custom app intent configs status -> $it")
         }
-        dataChannel.wait<String>("custom_config_app_intent_list_update_app_config") { its ->
-            val old = allIntent.filter { it.packName == its }
-            val new = preferences(IntentPrefs).getStringSet(its, ArraySet())
-
-            allIntent.removeIf { it.packName == its }
-            new.forEachIndexed { _, js ->
-                val info = safeOfNull { Json.decodeFromString<AppIntentInfo>(js) }
-                    ?: return@forEachIndexed
-                allIntent.add(info)
-            }
-            YLog.debug("update $its configs -> ${old.size} | ${new.size}")
-        }
-        dataChannel.wait<Pair<String, Boolean>>("custom_config_app_intent_list_update_apps") {
-            if (it.second) allEnabledApps.add(it.first) else allEnabledApps.remove(it.first)
-            YLog.debug("update app intent enabled list -> ${it.first} | ${it.second}")
+        dataChannel.wait<Boolean>("custom_config_app_intent_list_reload") {
+            initData()
+            YLog.debug("reload app intent configs after batch update")
         }
     }
 

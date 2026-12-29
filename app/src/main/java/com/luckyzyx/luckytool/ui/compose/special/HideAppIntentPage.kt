@@ -2,6 +2,7 @@
 
 package com.luckyzyx.luckytool.ui.compose.special
 
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
@@ -63,6 +64,7 @@ import com.luckyzyx.luckytool.ui.compose.components.AppRowIconSize
 import com.luckyzyx.luckytool.ui.compose.components.currentPrefStyle
 import com.luckyzyx.luckytool.ui.compose.PageAction
 import com.luckyzyx.luckytool.ui.compose.PageSpec
+import com.luckyzyx.luckytool.utils.appPrefs
 import com.luckyzyx.luckytool.utils.IntentPrefs
 import com.luckyzyx.luckytool.utils.IntentUtils
 import com.luckyzyx.luckytool.utils.LogUtils
@@ -72,12 +74,13 @@ import com.luckyzyx.luckytool.utils.clearPrefs
 import com.luckyzyx.luckytool.utils.getBoolean
 import com.luckyzyx.luckytool.utils.getStringSet
 import com.luckyzyx.luckytool.utils.putBoolean
-import com.luckyzyx.luckytool.utils.putStringSet
-import com.luckyzyx.luckytool.utils.removeKey
 import com.luckyzyx.luckytool.utils.safeOfNull
 import com.luckyzyx.luckytool.utils.sendPrefsValue
+import com.luckyzyx.luckytool.utils.toPrefsSafeSet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
@@ -143,6 +146,12 @@ internal const val HIDE_APP_INTENT_ENABLE_KEY = "custom_config_app_intent_list"
 /** 已启用隐藏的应用包名集合的 prefs 键（IntentPrefs） */
 internal const val HIDE_APP_INTENT_ENABLED_LIST_KEY = "enable_app_hide_list"
 
+/** dataChannel 键：整份 Intent 隐藏配置已批量写完，宿主进程收到后重读全部配置 */
+private const val HIDE_APP_INTENT_RELOAD_KEY = "custom_config_app_intent_list_reload"
+
+/** 批量写入时每个跨进程提交事务最多携带的包数：单个 Binder 事务有 1MB 上限，分批提交避免超限 */
+private const val INTENT_WRITE_BATCH_PACKS = 32
+
 /** 页面组合时注册的刷新加载器，供下拉刷新调用；离开组合后置空 */
 internal var hideAppIntentRefresh: (suspend () -> Unit)? = null
 
@@ -161,6 +170,78 @@ private class HideIntentLoadResult(
     /** 已启用的应用包名 */
     val enabledPacks: ArraySet<String>,
 )
+
+/** 一次批量写入的结果：受影响包写入后的全部条目，以及写入后的已启用应用包名集合 */
+private class IntentWriteResult(
+    /** 受影响包名到写入后该包全部 Intent 条目的映射（含保留的其它类型组条目） */
+    val intentsByPack: Map<String, List<AppIntentInfo>>,
+    /** 写入后的已启用应用包名集合 */
+    val enabledPacks: ArraySet<String>,
+)
+
+/**
+ * 批量写入 Intent 隐藏配置：读取一次 prefs 全量快照，对每个受影响包保留 [filte] 之外的
+ * 已有条目并并入目标列表，再按 [INTENT_WRITE_BATCH_PACKS] 分批提交所有包键与启用包名集合
+ * （单个 Binder 事务容量有限，整批塞进一次提交在应用或条目很多时可能超限），
+ * 最后只发一条宿主通知让它重读配置。
+ *
+ * 内部包含跨进程 prefs 提交与广播，调用方须放在 IO 线程。快照读取失败时记日志并按空快照继续，
+ * 与读取接口回落默认值的语义一致。
+ */
+private fun Context.writeIntentChanges(
+    targets: Map<String, List<AppIntentInfo>>,
+    filte: (AppIntentInfo) -> Boolean,
+): IntentWriteResult {
+    val prefs = appPrefs(IntentPrefs)
+    val all: Map<String, *> = runCatching { prefs.all }.getOrElse {
+        LogUtils.e("HideAppIntentPage", "writeIntentChanges", "read intent prefs failed: $it", true)
+        emptyMap<String, Any?>()
+    }
+    // 快照里的集合值统一转成 Set<String>：类型不符或混入非字符串项时按字符串项保留
+    fun snapshotSet(key: String): Set<String> =
+        (all[key] as? Set<*>)?.filterIsInstance<String>()?.toSet().orEmpty()
+
+    val enabledPacks = ArraySet(snapshotSet(HIDE_APP_INTENT_ENABLED_LIST_KEY))
+    val resultByPack = LinkedHashMap<String, List<AppIntentInfo>>()
+    // 每个包要写回的集合：null 表示该包已无条目、需要删除对应键
+    val changes = targets.map { (packName, replace) ->
+        // 先保留该包其它类型组的已存条目，再并入本次类型组的目标列表
+        val merged = ArrayList<AppIntentInfo>()
+        snapshotSet(packName).forEach { js ->
+            val info = safeOfNull { Json.decodeFromString<AppIntentInfo>(js) } ?: return@forEach
+            if (!filte(info)) merged.add(info)
+        }
+        merged.addAll(replace)
+        resultByPack[packName] = merged
+
+        if (merged.isEmpty()) {
+            enabledPacks.remove(packName)
+            packName to null
+        } else {
+            val encoded = merged.mapNotNull { safeOfNull { Json.encodeToString(it) } }
+            enabledPacks.add(packName)
+            packName to encoded.toSet().toPrefsSafeSet()
+        }
+    }
+    val chunks = changes.chunked(INTENT_WRITE_BATCH_PACKS)
+    chunks.forEachIndexed { index, chunk ->
+        val editor = prefs.edit()
+        chunk.forEach { (packName, values) ->
+            if (values == null) editor.remove(packName)
+            else editor.putStringSet(packName, values)
+        }
+        // 启用包名集合依赖整批计算出的最终结果，只在最后一批随事务一起提交
+        if (index == chunks.lastIndex) {
+            editor.putStringSet(HIDE_APP_INTENT_ENABLED_LIST_KEY, enabledPacks.toPrefsSafeSet())
+        }
+        if (!editor.commit()) {
+            LogUtils.e("HideAppIntentPage", "writeIntentChanges", "commit intent prefs failed", true)
+        }
+    }
+    // 配置全部落盘后再通知宿主重读整份配置：一条广播替代逐包双通知
+    sendPrefsValue("android", HIDE_APP_INTENT_RELOAD_KEY, true)
+    return IntentWriteResult(resultByPack, enabledPacks)
+}
 
 /** 把 Intent 类型映射为界面展示用的中文标签资源 */
 @Composable
@@ -189,6 +270,8 @@ internal fun LazyItemScope.HideAppIntentContent() {
     val pm = context.packageManager
     val packageUtils = remember { PackageUtils(pm) }
     val scope = rememberCoroutineScope()
+    /** 批量写入互斥锁：多次批量/单应用写入排队执行，避免并发读到旧快照互相覆盖 */
+    val writeMutex = remember { Mutex() }
     val listState = rememberAppListState()
     val appListScrollState = rememberLazyListState()
 
@@ -208,7 +291,6 @@ internal fun LazyItemScope.HideAppIntentContent() {
     // 数据刷新版本：加载 / 下拉刷新完成后递增，驱动「已启用在前」的排序快照重建；
     // 在弹窗里选择 Intent 只改实时启用集合、不动它，行因此不会跳到顶部
     var refreshVersion by remember { mutableIntStateOf(0) }
-
     // 类型筛选：一个类型都没选时按「不过滤」处理，与加载时的默认行为一致
     val noTypeFilter = intentFilter.isEmpty()
     val visibleIntents = remember(baseIntentInfos, intentFilter) {
@@ -247,57 +329,34 @@ internal fun LazyItemScope.HideAppIntentContent() {
         refreshVersion,
     )
 
-    /** 把某应用在某组类型下的隐藏条目写回 IntentPrefs：先移除同组旧条目再并入新列表，并同步基线状态 */
-    fun saveAppIntentList(
-        packName: String, list: ArrayList<AppIntentInfo>, vararg types: IntentType
-    ) {
+    /**
+     * 启动一次后台批量写入：把 [targets] 里每个包在 [types] 类型组下的条目整体替换为目标列表，
+     * 其余类型组的已存条目保持不变；并整体更新已启用应用包名集合。
+     * 写盘与宿主通知都在 IO 线程完成，回到主线程后一次性更新两份基线状态，界面不阻塞。
+     */
+    fun applyIntentChanges(targets: Map<String, List<AppIntentInfo>>, vararg types: IntentType) {
+        if (targets.isEmpty()) return
         val filte = IntentUtils.getIntentFilter(*types)
-        val appIntents = ArrayList<AppIntentInfo>().apply {
-            context.getStringSet(IntentPrefs, packName, ArraySet()).forEach { js ->
-                val info = safeOfNull { Json.decodeFromString<AppIntentInfo>(js) }
-                    ?: return@forEach
-                add(info)
+        scope.launch {
+            writeMutex.withLock {
+                try {
+                    val result = withContext(Dispatchers.IO) {
+                        context.applicationContext.writeIntentChanges(targets, filte)
+                    }
+                    // 整批写完只替换一次状态：按受影响包剔除旧条目再并回最终条目，结果与逐包写回一致
+                    val nextEnabled = ArrayList(baseEnabledInfos)
+                    nextEnabled.removeIf { it.packName in result.intentsByPack }
+                    result.intentsByPack.values.forEach { nextEnabled.addAll(it) }
+                    baseEnabledInfos = nextEnabled
+                    baseEnabledPacks = ArraySet(result.enabledPacks)
+                } catch (e: Exception) {
+                    LogUtils.e(
+                        "HideAppIntentPage", "applyIntentChanges",
+                        "write intent changes failed: $e", true
+                    )
+                }
             }
         }
-        appIntents.removeIf(filte)
-        if (list.isNotEmpty()) appIntents.addAll(list)
-
-        // 先拷贝再改、最后整体赋值：就地改状态当前持有的集合后赋一个内容相等的副本，
-        // MutableState 会判定「值没变」而丢弃写入，表现为点了没反应、重开页面才刷新。
-        // 这里只改基线，可见集合由调用点在批量写完之后的 [bump] 统一派生一次，
-        // 批量操作（[selectAllInfos]）逐包写入时就不会反复重算整张列表。
-        val nextEnabled = ArrayList(baseEnabledInfos)
-        nextEnabled.removeIf { it.packName == packName }
-        nextEnabled.addAll(appIntents)
-        baseEnabledInfos = nextEnabled
-
-        if (appIntents.isEmpty()) {
-            context.removeKey(IntentPrefs, packName)
-        } else {
-            val list = appIntents.mapNotNull { safeOfNull { Json.encodeToString(it) } }
-            context.putStringSet(IntentPrefs, packName, list.toSet())
-        }
-
-        context.sendPrefsValue(
-            "android", "custom_config_app_intent_list_update_app_config", packName
-        )
-    }
-
-    /** 按该应用是否仍有隐藏条目维护已启用包名集合，并通知 android 侧刷新应用配置 */
-    fun saveEnabledAppList(packName: String, list: ArrayList<AppIntentInfo>) {
-        val enabledApps = context.getStringSet(IntentPrefs, HIDE_APP_INTENT_ENABLED_LIST_KEY, ArraySet())
-        val intents = context.getStringSet(IntentPrefs, packName, ArraySet())
-        val isAdd = list.isNotEmpty() || intents.isNotEmpty()
-        val newList = ArraySet(enabledApps).apply {
-            remove(packName)
-            if (isAdd) add(packName)
-        }
-        context.putStringSet(IntentPrefs, HIDE_APP_INTENT_ENABLED_LIST_KEY, newList.toSet())
-        baseEnabledPacks = ArraySet(newList)
-        context.sendPrefsValue(
-            "android", "custom_config_app_intent_list_update_apps",
-            Pair(packName, isAdd)
-        )
     }
 
     /** 对当前可见列表中匹配给定类型的应用执行全选/全不选：已全部启用则清空，否则按可见条目写入 */
@@ -306,16 +365,11 @@ internal fun LazyItemScope.HideAppIntentContent() {
         val allIntents = visibleIntents.filter(filte)
         val enabledIntents = visibleEnabled.filter(filte)
         val isAll = allIntents.size == enabledIntents.size
-        allIntents.map { it.packName }.forEach { packName ->
-            if (isAll) {
-                saveAppIntentList(packName, arrayListOf(), *type)
-                saveEnabledAppList(packName, arrayListOf())
-            } else {
-                val intents = allIntents.filter { it.packName == packName }
-                saveAppIntentList(packName, ArrayList(intents), *type)
-                saveEnabledAppList(packName, ArrayList(intents))
-            }
-        }
+        // 一次按包名分组，避免逐包重复过滤全量条目；已全部启用时每个受影响包的目标都是空列表
+        val grouped = allIntents.groupBy { it.packName }
+        val targets: Map<String, List<AppIntentInfo>> =
+            if (isAll) grouped.keys.associateWith { emptyList() } else grouped
+        applyIntentChanges(targets, *type)
     }
 
     /** 打开某应用、某类型组的多选对话框，预选数据来自当前已启用条目 */
@@ -573,8 +627,7 @@ internal fun LazyItemScope.HideAppIntentContent() {
             onDismiss = { selectDialog = null },
             onConfirm = { list ->
                 selectDialog = null
-                saveAppIntentList(data.packName, list, *data.types)
-                saveEnabledAppList(data.packName, list)
+                applyIntentChanges(mapOf(data.packName to list), *data.types)
             },
         )
     }
