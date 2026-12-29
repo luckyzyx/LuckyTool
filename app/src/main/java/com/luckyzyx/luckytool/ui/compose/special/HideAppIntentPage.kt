@@ -50,6 +50,7 @@ import com.luckyzyx.luckytool.ui.compose.components.rememberAppListState
 import com.luckyzyx.luckytool.ui.compose.components.searchAppInfos
 import com.luckyzyx.luckytool.ui.compose.components.sortedAppInfos
 import com.luckyzyx.luckytool.ui.compose.components.ChoiceItem
+import com.luckyzyx.luckytool.ui.compose.components.ConfirmDialog
 import com.luckyzyx.luckytool.ui.compose.components.MultiChoiceDialog
 import com.luckyzyx.luckytool.ui.compose.components.PrefGroup
 import com.luckyzyx.luckytool.ui.compose.components.PrefRowSummary
@@ -59,7 +60,6 @@ import com.luckyzyx.luckytool.ui.compose.components.AppListItem
 import com.luckyzyx.luckytool.ui.compose.components.AppListLoadingContainer
 import com.luckyzyx.luckytool.ui.compose.components.AppListRows
 import com.luckyzyx.luckytool.ui.compose.components.AppRowIconSize
-import com.luckyzyx.luckytool.ui.compose.components.currentDialogStyle
 import com.luckyzyx.luckytool.ui.compose.components.currentPrefStyle
 import com.luckyzyx.luckytool.ui.compose.PageAction
 import com.luckyzyx.luckytool.ui.compose.PageSpec
@@ -519,22 +519,20 @@ internal fun LazyItemScope.HideAppIntentContent() {
     }
 
     DialogHost(visible = showClearDialog) {
-        // 清空是整页批量操作，两条线的确认弹窗都只放按钮、不带标题正文
-        val onConfirm: () -> Unit = {
-            showClearDialog = false
-            context.clearPrefs(IntentPrefs)
-            scope.launch {
-                runCatching { reload() }.onFailure {
-                    LogUtils.e("HideAppIntentPage", "clearAll", "reload after clear failed: $it", true)
+        // 清空会移除本页全部隐藏配置且不可恢复，弹窗需写明操作范围与后果
+        ConfirmDialog(
+            title = stringResource(R.string.clear_all_data),
+            message = stringResource(R.string.clear_intent_app_data_message),
+            onConfirm = {
+                showClearDialog = false
+                context.clearPrefs(IntentPrefs)
+                scope.launch {
+                    runCatching { reload() }.onFailure {
+                        LogUtils.e("HideAppIntentPage", "clearAll", "reload after clear failed: $it", true)
+                    }
                 }
-            }
-        }
-        currentDialogStyle().Alert(
-            onDismissRequest = { showClearDialog = false },
-            confirmLabel = stringResource(android.R.string.ok),
-            onConfirm = onConfirm,
-            secondaryLabel = stringResource(android.R.string.cancel),
-            onSecondary = { showClearDialog = false },
+            },
+            onDismiss = { showClearDialog = false },
         )
     }
 

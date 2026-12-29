@@ -1263,6 +1263,7 @@
     <string name="appinfo_clear_search">清除搜索</string>
     <!--Intent-->
     <string name="custom_config_app_intent_list">自定义配置App意图列表</string>
+    <string name="clear_intent_app_data_message">确定要清除App意图列表的所有数据？\n清除后已隐藏的意图配置需要重新设置。</string>
     <string name="select_all_share_intent">全选分享意图</string>
     <string name="select_all_text_intent">全选长按文本意图</string>
     <string name="select_all_open_intent">全选打开方式意图</string>

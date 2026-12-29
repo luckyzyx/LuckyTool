@@ -1447,6 +1447,7 @@
     
     <!--Intent-->
     <string name="custom_config_app_intent_list">Custom configuration app intent list</string>
+    <string name="clear_intent_app_data_message">Clear all data of the app intent list?\nThe hidden intent configuration needs to be set again after clearing.</string>
     <string name="select_all_share_intent">Select all share intent</string>
     <string name="select_all_text_intent">Select all long press text intent</string>
     <string name="select_all_open_intent">Select all open mode intent</string>
