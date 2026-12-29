@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -24,7 +25,7 @@ import com.drake.net.component.Progress
 import com.drake.net.interfaces.ProgressListener
 import com.drake.net.scope.NetCoroutineScope
 import com.drake.net.utils.scopeNet
-import com.highcapable.betterandroid.ui.extension.view.toast
+import com.highcapable.betterandroid.ui.extension.view.textColor
 import com.luckyzyx.luckytool.BuildConfig
 import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.ui.compose.components.AppPopupMenu
@@ -45,10 +46,10 @@ import java.security.MessageDigest
 /**
  * 应用更新工具：检测 GitHub 最新发布、解析并缓存版本信息、校验下载的安装包并拉起安装。
  * 网络或解析失败时回放本地缓存，只在没有缓存时通过回调交给调用方决定是否提示。
+ * 发布信息缓存在本机 SettingsPrefs 中，用带 update_cache 前缀的键与设置项区分，只保存在本机。
  * @property context 用于读取缓存、包信息与拉起安装的上下文
- * @property isDev 开发模式标记（当前实现未读取，仅随构造保留）
  */
-class UpdateUtils(val context: Context, private val isDev: Boolean = false) {
+class UpdateUtils(val context: Context) {
 
     /** 更新检测使用的接口地址、缓存键与有效期。 */
     companion object {
@@ -59,12 +60,14 @@ class UpdateUtils(val context: Context, private val isDev: Boolean = false) {
         private const val API_LATEST =
             "https://api.github.com/repos/Xposed-Modules-Repo/com.luckyzyx.luckytool/releases/latest"
 
-        /** 发布信息缓存：一次成功的解析可以复用一段时间，省掉无谓的请求与等待 */
-        private const val CACHE_PREFS = "update_cache"
+        /** 发布信息缓存在本机 SettingsPrefs 中的键前缀：把缓存键与设置项的键区分开 */
+        private const val KEY_CACHE_PREFIX = "update_cache_"
+
         /** 缓存里保存最新发布原始 JSON 的键 */
-        private const val KEY_RELEASE = "release"
+        private const val KEY_RELEASE = KEY_CACHE_PREFIX + "release"
+
         /** 缓存里记录最新发布写入时间（毫秒时间戳）的键 */
-        private const val KEY_RELEASE_TIME = "release_time"
+        private const val KEY_RELEASE_TIME = KEY_CACHE_PREFIX + "release_time"
 
         /** 缓存有效期：未授权接口每小时只允许 60 次，六小时内反复进主页没有重新拉取的意义 */
         private const val CACHE_TTL = 6 * 60 * 60 * 1000L
@@ -182,25 +185,20 @@ class UpdateUtils(val context: Context, private val isDev: Boolean = false) {
         )
     }
 
-    /** 取发布信息缓存使用的私有 SharedPreferences */
-    private fun cachePrefs() = context.getSharedPreferences(CACHE_PREFS, Context.MODE_PRIVATE)
-
     /**
      * 读上次成功拿到的发布信息，连同写入时间。
      */
     private fun readCachedRelease(): Pair<UpdateInfo, Long>? {
-        val prefs = cachePrefs()
-        val raw = prefs.getString(KEY_RELEASE, null) ?: return null
+        val raw = context.getString(SettingsPrefs, KEY_RELEASE)
+        if (raw.isEmpty()) return null
         val info = parseRelease(raw) ?: return null
-        return info to prefs.getLong(KEY_RELEASE_TIME, 0L)
+        return info to context.getLong(SettingsPrefs, KEY_RELEASE_TIME, 0L)
     }
 
-    /** 把最新发布的原始 JSON 与写入时间存进本地缓存（apply 异步落盘） */
+    /** 把最新发布的原始 JSON 与写入时间存进本机 SettingsPrefs 缓存 */
     private fun saveRelease(json: String) {
-        cachePrefs().edit()
-            .putString(KEY_RELEASE, json)
-            .putLong(KEY_RELEASE_TIME, System.currentTimeMillis())
-            .apply()
+        context.putString(SettingsPrefs, KEY_RELEASE, json)
+        context.putLong(SettingsPrefs, KEY_RELEASE_TIME, System.currentTimeMillis())
     }
 
     /**
@@ -289,13 +287,16 @@ class UpdateUtils(val context: Context, private val isDev: Boolean = false) {
  * 主操作「直接更新」按本地有没有装好的包分两条路：已有就交给「已下载」弹窗直接安装，
  * 没有就在本弹窗里弹出下载源菜单，不再另开选源对话框。下载进度显示在这个按钮上：下载期间
  * 弹窗不换面，日志照样能滚动阅读，退出下载的唯一入口是次级位的「取消」（取消即删除半成品文件）。
+ * 空闲时只有开发模式允许直接关闭弹窗，普通模式只能通过弹窗动作离开；下载中返回键等同于取消下载。
  *
+ * @param isDev 开发模式：允许直接关闭空闲弹窗（返回键与点击外部）
  * @param onInstallExisting 本地已有安装包：交给调用方切到「已下载」弹窗
  */
 @Composable
 fun UpdateChangelogDialog(
     context: Context,
     info: UpdateUtils.UpdateInfo,
+    isDev: Boolean,
     onInstallExisting: (File) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -323,7 +324,7 @@ fun UpdateChangelogDialog(
             })
             .build()
     }
-    var percent by remember { mutableStateOf(0) }
+    var percent by remember { mutableIntStateOf(0) }
     var downloadScope by remember { mutableStateOf<NetCoroutineScope?>(null) }
     // 下载地址归弹窗自己管：选源菜单在这里弹，HomePage 只关心「要不要去装」
     var downloadUrl by remember { mutableStateOf<String?>(null) }
@@ -411,7 +412,8 @@ fun UpdateChangelogDialog(
     }
     // 正文是 Markwon 渲染出的可选择 TextView，自己不套滚动：滚动与高度上限由弹层正文槽给
     currentDialogStyle().Alert(
-        // 下载中按返回键等同于放弃这次下载：不给后台留一个「看不见还在装」的任务
+        // 下载中按返回键等同于放弃这次下载：不给后台留一个「看不见还在装」的任务；
+        // 空闲时只有开发模式才允许直接关闭
         onDismissRequest = { if (downloading) cancelDownload() else onDismiss() },
         confirmLabel = if (downloading) "$downloadingLabel $percent%" else directUpdateLabel,
         // 下载中按钮只当进度用：禁掉点击，退出下载走次级位的「取消」；空闲时点它选下载源
@@ -421,17 +423,22 @@ fun UpdateChangelogDialog(
         title = stringResource(R.string.check_update_hint),
         secondaryLabel = if (downloading) cancelLabel else downloadPageLabel,
         onSecondary = if (downloading) cancelDownload else onOpenDownloadPage,
+        // 非开发模式空闲时禁用返回键与点击外部，用户必须从「直接更新 / 前往下载页」离开；
+        // 下载中任何模式都可响应返回以取消下载
+        dismissible = downloading || isDev,
     ) {
         AndroidView(
             factory = { ctx -> android.widget.TextView(ctx) },
-            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 12.dp),
             update = { tv ->
                 if (tv.tag != renderKey) {
                     tv.tag = renderKey
                     tv.setTextIsSelectable(true)
                     // 宿主主题只跟随系统深浅色，不跟随应用内的外观设置：正文色必须显式给，
                     // 否则深色外观配浅色系统时是黑字落在深色弹窗卡片上
-                    tv.setTextColor(textColor)
+                    tv.textColor = textColor
                     markwon.setMarkdown(tv, finalText)
                 }
             },
@@ -453,11 +460,14 @@ fun UpdateChangelogDialog(
 
 /**
  * 已下载安装 Compose 对话框：展示安装包文件名与体积，提供安装、重新下载两个动作；关闭弹窗不会删除安装包。
+ * 只有开发模式允许直接关闭，普通模式必须选择安装或重新下载后才能离开。
+ *
+ * @param isDev 开发模式：允许直接关闭弹窗（返回键与点击外部）
  */
 @Composable
 fun UpdateDownloadedDialog(
-    context: Context,
     apkFile: File,
+    isDev: Boolean,
     onDismiss: () -> Unit,
     onDownloadAgain: () -> Unit,
     onInstall: () -> Unit
@@ -473,5 +483,7 @@ fun UpdateDownloadedDialog(
         message = detail,
         secondaryLabel = stringResource(R.string.download_again),
         onSecondary = onDownloadAgain,
+        // 普通模式禁用返回键与点击外部：必须从两个动作里选一个离开
+        dismissible = isDev,
     )
 }

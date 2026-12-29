@@ -58,7 +58,7 @@ fun HomePage(activity: MainActivity, isCurrentPage: Boolean = true) {
     val context = LocalContext.current
     val settings = remember { PrefState.of(context, SettingsPrefs) }
     val zh = remember(context) { isZh(context) }
-    // 隐藏功能可在运行期被「关于作者」长按反复切换：必须走可观察 Flow，
+    // 隐藏功能可在运行期被「关于作者」弹窗里连续点击署名 7 次反复切换：必须走可观察 Flow，
     // 不能用 remember 快照（否则开关关掉后 isDev 仍停留在组合时的旧值）
     val isDev by settings.booleanFlow("hidden_function", false).collectAsStateWithLifecycle()
 
@@ -103,7 +103,7 @@ fun HomePage(activity: MainActivity, isCurrentPage: Boolean = true) {
     /** 自动检查更新：受 auto_check_update 开关控制；发布信息不完整时视为无更新，仅版本号更高时展示更新入口并置导航角标。 */
     fun checkForUpdates() {
         if (!settings.getBoolean("auto_check_update", true)) return
-        UpdateUtils(activity, isDev).checkUpdate { info ->
+        UpdateUtils(activity).checkUpdate { info ->
             // 没有安装包的发布给不出可点的下载入口，当作没有更新处理
             if (info.fileName.isEmpty() || info.downloadUrl.isEmpty()) return@checkUpdate
             // 只留存发布信息，长按状态卡是否可用在展示侧按当前 isDev 现场判定
