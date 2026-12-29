@@ -51,6 +51,15 @@ internal data class SearchEntry(
     val item: PrefIndexItem,
 )
 
+/**
+ * 搜索命中项要打开的页面路由：始终打开条目所属页，并携带索引键与槽位用于进入后定位、高亮该行。
+ * page() 入口行也停留在入口行本身，不跟随它的跳转目标直接打开子页。
+ *
+ * @receiver 全局搜索索引中的一条命中项
+ */
+internal fun SearchEntry.toRoute(): PageRoute =
+    PageRoute(pageKey, pageTitle, item.key, item.slot)
+
 /** 分类页彩色徽标配色：固定色（不随深浅色模式变化，与应用图标一致）+ 白色矢量图标 */
 internal data class CategoryBadge(
     /** Material 外观下使用的矢量图标 */

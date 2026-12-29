@@ -6,8 +6,10 @@ import androidx.test.core.app.ApplicationProvider
 import com.luckyzyx.luckytool.ui.compose.FunctionPageData
 import com.luckyzyx.luckytool.ui.compose.categoryBadges
 import com.luckyzyx.luckytool.ui.compose.PageRegistry
+import com.luckyzyx.luckytool.ui.compose.toRoute
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -99,5 +101,23 @@ class FunctionPageDataTest {
     fun `two builds of unchanged data compare equal so recomposition can be skipped`() {
         // FunctionPageData 用结构相等决定要不要发布新快照（相等就不发布 → 不触发整棵树重组）
         assertEquals(FunctionPageData.buildSnapshot(context), FunctionPageData.buildSnapshot(context))
+    }
+
+    @Test
+    fun `search entries open the owning page at the entry row instead of following page jumps`() {
+        // page() 入口行（如状态栏时钟）在搜索里仍表示它所属页面的一行：命中后打开 statusbar 并定位该行，
+        // 不直接跳去 statusbar_clock；自身没有索引条目的特殊页（如意图管理）只能靠入口行被搜到。
+        val snapshot = FunctionPageData.buildSnapshot(context)
+        val entry = snapshot.searchEntries.firstOrNull { it.item.key == "page:statusBarClock" }
+        assertNotNull("状态栏页应发射状态栏时钟入口并进入搜索索引", entry)
+        val route = entry!!.toRoute()
+        assertEquals("statusbar", route.pageKey)
+        assertEquals(entry.pageTitle, route.title)
+        assertEquals("page:statusBarClock", route.scrollKey)
+        assertEquals(entry.item.slot, route.scrollPosition)
+
+        val specialPageEntry = snapshot.searchEntries.firstOrNull { it.item.key == "page:hideAppIntentFragment" }
+        assertNotNull("特殊页入口行必须留在搜索索引里，否则该页无法被搜到", specialPageEntry)
+        assertEquals("application", specialPageEntry!!.pageKey)
     }
 }

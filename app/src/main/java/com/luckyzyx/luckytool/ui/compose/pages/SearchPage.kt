@@ -36,8 +36,8 @@ import com.itos.coui.search.rememberCouiSearchBarState
 import com.itos.coui.theme.CouiTheme
 import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.ui.compose.FunctionPageData
-import com.luckyzyx.luckytool.ui.compose.pageTitle
 import com.luckyzyx.luckytool.ui.compose.PageRoute
+import com.luckyzyx.luckytool.ui.compose.toRoute
 import com.luckyzyx.luckytool.ui.compose.components.LocalPageListState
 import com.luckyzyx.luckytool.ui.compose.components.LocalPageTopInset
 import com.luckyzyx.luckytool.ui.compose.components.LocalTopBarCollapsedFraction
@@ -47,7 +47,6 @@ import com.luckyzyx.luckytool.ui.compose.components.currentPrefStyle
 import com.luckyzyx.luckytool.ui.compose.components.PageScreen
 import com.luckyzyx.luckytool.ui.compose.components.material.MaterialTextField
 import com.luckyzyx.luckytool.ui.compose.components.pageInset
-import com.luckyzyx.luckytool.ui.compose.PageRegistry
 import com.luckyzyx.luckytool.ui.theme.LocalUiMode
 import com.luckyzyx.luckytool.ui.theme.UiMode
 import com.luckyzyx.luckytool.utils.OtherPrefs
@@ -84,7 +83,8 @@ private fun writeSearchHistory(context: Context, terms: List<String>) {
  * 搜索页：独立的一级标签页。
  *
  * 索引与功能树同一份预取快照（FunctionPageData），进页面即有结果可搜；
- * 输入为空时展示最近搜索历史（点击即填入），命中结果点击后跳转目标页或在本页定位。
+ * 输入为空时展示最近搜索历史（点击即填入），命中结果点击后打开条目所属页并定位到该行
+ * （跳转他页的 page() 入口行也只定位到入口行本身，不跟随跳转目标）。
  *
  * @param isCurrentPage 当前是否处于前台选中页；非选中页不请求输入焦点。
  * @param onOpen 点击命中项或历史项后的导航回调。
@@ -304,27 +304,9 @@ fun SearchPage(isCurrentPage: Boolean, onOpen: (PageRoute) -> Unit) {
                             trailing = { PrefRowChevron() },
                             onClick = {
                                 recordHistory(entry.item.title ?: entry.item.key)
-                                // page DSL 命中 → 跳目标页；普通偏好命中 → 本页滚动定位
-                                val targetSpec = entry.item.pageTarget
-                                    ?.let { PageRegistry.pageTargetMap[it] }
-                                    ?.let { PageRegistry[it] }
-                                if (targetSpec != null) {
-                                    onOpen(
-                                        PageRoute(
-                                            targetSpec.pageKey,
-                                            pageTitle(context, targetSpec)
-                                        )
-                                    )
-                                } else {
-                                    onOpen(
-                                        PageRoute(
-                                            entry.pageKey,
-                                            entry.pageTitle,
-                                            entry.item.key,
-                                            entry.item.slot,
-                                        )
-                                    )
-                                }
+                                // 命中项一律打开它所属的页面并按索引键定位该行：
+                                // page() 入口行也只是所属页的一行，不直接跟随它跳转到子页。
+                                onOpen(entry.toRoute())
                             },
                         )
                     }

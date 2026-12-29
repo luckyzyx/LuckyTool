@@ -129,14 +129,13 @@ data class ScrollTarget(val key: String, val position: Int)
 
 /**
  * 单个偏好项的搜索索引条目（Function 页全局搜索由 [PrefPageBuilder.snapshotIndex] 收集，
- * key/title/summary 参与过滤，pageTarget 非空则命中即导航）。
+ * key/title/summary 参与过滤；命中后打开条目所属页，再按 [key] / [slot] 定位并高亮该行）。
  *
  * @param key 搜索索引键，也是跳转后匹配槽位的依据。
  * @param title 行标题，参与过滤与结果展示。
  * @param summary 行说明，参与过滤与结果展示。
  * @param visible 该条目的可见性判断；索引快照只收当前可见的行，生成的条目固定为 true。
  * @param slot 条目在 [PrefPageBuilder.entries] 中的槽位下标，用于滚动定位。
- * @param pageTarget 目标功能页标识；非空时命中直接导航而不滚动。
  */
 data class PrefIndexItem(
     val key: String,
@@ -144,7 +143,6 @@ data class PrefIndexItem(
     val summary: String?,
     val visible: () -> Boolean = { true },
     val slot: Int,
-    val pageTarget: String? = null,
 )
 
 /**
@@ -162,7 +160,6 @@ data class PrefIndexItem(
  * @param indexKey 搜索索引键；null 表示该条目不进入搜索索引。
  * @param indexTitle 搜索索引的标题。
  * @param indexSummary 搜索索引的说明。
- * @param pageTarget 命中搜索条目后直接导航的目标页；null 表示按槽位滚动。
  * @param groupable 是否并入相邻条目组成的分组卡片；false 时独占一块。
  * @param raw 自身永不进卡片：页面级整页内容、组内不参与卡片体的 body，按顺序裸渲染
  * @param custom [PrefPageBuilder.custom] 的任意内容槽：组内当普通行，组外裸渲染
@@ -174,7 +171,6 @@ internal class PrefEntry(
     val indexKey: String?,
     val indexTitle: String?,
     val indexSummary: String?,
-    val pageTarget: String?,
     val groupable: Boolean,
     val hasLeading: Boolean = false,
     /** 自身永不进卡片：页面级整页内容、组内不参与卡片体的 body，按顺序裸渲染 */
@@ -511,7 +507,6 @@ class PrefPageBuilder internal constructor(
                 entry.indexSummary,
                 { true },
                 entry.slot,
-                entry.pageTarget
             )
         }
     }
@@ -542,7 +537,6 @@ class PrefPageBuilder internal constructor(
      * @param indexKey 搜索索引键；null 表示不进搜索索引。
      * @param indexTitle 搜索索引标题。
      * @param indexSummary 搜索索引说明。
-     * @param pageTarget 命中索引后要导航的目标页标识。
      * @param groupable 是否允许并入相邻条目所在的分组卡片。
      * @param raw 是否完全裸渲染、不套卡片。
      * @param custom 是否由 [custom] 发出。
@@ -560,7 +554,6 @@ class PrefPageBuilder internal constructor(
         indexKey: String?,
         indexTitle: String?,
         indexSummary: String?,
-        pageTarget: String? = null,
         groupable: Boolean = true,
         hasLeading: Boolean = false,
         raw: Boolean = false,
@@ -582,7 +575,6 @@ class PrefPageBuilder internal constructor(
             indexKey = indexKey,
             indexTitle = indexTitle,
             indexSummary = indexSummary,
-            pageTarget = pageTarget,
             groupable = groupable,
             hasLeading = hasLeading,
             raw = raw,
@@ -1068,6 +1060,7 @@ class PrefPageBuilder internal constructor(
      * 页面入口（跳转其他功能页；同时登记搜索索引）。
      * 目标页不可达（spec.isVisible false / 单 App 作用域未安装 / 目标页无可见条目）时不发射入口，
      * 入口可见性沿用「选项=0 → 入口消失」规则（判断集中在 [PageRegistry.isPageReachable]）。
+     * 入口行进入搜索索引后按本行定位（打开本行所在页），不按跳转目标直接导航。
      */
     fun page(
         title: String,
@@ -1080,7 +1073,7 @@ class PrefPageBuilder internal constructor(
         if (ctx != null && !PageRegistry.isPageReachable(ctx, PageRegistry.pageTargetMap[target] ?: target)) {
             return
         }
-        emit("page:$target", "page:$target", title, summary, pageTarget = target, visible = visible) { slot ->
+        emit("page:$target", "page:$target", title, summary, visible = visible) { slot ->
             PrefRowInset {
                 PrefRow(
                     title = title,

@@ -620,7 +620,7 @@ object PageRegistry {
         "oplusWirelessSettings" to "oplus_wireless_settings",
         "statusBarNotify" to "statusbar_notify",
         "statusBarIcon" to "statusbar_icon",
-        // 新页没有历史驼峰 target 名：入口行 target 直接用 pageKey，自映射让 page() 跳转与搜索索引都能解析
+        // 新页没有历史驼峰 target 名：入口行 target 直接用 pageKey，自映射让 page() 跳转能解析
         "statusbar_icon_order" to "statusbar_icon_order",
         "statusBarControlCenter" to "statusbar_control_center",
         "statusBarLayout" to "statusbar_layout",
@@ -656,7 +656,7 @@ object PageRegistry {
         "batteryInfoFragment" to "battery_info",
         "donateFragment" to "donate",
         "systemQuickEntry" to "quick_entry",
-        // 极暗模式页没有历史驼峰 target 名：入口行 target 直接用 pageKey，自映射让跳转与搜索索引都能解析
+        // 极暗模式页没有历史驼峰 target 名：入口行 target 直接用 pageKey，自映射让 page() 跳转能解析
         "extra_dim" to "extra_dim",
     )
 
