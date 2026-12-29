@@ -3,19 +3,14 @@ package com.luckyzyx.luckytool.ui.compose.components.coui
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.itos.coui.backdrop.CouiBackdrop
 import com.itos.coui.button.Button
 import com.itos.coui.button.CouiButtonStyle
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text as CouiText
-
-/** 仅向正文同级的操作槽提供背景，弹窗内的按钮沿用所在面板的材质。 */
-internal val LocalActionBackdrop = compositionLocalOf<CouiBackdrop?> { null }
 
 @Composable
 internal fun CouiTextButton(
@@ -50,7 +45,6 @@ private fun CouiActionButton(
         onClick = onClick,
         enabled = enabled,
         style = style,
-        backdrop = LocalActionBackdrop.current,
     ) {
         CouiText(text = text, kind = CouiTextKind.Button)
     }

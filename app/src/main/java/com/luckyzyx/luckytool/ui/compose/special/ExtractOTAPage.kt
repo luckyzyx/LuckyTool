@@ -61,7 +61,7 @@ object ExtractOTAPage {
         onRefresh = { reloader?.invoke() },
     ) {
         val c = requireNotNull(context) { "PageScreen 未注入 Context" }
-        custom(key = "extract_ota_body", fillViewport = true) {
+        custom(key = "extract_ota_body") {
             var dataList by remember { mutableStateOf<List<String>>(emptyList()) }
 
             /** 在 IO 线程拷贝并只读打开 ota.db，把 pkgList 表格式化为多行文本；任一环节失败返回空列表 */

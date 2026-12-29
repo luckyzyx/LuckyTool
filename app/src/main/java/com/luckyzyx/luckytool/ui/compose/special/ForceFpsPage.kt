@@ -78,7 +78,7 @@ import kotlin.time.Duration.Companion.milliseconds
  * 1. FPS 数据卡：`supportModes` 模式单选列表（displayMode 数据）置顶，独立一张卡片；
  * 2. 加载中 / 无数据提示：数据卡没有内容时在该位置给出落点；
  * 3. 设置卡：自启（`keyFpsAutoStart`）+ 显示刷新率合并为一张卡片；
- * 4. 恢复默认刷新率按钮 + 底部提示文案。
+ * 4. 恢复默认刷新率按钮 + 底部提示文案：与上方内容同处一列，随页面一起滚动，不悬浮。
  *
  * 水平内缩：分组卡片的内缩统一由 [PrefGroup] 按外观线给（两条线都是 16dp），
  * 页级 padding 因此只留垂直方向；页面自绘的按钮与提示文字不经分组，自己补 16dp 才能与卡片对齐。
@@ -106,7 +106,7 @@ object ForceFpsPage {
         onRefresh = { reloader?.invoke() },
     ) {
         val c = requireNotNull(context) { "PageScreen 未注入 Context" }
-        custom(key = "force_fps_body", fillViewport = true) {
+        custom(key = "force_fps_body") {
             // 进程级缓存做种子：进入子页不重新绑定，直接用 RefreshRateService 已缓存的存活控制器
             var controller by remember { mutableStateOf(RefreshRateService.getCachedController()) }
             // 每次 load 读一次的 root IPC 快照（不在组合期反复读）

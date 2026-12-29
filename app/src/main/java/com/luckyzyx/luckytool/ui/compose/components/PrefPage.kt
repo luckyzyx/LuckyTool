@@ -177,8 +177,6 @@ internal class PrefEntry(
     val raw: Boolean,
     /** [PrefPageBuilder.custom] 的任意内容槽：组内当普通行，组外裸渲染 */
     val custom: Boolean = false,
-    /** COUI 独立操作页需要有界的正文视口，按钮才能悬浮在滚动层外。 */
-    val fillViewport: Boolean = false,
     /** 分组结束标记：结束当前块并携带底部说明；material 线借它的 render 画卡片下方那行说明。 */
     val groupBreak: Boolean = false,
     /** 分组起始标记：先切块，再把自己当成块的标题（标题与说明都为空时不作标题） */
@@ -558,7 +556,6 @@ class PrefPageBuilder internal constructor(
         hasLeading: Boolean = false,
         raw: Boolean = false,
         custom: Boolean = false,
-        fillViewport: Boolean = false,
         groupBreak: Boolean = false,
         groupStart: Boolean = false,
         sectionTitle: String? = null,
@@ -579,7 +576,6 @@ class PrefPageBuilder internal constructor(
             hasLeading = hasLeading,
             raw = raw,
             custom = custom,
-            fillViewport = fillViewport,
             groupBreak = groupBreak,
             groupStart = groupStart,
             sectionTitle = sectionTitle,
@@ -1152,7 +1148,6 @@ class PrefPageBuilder internal constructor(
         raw: Boolean = false,
         visible: Boolean = true,
         hasLeading: Boolean = false,
-        fillViewport: Boolean = false,
         content: @Composable PrefPageBuilder.(slot: Int) -> Unit,
     ) = emit(
         key, key, title, summary,
@@ -1160,7 +1155,6 @@ class PrefPageBuilder internal constructor(
         hasLeading = hasLeading,
         raw = raw,
         custom = true,
-        fillViewport = fillViewport,
         visible = visible,
         render = { slot -> content(this, slot) },
     )
@@ -1272,11 +1266,7 @@ fun PageScreen(
                             // 裸条目（组外的 custom、`raw = true` 的页面级内容、没有行的分组标题）：自身不套卡片。
                             val currentHead = head ?: return@item
                             val topGap = if (currentHead.slot == 0) 0.dp else CouiPageDefaults.categoryTopSpacing
-                            val size = if (currentHead.fillViewport) Modifier.fillParentMaxHeight() else Modifier
-                            Box(
-                                modifier = animModifier.padding(top = topGap).then(size),
-                                propagateMinConstraints = currentHead.fillViewport,
-                            ) {
+                            Box(modifier = animModifier.padding(top = topGap)) {
                                 currentHead.render(currentHead.slot)
                             }
                         } else {
