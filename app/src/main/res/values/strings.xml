@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name" translatable="false">LuckyTool</string>
+    <string name="app_author" translatable="false">忆清鸣、luckyzyx</string>
     <!-- Application -->
     <string name="xposeddescription">Xposed module for extended optimization of ColorOS, free forever\nIt is forbidden to share, reprint, steal and sell and other illegal purposes\nDeveloper: luckyzyx</string>
     <string name="sharedUserLabel" translatable="false">LuckyTool user</string>

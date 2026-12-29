@@ -65,22 +65,18 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.composables.icons.lucide.R as LucideR
 import com.itos.coui.layout.CouiPageDefaults
-import com.itos.coui.layout.Item as CouiItem
-import com.itos.coui.icon.Icon as CouiIcon
 import com.itos.coui.scroll.rememberCouiOverscrollEffect
 import com.itos.coui.shape.CouiCapsuleShape
 import com.itos.coui.text.CouiTextKind
-import com.itos.coui.text.Text as CouiText
 import com.itos.coui.theme.CouiTheme
 import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.ui.compose.components.AppCard
@@ -93,8 +89,10 @@ import com.luckyzyx.luckytool.ui.compose.components.material.materialBottomInset
 import com.luckyzyx.luckytool.ui.theme.LocalUiMode
 import com.luckyzyx.luckytool.ui.theme.UiMode
 import com.luckyzyx.luckytool.utils.DeviceInfoEntry
-
-internal val homeAuthors = listOf("忆清鸣", "luckyzyx", "ItosEO")
+import com.composables.icons.lucide.R as LucideR
+import com.itos.coui.icon.Icon as CouiIcon
+import com.itos.coui.layout.Item as CouiItem
+import com.itos.coui.text.Text as CouiText
 
 /**
  * 主页快照：由页面读取服务后一次性传入，仪表盘本身不读取任何偏好或系统状态。
@@ -200,7 +198,7 @@ internal fun HomeDashboard(
                 item(key = "support") {
                     HomeActionCard(
                         title = stringResource(R.string.donate_tv_title),
-                        summary = homeAuthors.joinToString(" · "),
+                        summary = stringResource(R.string.app_author),
                         symbol = HomeSymbol.Support,
                         colors = colors,
                         onClick = onDonate,

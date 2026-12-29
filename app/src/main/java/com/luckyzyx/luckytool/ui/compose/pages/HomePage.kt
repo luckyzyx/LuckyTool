@@ -1,13 +1,13 @@
 package com.luckyzyx.luckytool.ui.compose.pages
 
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
+import android.os.SystemClock
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -15,12 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.itos.coui.text.CouiTextKind
-import com.itos.coui.text.Text as CouiText
-import com.itos.coui.theme.CouiTheme
 import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.service.GlobalFuncService
 import com.luckyzyx.luckytool.ui.activity.MainActivity
@@ -31,8 +26,6 @@ import com.luckyzyx.luckytool.ui.compose.components.UpdateStage
 import com.luckyzyx.luckytool.ui.compose.components.currentDialogStyle
 import com.luckyzyx.luckytool.ui.service.XposedServiceBridge
 import com.luckyzyx.luckytool.ui.shell.ShellBadgeState
-import com.luckyzyx.luckytool.ui.theme.LocalUiMode
-import com.luckyzyx.luckytool.ui.theme.UiMode
 import com.luckyzyx.luckytool.utils.DeviceInfoEntry
 import com.luckyzyx.luckytool.utils.DeviceUtils
 import com.luckyzyx.luckytool.utils.DonateUtils
@@ -59,7 +52,7 @@ import kotlinx.coroutines.withContext
  *
  * @param isCurrentPage 当前是否处于前台选中页；非选中页不发起数据读取，也不渲染弹层。
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomePage(activity: MainActivity, isCurrentPage: Boolean = true) {
     val context = LocalContext.current
@@ -206,8 +199,11 @@ fun HomePage(activity: MainActivity, isCurrentPage: Boolean = true) {
             onConfirm = { showAbout = false },
             title = stringResource(R.string.about_author),
             content = {
-                AboutDialogText(homeAuthors.joinToString("、", postfix = if (isDev) " T" else "")) {
-                    settings.set("hidden_function", !settings.getBoolean("hidden_function", false))
+                AboutDialogText(stringResource(R.string.app_author)) {
+                    // 计数达到后切换隐藏功能：开启时展示开发入口，再次触发关闭；toast 回报写入后的开关值
+                    val enabled = !settings.getBoolean("hidden_function", false)
+                    settings.set("hidden_function", enabled)
+                    context.showToast(enabled.toString())
                 }
             },
         )
@@ -256,20 +252,46 @@ fun HomePage(activity: MainActivity, isCurrentPage: Boolean = true) {
     UpdateDialogHost(context, updateStage) { updateStage = it }
 }
 
+/** 连续点击署名文案触发隐藏功能所需的次数；触发一次后计数清零，需重新累计。 */
+private const val ABOUT_HIDDEN_CLICK_COUNT = 7
+
+/** 相邻两次点击允许的最大间隔（毫秒）：超过即视为重新计数，避免零散点击慢慢累计触发。 */
+private const val ABOUT_HIDDEN_CLICK_TIMEOUT_MS = 1_500L
+
 /**
- * 长按整段署名切换隐藏功能，名称后的 T 跟随实际开关状态。
+ * 弹窗署名文案：连续点击 [ABOUT_HIDDEN_CLICK_COUNT] 次触发隐藏功能开关。
+ *
+ * 两次点击间隔超过 [ABOUT_HIDDEN_CLICK_TIMEOUT_MS] 毫秒时重新计数，触发后同样清零；
+ * 计数只保存在本组合内，弹窗关闭被移除组合后随之重置。
  *
  * 文字控件按外观线取各自的组件库与配色：直接混用会在深色外观下取到不合适的正文色。
- * 点击故意留空动作：只为了让长按手势成立。
+ *
+ * @param text 要展示的署名文案
+ * @param onTrigger 连续点击达到次数后执行的动作，每次触发后都需重新累计点击
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun AboutDialogText(text: String, onLongClick: () -> Unit) {
-    val longPressable = Modifier
+private fun AboutDialogText(text: String, onTrigger: () -> Unit) {
+    // 已累计的连续点击次数，0 表示尚未开始计数；与 lastClickAt 一起决定下一次点击是否接续
+    var clickCount by remember { mutableIntStateOf(0) }
+    // 上一次点击的 uptimeMillis 时间戳，用于判断两次点击是否仍属同一轮连续点击
+    var lastClickAt by remember { mutableLongStateOf(0L) }
+    val multiClickable = Modifier
         .fillMaxWidth()
-        .combinedClickable(onClick = {}, onLongClick = onLongClick)
-    // 正文样式与留白由弹窗样式位给：调用方只负责长按手势
-    currentDialogStyle().BodyText(text = text, modifier = longPressable)
+        .clickable {
+            val now = SystemClock.uptimeMillis()
+            // 已在计数中且未超时才接续，否则本次点击作为新一轮的第 1 次
+            val continued = clickCount > 0 && now - lastClickAt <= ABOUT_HIDDEN_CLICK_TIMEOUT_MS
+            val count = if (continued) clickCount + 1 else 1
+            lastClickAt = now
+            if (count >= ABOUT_HIDDEN_CLICK_COUNT) {
+                clickCount = 0
+                onTrigger()
+            } else {
+                clickCount = count
+            }
+        }
+    // 正文样式与留白由弹窗样式位给：调用方只负责连续点击计数
+    currentDialogStyle().BodyText(text = text, modifier = multiClickable)
 }
 
 /**
