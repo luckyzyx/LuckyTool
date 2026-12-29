@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -43,14 +44,11 @@ import com.composables.icons.lucide.R as LucideR
 import com.itos.coui.button.Button as CouiButton
 import com.itos.coui.button.CouiButtonDefaults
 import com.itos.coui.button.CouiButtonStyle
-import com.itos.coui.floatingactionbutton.CouiFabColor
-import com.itos.coui.floatingactionbutton.CouiFabDefaults
 import com.itos.coui.icon.Icon as CouiIcon
 import com.itos.coui.layout.CouiPageDefaults
 import com.itos.coui.text.CouiTextKind
 import com.itos.coui.text.Text as CouiText
 import com.itos.coui.text.rememberCouiTextStyle
-import com.itos.coui.theme.CouiTheme
 import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.ui.compose.PageSpec
 import com.luckyzyx.luckytool.ui.compose.components.CouiRowEdge
@@ -59,10 +57,8 @@ import com.luckyzyx.luckytool.ui.compose.components.PrefGroup
 import com.luckyzyx.luckytool.ui.compose.components.PrefRow
 import com.luckyzyx.luckytool.ui.compose.components.PrefRowValue
 import com.luckyzyx.luckytool.ui.service.XposedServiceBridge
-import com.luckyzyx.luckytool.ui.theme.LocalColorMode
 import com.luckyzyx.luckytool.ui.theme.LocalUiMode
 import com.luckyzyx.luckytool.ui.theme.UiMode
-import com.luckyzyx.luckytool.ui.theme.resolveDarkTheme
 import com.luckyzyx.luckytool.utils.AppPermission
 import com.luckyzyx.luckytool.utils.DeviceUtils
 import com.luckyzyx.luckytool.utils.PermissionUtils
@@ -288,14 +284,16 @@ internal fun PermissionGroup(
     }
 }
 
+/**
+ * 权限状态按钮：待授权的两档（授权 / 去设置）用当前主题的强调色，已授予用主题中性填色表示已完成。
+ *
+ * 颜色全部取自所在外观线的主题色板（COUI 的 controlAccent 与 onSurface，Material 的 primary 与 secondaryContainer），
+ * 随取色与明暗切换变化，不使用与主题无关的固定预设色；已授予保持禁用，只作状态展示。
+ */
 @Composable
 private fun PermissionButton(status: PermissionRowState, action: (() -> Unit)?) {
     val granted = status == PermissionRowState.Granted
     val coui = LocalUiMode.current == UiMode.Coui
-    val color = CouiFabDefaults.containerColor(
-        if (granted) CouiFabColor.Phone else CouiFabColor.Recorder,
-        dark = if (coui) CouiTheme.isDark else LocalColorMode.current.resolveDarkTheme(),
-    )
     val label = stringResource(status.label)
     val icon = status.icon?.let { painterResource(it) }
     val denied = stringResource(R.string.app_permission_denied)
@@ -303,13 +301,19 @@ private fun PermissionButton(status: PermissionRowState, action: (() -> Unit)?) 
         .semantics { if (!granted) stateDescription = denied }
     if (coui) {
         // 直接使用填色按钮，避免透明按钮的玻璃底在权限卡片上形成第二层轮廓。
-        val colors = CouiButtonDefaults.primaryColors(color)
+        // 已授予用次级中性填色并保留正文色，确保禁用态下「已授予」仍清晰可读。
+        val colors = if (granted) {
+            val neutral = CouiButtonDefaults.secondaryColors()
+            neutral.copy(disabledSurface = neutral.surface, disabledContent = neutral.content)
+        } else {
+            CouiButtonDefaults.primaryColors()
+        }
         CouiButton(
             modifier = modifier,
             onClick = { action?.invoke() },
             enabled = action != null,
-            style = CouiButtonStyle.Primary,
-            colors = colors.copy(disabledSurface = color, disabledContent = colors.content),
+            style = if (granted) CouiButtonStyle.Secondary else CouiButtonStyle.Primary,
+            colors = colors,
         ) {
             if (icon != null) {
                 CouiIcon(Modifier.size(16.dp), painter = icon, contentDescription = null)
@@ -318,14 +322,23 @@ private fun PermissionButton(status: PermissionRowState, action: (() -> Unit)?) 
             CouiText(text = label, kind = CouiTextKind.Button)
         }
     } else {
+        // Material 线同样按主题取色：已授予用低饱和的色调容器，与主强调色按钮拉开层次。
+        val scheme = MaterialTheme.colorScheme
+        val colors = if (granted) {
+            ButtonDefaults.buttonColors(
+                containerColor = scheme.secondaryContainer, contentColor = scheme.onSecondaryContainer,
+                disabledContainerColor = scheme.secondaryContainer, disabledContentColor = scheme.onSecondaryContainer,
+            )
+        } else {
+            ButtonDefaults.buttonColors(
+                containerColor = scheme.primary, contentColor = scheme.onPrimary,
+            )
+        }
         Button(
             modifier = modifier,
             onClick = { action?.invoke() },
             enabled = action != null,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = color, contentColor = CouiFabDefaults.contentColor,
-                disabledContainerColor = color, disabledContentColor = CouiFabDefaults.contentColor,
-            ),
+            colors = colors,
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
         ) {
             if (icon != null) {
