@@ -15,7 +15,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
  */
 enum class UiMode(val value: String, val label: String) {
     /** COUI 外观线，持久化值 `coui`；需要 Android 14+ 才能选用。 */
-    Coui("coui", "COUI"),
+    Coui("coui", "Coui"),
     /** Material 3 Expressive 外观线，持久化值 `material`；COUI 不可用时的备用线。 */
     Material("material", "Material");
 
