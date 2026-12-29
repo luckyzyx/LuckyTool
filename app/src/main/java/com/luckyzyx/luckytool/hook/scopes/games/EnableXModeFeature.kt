@@ -2,6 +2,7 @@ package com.luckyzyx.luckytool.hook.scopes.games
 
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.extension.VariousClass
+import com.highcapable.kavaref.extension.classOf
 import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClassOrNull
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
@@ -55,7 +56,7 @@ class EnableXModeFeature(private val dexKitBridge: DexKitBridge) : YukiBaseHooke
         // 日志字符串按 DEX 原文精确匹配，保留连续空格和末尾空格。
         val callerMatcher = MethodMatcher().apply {
             paramCount(1)
-            returnType(Any::class.java)
+            returnType(classOf<Any>())
             usingEqStrings("CoolingBackClipFeature", "isConnectCool  result:")
         }
         val target = dexKitBridge.findClass {
@@ -64,7 +65,7 @@ class EnableXModeFeature(private val dexKitBridge: DexKitBridge) : YukiBaseHooke
             matcher {
                 modifiers(Modifier.PUBLIC or Modifier.FINAL)
                 paramCount(1)
-                returnType(Any::class.java)
+                returnType(classOf<Any>())
                 usingEqStrings(
                     OPLUS_TAG,
                     "isConnectCool ,type :",
