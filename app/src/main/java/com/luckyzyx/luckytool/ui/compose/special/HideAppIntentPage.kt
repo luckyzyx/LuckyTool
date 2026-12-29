@@ -37,6 +37,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import androidx.core.net.toUri
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.data.AppInfo
 import com.luckyzyx.luckytool.data.AppIntentInfo
@@ -73,9 +74,7 @@ import com.luckyzyx.luckytool.utils.LogUtils
 import com.luckyzyx.luckytool.utils.PackageUtils
 import com.luckyzyx.luckytool.utils.PrefState
 import com.luckyzyx.luckytool.utils.clearPrefs
-import com.luckyzyx.luckytool.utils.getBoolean
 import com.luckyzyx.luckytool.utils.getStringSet
-import com.luckyzyx.luckytool.utils.putBoolean
 import com.luckyzyx.luckytool.utils.safeOfNull
 import com.luckyzyx.luckytool.utils.sendPrefsValue
 import com.luckyzyx.luckytool.utils.toPrefsSafeSet
@@ -515,11 +514,18 @@ internal fun LazyItemScope.HideAppIntentContent() {
             val prefsState = remember { PrefState.of(context.applicationContext, IntentPrefs) }
             PrefGroup(state = prefsState) {
                 custom {
+                    // 开关值走 PrefState 的可观察流：写入后监听器回流刷新状态，开关当场跟随重画；
+                    // 直接读 prefs 不是 Compose 状态，点了不会触发重组，只能重进页面才看到新值
+                    val intentEnabled by prefsState.booleanFlow(
+                        HIDE_APP_INTENT_ENABLE_KEY,
+                        false,
+                    ).collectAsStateWithLifecycle()
                     PrefSwitchRow(
                         title = stringResource(R.string.custom_config_app_intent_list),
-                        checked = context.getBoolean(IntentPrefs, HIDE_APP_INTENT_ENABLE_KEY, false),
+                        checked = intentEnabled,
                         onCheckedChange = { v ->
-                            context.putBoolean(IntentPrefs, HIDE_APP_INTENT_ENABLE_KEY, v)
+                            // 先落盘（提交后由 PrefState 回流刷新开关），再通知 system 进程同步该开关
+                            prefsState.set(HIDE_APP_INTENT_ENABLE_KEY, v)
                             context.sendPrefsValue("system", HIDE_APP_INTENT_ENABLE_KEY, v)
                         },
                     )

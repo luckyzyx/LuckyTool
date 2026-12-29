@@ -124,6 +124,7 @@ Entries for versions before `1.3.5_beta` are currently only available in the
 - Fixed the special app lists reordering and jumping items to the top when toggling a switch (now re-segments only on load, pull-to-refresh, or sort changes)
 - Improved the expanded slider in the dark mode list with a proper layout and expand/collapse animation, and kept the list visible during pull-to-refresh
 - Fixed the dark mode slider stopping after one step under a custom font (the value label now has a fixed width and no longer squeezes the slider)
+- Fixed the top switches on the app intent and dark mode pages not updating until the page was reopened
 
 #### Adapted
 

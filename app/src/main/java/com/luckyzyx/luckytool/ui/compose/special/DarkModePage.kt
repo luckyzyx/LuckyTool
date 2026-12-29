@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.data.AppInfo
 import com.luckyzyx.luckytool.data.DarkModeInfo
@@ -54,9 +55,7 @@ import com.luckyzyx.luckytool.ui.compose.components.rememberVisibleAppInfos
 import com.luckyzyx.luckytool.utils.IntentUtils
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.PackageUtils
-import com.luckyzyx.luckytool.utils.getBoolean
 import com.luckyzyx.luckytool.utils.getStringSet
-import com.luckyzyx.luckytool.utils.putBoolean
 import com.luckyzyx.luckytool.utils.putStringSet
 import com.luckyzyx.luckytool.utils.safeOfNull
 import com.luckyzyx.luckytool.utils.sendPrefsKey
@@ -213,11 +212,18 @@ internal fun LazyItemScope.DarkModeContent(builder: PrefPageBuilder) {
             // 开关卡的水平内缩由 PrefGroup 按外观线统一给，与下方搜索框、列表保持同一左右边界
             PrefGroup(state = builder.state) {
                 custom {
+                    // 开关值走 PrefState 的可观察流：写入后监听器回流刷新状态，开关当场跟随重画；
+                    // 直接读 prefs 不是 Compose 状态，且本页从没触发过 PrefState 注册监听，点了不会重组
+                    val darkModeEnabled by builder.state.booleanFlow(
+                        DarkModePage.ENABLE_KEY,
+                        false,
+                    ).collectAsStateWithLifecycle()
                     PrefSwitchRow(
                         title = stringResource(R.string.enable_dark_mode_list),
-                        checked = context.getBoolean(ModulePrefs, DarkModePage.ENABLE_KEY, false),
+                        checked = darkModeEnabled,
                         onCheckedChange = { v ->
-                            context.putBoolean(ModulePrefs, DarkModePage.ENABLE_KEY, v)
+                            // 先落盘（提交后由 PrefState 回流刷新开关），再通知 system 进程同步该开关
+                            builder.state.set(DarkModePage.ENABLE_KEY, v)
                             context.sendPrefsValue("system", DarkModePage.ENABLE_KEY, v)
                         },
                     )
