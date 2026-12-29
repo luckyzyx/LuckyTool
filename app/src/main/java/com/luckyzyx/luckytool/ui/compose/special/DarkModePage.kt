@@ -7,6 +7,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -253,7 +254,8 @@ internal fun LazyItemScope.DarkModeContent(builder: PrefPageBuilder) {
  * 暗色模式应用行：本页的应用行叠加一层类型滑条。
  *
  * 图标 + 应用名 + 包名 + 只读开关这一行直接复用列表页的 [AppToggleRow]（整行点击、触感、两行截断都在那里），
- * 只在启用后于同一张卡片内追加滑条（0..4 五档）与数值。
+ * 只在启用后于同一张卡片内追加滑条（0..4 五档）与数值；COUI 线开启轨道点位，
+ * 每个档位都画出圆点并吸附，Material 线由 steps 自绘点位。
  *
  * 滑条走 [AppSlider] 分派，两条线共用一份排版；卡片载体交给样式位的 Container：
  * COUI 线的卡片底色由 [AppListRows] 分出的分段卡片提供，Container 只做纵向排布；material 线的
@@ -301,6 +303,7 @@ internal fun DarkModeAppRow(
                         state = sliderState,
                         valueRange = 0f..4f,
                         steps = 3,
+                        showTickMarks = true,
                         onValueChange = { value ->
                             sliderValue = value
                             sliderState.value = value
@@ -309,8 +312,15 @@ internal fun DarkModeAppRow(
                         onValueChangeFinished = { onTypeChange(sliderValue.toInt()) },
                     )
                     Spacer(Modifier.width(8.dp))
-                    // 拖动过程中同步显示当前档位，松手落盘后由 curType 回读覆盖
-                    PrefRowValue(sliderValue.roundToInt().toString())
+                    // 档位文字固定宽度：自定义字体的数字宽度可能不同，标签在拖动中变宽会挤动滑条，
+                    // 滑条宽度变化会被 COUI Slider 当作尺寸变更并中断当前手势
+                    Box(
+                        modifier = Modifier.width(40.dp),
+                        contentAlignment = Alignment.CenterEnd,
+                    ) {
+                        // 拖动过程中同步显示当前档位，松手落盘后由 curType 回读覆盖
+                        PrefRowValue(sliderValue.roundToInt().toString())
+                    }
                 }
             }
         }

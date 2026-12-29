@@ -82,6 +82,7 @@ Entries for versions before `1.3.5_beta` are currently only available in the
 - Update check now parses the release with a cache: only uploaded APK assets, verified by SHA-256, falling back to the cached release silently on failure
 - Update dialogs follow the COUI style, download sources are chosen from a popup menu, and the download progress is drawn on the "Update now" button
 - Raised the inline search field in the app list pages and picker from 48dp to 56dp so pages and dialogs read consistently
+- The dark mode list slider now shows COUI tick marks at every step with snapping
 
 #### Fixed
 
@@ -122,6 +123,7 @@ Entries for versions before `1.3.5_beta` are currently only available in the
 - Fixed the input dialog crashing when tapping the clear button in COUI style (the library requires a non-empty accessibility description)
 - Fixed the special app lists reordering and jumping items to the top when toggling a switch (now re-segments only on load, pull-to-refresh, or sort changes)
 - Improved the expanded slider in the dark mode list with a proper layout and expand/collapse animation, and kept the list visible during pull-to-refresh
+- Fixed the dark mode slider stopping after one step under a custom font (the value label now has a fixed width and no longer squeezes the slider)
 
 #### Adapted
 

@@ -749,7 +749,13 @@ fun AppSwitch(
     )
 }
 
-/** 滑条：外观分派，COUI 外观下把 M3 的 SliderState 映射成 COUI 的值式滑条 */
+/**
+ * 滑条：外观分派，COUI 外观下把 M3 的 SliderState 映射成 COUI 的值式滑条。
+ *
+ * [steps] 是区间内的等分点数，两条线都按它吸附到离散档位；[showTickMarks] 只作用于 COUI 线，
+ * 开启后在轨道上画出每档的点位（SectionSeekBar 的点位与吸附）；Material 线的 M3 Slider
+ * 由 state 里的 steps 自行绘制点位。
+ */
 @Composable
 fun AppSlider(
     state: SliderState,
@@ -758,6 +764,7 @@ fun AppSlider(
     enabled: Boolean = true,
     valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
     steps: Int = 0,
+    showTickMarks: Boolean = false,
     onValueChangeFinished: (() -> Unit)? = null,
 ) {
     if (!isCouiAppearance) {
@@ -779,6 +786,7 @@ fun AppSlider(
         },
         valueRange = valueRange,
         steps = steps,
+        showTickMarks = showTickMarks,
         enabled = enabled,
         onValueChangeFinished = { onValueChangeFinished?.invoke() },
     )
