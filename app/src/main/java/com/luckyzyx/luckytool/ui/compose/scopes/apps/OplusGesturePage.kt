@@ -16,6 +16,7 @@ import com.luckyzyx.luckytool.ui.compose.components.PrefRow
 import com.luckyzyx.luckytool.ui.compose.components.PrefRowInset
 import com.luckyzyx.luckytool.ui.compose.PageSpec
 import com.luckyzyx.luckytool.utils.A13
+import com.luckyzyx.luckytool.utils.A17
 import com.luckyzyx.luckytool.utils.FileUtils
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.SDK
@@ -148,6 +149,14 @@ object OplusGesturePage {
                 switch(
                     key = "remove_back_gesture_confirmation_limit",
                     title = c.getString(R.string.remove_back_gesture_confirmation_limit),
+                )
+            }
+            // 预测性返回由 SystemUI 的 Shell 控制器处理，只在 Android 17 及以上提供
+            if (SDK >= A17) {
+                switch(
+                    key = "fix_predictive_back",
+                    title = c.getString(R.string.fix_predictive_back),
+                    summary = c.getString(R.string.fix_predictive_back_summary),
                 )
             }
         }

@@ -38,9 +38,7 @@ class HookSystemUIGesture(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
         }
 
         // 预测性返回的 Shell 控制器只在系统界面主进程运行。
-        if (SDK >= A17 && processName == "com.android.systemui" &&
-            preferences(ModulePrefs).getBoolean("fix_predictive_back", false)
-        ) {
+        if (SDK >= A17 && preferences(ModulePrefs).getBoolean("fix_predictive_back", false)) {
             loadHooker(FixPredictiveBack)
         }
     }
