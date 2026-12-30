@@ -288,11 +288,10 @@ class StatusBarClock : YukiBaseHooker() {
                 val showSecondsField = firstFieldOrNull { name = "mShowSeconds"; superclass() }
                 firstMethodOrNull { name = "updateMinWidth" }?.hook {
                     before {
-                        val field = showSecondsField
-                        if (field == null) {
+                        if (showSecondsField == null) {
                             YLog.error("$TAG mShowSeconds 字段缺失，跳过秒显示注入")
                         } else {
-                            runCatching { field.copy().of(instance).set(true) }
+                            runCatching { showSecondsField.copy().of(instance).set(true) }
                                 .onFailure { YLog.error("$TAG mShowSeconds 写入失败", it) }
                         }
                     }
@@ -431,7 +430,7 @@ class StatusBarClock : YukiBaseHooker() {
     private fun getDate(context: Context, nowTime: Date): String {
         var dateFormat = ""
         if (isZh(context)) {
-            if (isYear) dateFormat += "YY年"
+            if (isYear) dateFormat += "yy年"
             if (isMonth) dateFormat += "M月"
             if (isDay) dateFormat += "d日"
             if (isWeek) dateFormat += "E"
@@ -448,7 +447,7 @@ class StatusBarClock : YukiBaseHooker() {
                 if (isYear) dateFormat += "/"
             }
             if (isYear) {
-                dateFormat += "YY"
+                dateFormat += "yy"
             }
             if (!isHideSpace && !isDoubleRow) dateFormat += " "
         }
