@@ -1669,4 +1669,6 @@
     <string name="allow_third_party_installer_summary">依系統預設選擇開啟 APK，允許記住第三方安裝程式</string>
     <string name="back_during_app_launch_goes_to_app">應用程式開啟動畫期間返回手勢留在應用程式內</string>
     <string name="back_during_app_launch_goes_to_app_summary">應用程式仍在開啟時，返回手勢在應用程式內返回上一頁，而不是回到主畫面</string>
+    <string name="fix_predictive_back">修復預測性返回</string>
+    <string name="fix_predictive_back_summary">修復部分應用程式從螢幕邊緣滑動返回時，動畫未隨手勢移動的問題。重新啟動系統介面後生效。</string>
 </resources>
