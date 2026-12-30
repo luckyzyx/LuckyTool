@@ -1732,7 +1732,7 @@
     <string name="back_during_app_launch_goes_to_app">Back gesture during app opening stays in the app</string>
     <string name="back_during_app_launch_goes_to_app_summary">While an app is still opening, swiping back goes back a page in the app instead of returning to the home screen</string>
     <string name="fix_predictive_back">Fix predictive back</string>
-    <string name="fix_predictive_back_summary">Fixes back animations that do not follow edge swipes in some apps. Restart System UI to apply changes.</string>
+    <string name="fix_predictive_back_summary">Restores predictive back animations in affected Nav3 apps on ColorOS 17. Restart System UI to apply changes.</string>
     <string name="hide_floating_window_in_recents">Hide floating windows in recent tasks</string>
     <string name="hide_floating_window_in_recents_summary">Floating-window tasks stay hidden from recent tasks while floating and reappear after returning to fullscreen. Changes take effect immediately.</string>
 </resources>
