@@ -4,27 +4,27 @@ import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.ui.compose.PageSpec
 import com.luckyzyx.luckytool.utils.A12
 import com.luckyzyx.luckytool.utils.A16
+import com.luckyzyx.luckytool.utils.A17
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.SDK
 import com.luckyzyx.luckytool.utils.arraySummaryLine
 
 /**
- * Android 系统页：system 作用域下的系统级开关（GMS 用量限制、root 状态检测、触摸、
- * 高斯模糊等级、LTPO 等）。
+ * Android 系统页：GMS 用量限制、root 状态检测、触摸、返回手势、高斯模糊等级、LTPO 等。
  * 每项都显式声明键、默认值与条件可见性（SDK = Android API 级别）。
  */
 object AndroidRelatedPage {
 
     /**
-     * 页面声明：注册键 android_related，通知目标为 system、标题与图标取自 android 包名，作用域为 system；
-     * 开启重启作用域菜单，DSL 按 Android SDK 与开关状态筛选条目。
+     * 标题与图标取自 android 包，通知目标为 system。Android 17 起预测性返回由 SystemUI 处理，
+     * 将其纳入本页作用域，便于单独重启系统界面。
      */
     val spec = PageSpec(
         pageKey = "android_related",
         prefsName = ModulePrefs,
         packName = "system",
         displayPackName = "android",
-        scopes = arrayOf("system"),
+        scopes = if (SDK >= A17) arrayOf("system", "com.android.systemui") else arrayOf("system"),
         restartEnabled = true,
     ) {
         val c = requireNotNull(context) { "PageScreen 未注入 Context" }
@@ -77,6 +77,13 @@ object AndroidRelatedPage {
                     c.getString(R.string.back_during_app_launch_goes_to_app_summary),
                     c.getString(R.string.need_restart_system),
                 ),
+            )
+        }
+        if (SDK >= A17) {
+            switch(
+                key = "fix_predictive_back",
+                title = c.getString(R.string.fix_predictive_back),
+                summary = c.getString(R.string.fix_predictive_back_summary),
             )
         }
         list(
