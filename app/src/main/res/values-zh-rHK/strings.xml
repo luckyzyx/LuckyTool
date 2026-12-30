@@ -1670,5 +1670,5 @@
     <string name="back_during_app_launch_goes_to_app">應用程式開啟動畫期間返回手勢留在應用程式內</string>
     <string name="back_during_app_launch_goes_to_app_summary">應用程式仍在開啟時，返回手勢在應用程式內返回上一頁，而不是回到主畫面</string>
     <string name="fix_predictive_back">修復預測性返回</string>
-    <string name="fix_predictive_back_summary">修復 ColorOS 17 中部分 Nav3 應用程式的預測性返回動畫失效問題。重新啟動系統介面後生效。</string>
+    <string name="fix_predictive_back_summary">修復 ColorOS 17 中使用 Navigation 3 時預測性返回動畫失效的問題。重新啟動系統介面後生效。</string>
 </resources>

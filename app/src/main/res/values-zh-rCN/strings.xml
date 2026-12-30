@@ -1547,7 +1547,7 @@
     <string name="back_during_app_launch_goes_to_app">应用打开动画期间返回手势留在应用内</string>
     <string name="back_during_app_launch_goes_to_app_summary">应用仍在打开时，返回手势在应用内返回上一页，而不是回到桌面</string>
     <string name="fix_predictive_back">修复预测性返回</string>
-    <string name="fix_predictive_back_summary">修复 ColorOS 17 中部分 Nav3 应用的预测性返回动画失效问题。重启系统界面后生效。</string>
+    <string name="fix_predictive_back_summary">修复 ColorOS 17 中使用 Navigation 3 时预测性返回动画失效的问题。重启系统界面后生效。</string>
     <string name="hide_floating_window_in_recents">在最近任务中隐藏小窗</string>
     <string name="hide_floating_window_in_recents_summary">小窗任务在悬浮期间不在最近任务中显示，恢复全屏后重新出现。切换后立即生效。</string>
 </resources>
