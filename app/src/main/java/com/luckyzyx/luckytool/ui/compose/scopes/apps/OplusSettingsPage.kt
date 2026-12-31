@@ -39,7 +39,7 @@ import com.luckyzyx.luckytool.utils.showToast
 object OplusSettingsPage {
 
     /**
-     * 页面声明：注册键 oplus_settings，宿主为 com.android.settings，作用域覆盖系统设置、安全与通知管理；
+     * 页面声明：注册键 oplus_settings，宿主为 com.android.settings，作用域覆盖系统设置、设置存储、安全与通知管理；
      * 开启重启作用域菜单，DSL 按 OS 版本、Android SDK 与系统设置项是否存在筛选条目。
      */
     val spec = PageSpec(
@@ -48,6 +48,7 @@ object OplusSettingsPage {
         packName = "com.android.settings",
         scopes = arrayOf(
             "com.android.settings",
+            "com.android.providers.settings",
             "com.oplus.safecenter",
             "com.oplus.notificationmanager"
         ),

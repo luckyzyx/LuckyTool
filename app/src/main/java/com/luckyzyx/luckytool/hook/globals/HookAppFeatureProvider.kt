@@ -130,10 +130,13 @@ class HookAppFeatureProvider(
     }
 
     /**
-     * 拦截旧版 isFeatureSupport(ContentResolver, String) -> Boolean。
-     * 旧版该方法判断游标是否有行，不经过 getStringForFeature；命中布尔特性配置时直接覆盖返回值，否则走原实现。
+     * 拦截 isFeatureSupport 的两个重载：
+     * - isFeatureSupport(ContentResolver, String) -> Boolean，key 在第二个参数；
+     * - isFeatureSupport(ContentResolver, FeatureID, String) -> Boolean，key 在第三个参数。
+     * 这两个方法只判断游标是否有行、不经过 getStringForFeature；命中布尔特性配置时直接覆盖返回值，否则走原实现。
      */
     private fun ClassDataList.hookLegacyIsFeatureSupport() {
+        //旧版两参重载：key 直接作为第二个参数
         findMethod {
             matcher {
                 paramTypes(classOf<ContentResolver>(), classOf<String>())
@@ -148,6 +151,26 @@ class HookAppFeatureProvider(
                     returnType = Boolean::class
                 }.intercept {
                     val key = arg(1) as? String
+                    val value = if (key.isNullOrBlank()) null else features[key]
+                    value as? Boolean ?: proceed()
+                }
+            }
+        }
+        //新版三参重载：参数多一个 FeatureID 枚举，key 在第三个参数
+        findMethod {
+            matcher {
+                paramTypes(classOf<ContentResolver>(), null, classOf<String>())
+                returnType(classOf<Boolean>())
+            }
+        }.distinctBy { it.className to it.methodName }.forEach { data ->
+            val methodName = data.methodName
+            data.className.toClass().resolve().apply {
+                firstMethod {
+                    name = methodName
+                    parameters(ContentResolver::class, VagueType, String::class)
+                    returnType = Boolean::class
+                }.intercept {
+                    val key = arg(2) as? String
                     val value = if (key.isNullOrBlank()) null else features[key]
                     value as? Boolean ?: proceed()
                 }

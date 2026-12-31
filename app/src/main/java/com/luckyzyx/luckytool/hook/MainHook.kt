@@ -59,6 +59,7 @@ import com.luckyzyx.luckytool.hook.hookers.HookSafeCenter
 import com.luckyzyx.luckytool.hook.hookers.HookScreenshot
 import com.luckyzyx.luckytool.hook.hookers.HookSecuritypPermission
 import com.luckyzyx.luckytool.hook.hookers.HookSettings
+import com.luckyzyx.luckytool.hook.hookers.HookSettingsProviders
 import com.luckyzyx.luckytool.hook.hookers.HookSmartSidebar
 import com.luckyzyx.luckytool.hook.hookers.HookSoundRecorder
 import com.luckyzyx.luckytool.hook.hookers.HookSpeechAssist
@@ -91,6 +92,7 @@ import java.io.File
         "com.android.systemui",
         "com.oplus.battery",
         "com.android.settings",
+        "com.android.providers.settings",
         "com.android.packageinstaller",
         "com.android.launcher",
         "com.oppo.launcher",
@@ -259,6 +261,9 @@ class MainHook : YukiHookXposedModule {
 
         //设置
         loadApp("com.android.settings", HookSettings)
+
+        //设置存储
+        loadApp("com.android.providers.settings", HookSettingsProviders)
 
         //相机
         loadApp("com.oplus.camera", HookCamera)

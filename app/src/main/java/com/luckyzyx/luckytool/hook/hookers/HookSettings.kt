@@ -36,6 +36,7 @@ import com.luckyzyx.luckytool.hook.scopes.settings.RemoveDeviceNameChangeLimit
 import com.luckyzyx.luckytool.hook.scopes.settings.RemoveDpiRestartRecovery
 import com.luckyzyx.luckytool.hook.scopes.settings.RemoveSettingsBottomLaboratory
 import com.luckyzyx.luckytool.hook.scopes.settings.RemoveTopAccountDisplay
+import com.luckyzyx.luckytool.hook.scopes.settings.ShowNeverTimeout
 import com.luckyzyx.luckytool.utils.A13
 import com.luckyzyx.luckytool.utils.A14
 import com.luckyzyx.luckytool.utils.DexkitUtils
@@ -55,6 +56,11 @@ object HookSettings : YukiBaseHooker() {
     override fun onHook() {
         loadHooker(HookGlobalFeatureConfig)
         loadHooker(HookGlobalSystemProperties)
+
+        //强制显示息屏永不息屏选项（A13 起由 App 特性与 86400000 取值控制）
+        if (SDK >= A13 && preferences(ModulePrefs).getBoolean("enable_show_never_timeout", false)) {
+            loadHooker(ShowNeverTimeout)
+        }
 
         // 后续多个设置项按系统版本号决定是否装载
         val osCode = getOSVersionCode
