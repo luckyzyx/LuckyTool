@@ -44,6 +44,11 @@ object CorePatchPage {
                 summary = c.getString(R.string.bypass_downgrade_summary),
             )
             switch(
+                key = "bypass_min_sdk",
+                title = c.getString(R.string.bypass_min_sdk),
+                summary = c.getString(R.string.bypass_min_sdk_summary),
+            )
+            switch(
                 key = "bypass_verification",
                 title = c.getString(R.string.bypass_verification),
                 summary = c.getString(R.string.bypass_verification_summary),
@@ -111,6 +116,16 @@ object CorePatchPage {
                 key = "disable_verification_agent",
                 title = c.getString(R.string.disable_verification_agent),
                 summary = c.getString(R.string.disable_verification_agent_summary),
+            )
+            switch(
+                key = "disable_developer_verification",
+                title = c.getString(R.string.disable_developer_verification),
+                summary = c.getString(R.string.disable_developer_verification_summary),
+            )
+            switch(
+                key = "disable_hyperos_adb_install_restrictions",
+                title = c.getString(R.string.disable_hyperos_adb_install_restrictions),
+                summary = c.getString(R.string.disable_hyperos_adb_install_restrictions_summary),
             )
             switch(
                 key = "bypass_block",

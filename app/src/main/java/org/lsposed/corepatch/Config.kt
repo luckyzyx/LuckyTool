@@ -14,6 +14,9 @@ object Config {
     /** 跳过安装时的版本降级检查（允许安装版本号低于已安装版本的包）。 */
     const val BYPASS_DOWNGRADE = "downgrade"
 
+    /** 跳过安装包 minSdkVersion 高于当前系统版本的检查。 */
+    const val BYPASS_MIN_SDK = "bypass_min_sdk"
+
     /** 跳过 APK 签名与完整性校验。 */
     const val BYPASS_VERIFICATION = "bypass_verification"
 
@@ -38,18 +41,27 @@ object Config {
     /** 关闭安装/播放广告等场景下的验证代理。 */
     const val DISABLE_VERIFICATION_AGENT = "disable_verification_agent"
 
+    /** 跳过安装时的 Android 开发者身份验证。 */
+    const val DISABLE_DEVELOPER_VERIFICATION = "disable_developer_verification"
+
+    /** 跳过 HyperOS 对通过 ADB 安装应用的检查。 */
+    const val DISABLE_HYPEROS_ADB_INSTALL_RESTRICTIONS = "disable_hyperos_adb_install_restrictions"
+
     /** 跳过 Nothing 系统组件对安装和启动应用的拦截。 */
     const val BYPASS_BLOCK = "bypass_block"
 
-    /** 启动时由 [printAllConfig] 打印的配置键列表；只覆盖常用开关，新增的两个开关不在其中。 */
+    /** 启动时由 [printAllConfig] 打印的配置键列表；只覆盖常用开关，精确签名匹配与验证代理两项开关不在其中。 */
     private val allConfig = arrayOf(
         BYPASS_DOWNGRADE,
+        BYPASS_MIN_SDK,
         BYPASS_VERIFICATION,
         BYPASS_RESOURCE_ARSC_RESTRICTIONS,
         BYPASS_DIGEST,
         USE_PREVIOUS_SIGNATURES,
         ALLOW_HIDDEN_APIS_FOR_SYSTEM_APPS,
         BYPASS_SHARED_USER,
+        DISABLE_DEVELOPER_VERIFICATION,
+        DISABLE_HYPEROS_ADB_INSTALL_RESTRICTIONS,
         BYPASS_BLOCK
     )
 
@@ -78,6 +90,11 @@ object Config {
     /** 是否开启跳过版本降级检查。 */
     fun isBypassDowngradeEnabled(): Boolean {
         return getBoolean(BYPASS_DOWNGRADE)
+    }
+
+    /** 是否开启跳过最低 SDK 版本检查。 */
+    fun isBypassMinSdkEnabled(): Boolean {
+        return getBoolean(BYPASS_MIN_SDK)
     }
 
     /** 是否开启跳过签名与完整性校验。 */
@@ -118,6 +135,16 @@ object Config {
     /** 是否开启关闭验证代理。 */
     fun isDisableVerificationAgentEnabled(): Boolean {
         return getBoolean(DISABLE_VERIFICATION_AGENT)
+    }
+
+    /** 是否开启跳过 Android 开发者身份验证。 */
+    fun isDisableDeveloperVerificationEnabled(): Boolean {
+        return getBoolean(DISABLE_DEVELOPER_VERIFICATION)
+    }
+
+    /** 是否开启跳过 HyperOS 的 ADB 安装限制。 */
+    fun isDisableHyperOsAdbInstallRestrictionsEnabled(): Boolean {
+        return getBoolean(DISABLE_HYPEROS_ADB_INSTALL_RESTRICTIONS)
     }
 
     /** 是否开启跳过 Nothing 系统组件的安装/启动拦截。 */
