@@ -4,7 +4,9 @@ import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.extension.VariousClass
 import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
+import com.highcapable.yukihookapi.extension.kavaref.toClassOrNull
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
+import com.highcapable.yukihookapi.hook.log.YLog
 import com.luckyzyx.luckytool.utils.ModulePrefs
 import com.luckyzyx.luckytool.utils.getOSVersionCode
 
@@ -60,13 +62,27 @@ object RemoveStatusBarBottomNetworkWarn : YukiBaseHooker() {
 
             //Source OplusQSSecurityViewInteractor
             //弹窗唯一入口：底部文案点击与开机广播都会走它，拦下后不再构建设备监控对话框
-            "com.oplus.systemui.qs.policy.OplusQSSecurityViewInteractor".toClass().resolve().apply {
-                firstMethod { name = "showSecurityDialog" }.intercept { if (removeMode == "1" || removeMode == "2") null else proceed() }
+            val interactorClass = "com.oplus.systemui.qs.policy.OplusQSSecurityViewInteractor".toClassOrNull()
+            if (interactorClass == null) {
+                YLog.debug("RemoveStatusBarBottomNetworkWarnC17: OplusQSSecurityViewInteractor not found, skip")
+            } else {
+                interactorClass.resolve().apply {
+                    firstMethodOrNull { name = "showSecurityDialog" }?.intercept {
+                        if (removeMode == "1" || removeMode == "2") null else proceed()
+                    }
+                }
             }
             //Source OplusQSBottomViewController
             //底部文案的可见性只由这个收集器写入，拦下后 qs_footer_security 一直是布局里的 GONE
-            "com.oplus.systemui.qs.OplusQSBottomViewController".toClass().resolve().apply {
-                firstMethod { name = "collectSecurityVisible" }.intercept { if (removeMode == "2") null else proceed() }
+            val bottomControllerClass = "com.oplus.systemui.qs.OplusQSBottomViewController".toClassOrNull()
+            if (bottomControllerClass == null) {
+                YLog.debug("RemoveStatusBarBottomNetworkWarnC17: OplusQSBottomViewController not found, skip")
+            } else {
+                bottomControllerClass.resolve().apply {
+                    firstMethodOrNull { name = "collectSecurityVisible" }?.intercept {
+                        if (removeMode == "2") null else proceed()
+                    }
+                }
             }
         }
     }
