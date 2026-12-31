@@ -3,6 +3,7 @@ package com.luckyzyx.luckytool.hook.scopes.launcher
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.hookAll
+import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.extension.kavaref.toClassOrNull
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
@@ -49,6 +50,8 @@ object HookDeviceProfileOption : YukiBaseHooker() {
                         if (enableDrawer) {
                             firstFieldOrNull { name = "numAllAppsColumns" }?.of(instance)?.set(drawerColumn)
                                 ?: YLog.debug("HookDeviceProfileOption -> 未找到 numAllAppsColumns，跳过")
+                            // C17 起回落路径会按场景读取数据库抽屉列数，与普通列数一并覆盖；旧版没有该字段
+                            firstFieldOrNull { name = "numDatabaseAllAppsColumns" }?.of(instance)?.set(drawerColumn)
                         }
                     }.onFailure { YLog.debug("HookDeviceProfileOption -> initGrid 覆盖行列失败", it) }
                 }
@@ -74,6 +77,8 @@ object HookDeviceProfileOption : YukiBaseHooker() {
                         if (enableDrawer) {
                             firstFieldOrNull { name = "numAllAppsColumns" }?.of(instance)?.set(drawerColumn)
                                 ?: YLog.debug("HookDeviceProfileOption -> 未找到 numAllAppsColumns，跳过")
+                            // C17 起回落路径会按场景读取数据库抽屉列数，与普通列数一并覆盖；旧版没有该字段
+                            firstFieldOrNull { name = "numDatabaseAllAppsColumns" }?.of(instance)?.set(drawerColumn)
                         }
                     }.onFailure { YLog.debug("HookDeviceProfileOption -> GridOption 覆盖行列失败", it) }
                 }
@@ -107,6 +112,9 @@ object HookDeviceProfileOption : YukiBaseHooker() {
                             firstFieldOrNull { name = "numAllAppsColumns"; superclass() }?.of(instance)
                                 ?.set(drawerColumn)
                                 ?: YLog.debug("HookDeviceProfileOption -> 未找到 numAllAppsColumns，跳过")
+                            // C17 起回落路径会按场景读取数据库抽屉列数，与普通列数一并覆盖；旧版没有该字段
+                            firstFieldOrNull { name = "numDatabaseAllAppsColumns"; superclass() }
+                                ?.of(instance)?.set(drawerColumn)
                         }
                     }.onFailure { YLog.debug("HookDeviceProfileOption -> Oplus 网格覆盖行列失败", it) }
                 }
@@ -164,6 +172,44 @@ object HookDeviceProfileOption : YukiBaseHooker() {
                         .onFailure { YLog.debug("HookDeviceProfileOption -> 覆盖抽屉列数失败", it) }
                 }
             }
+        }
+
+        //Source DeviceProfile.mAllAppsParam
+        // C17 起抽屉列数由 AllAppsParam 按 ActivityContext 计算，手机分支每次读取偏好，原有字段覆盖只影响回落路径
+        if (enableDrawer && osCode >= 40) hookDrawerColumnsByAllAppsParam(drawerColumn)
+    }
+
+    /**
+     * 拦截 C17 的抽屉列数读取：抽屉列数由 `DeviceProfile.mAllAppsParam` 指向的 AllAppsParam
+     * 实现类按 `ActivityContext` 计算，手机分支会在每次调用时读取 `drawer_layout_columns` 偏好，
+     * 只改 `InvariantDeviceProfile` 的字段不会生效。这里从 `mAllAppsParam` 字段取得实现类，
+     * 定位参数为 `ActivityContext`、返回 `Int` 的列数方法并直接返回模块设置的列数；
+     * 任务栏抽屉使用独立的列数字段，仍走原实现。定位失败只记日志，保留原有字段覆盖。
+     * @param drawerColumn 模块设置的抽屉列数
+     */
+    private fun hookDrawerColumnsByAllAppsParam(drawerColumn: Int) {
+        runCatching {
+            val paramType = "com.android.launcher3.DeviceProfile".toClass().resolve()
+                .firstFieldOrNull { name = "mAllAppsParam" }?.self?.type
+                ?: run {
+                    YLog.debug("HookDeviceProfileOption -> 未找到 mAllAppsParam 字段，跳过抽屉列数拦截")
+                    return
+                }
+            val activityContextType = "com.android.launcher3.views.ActivityContext".toClass()
+            val columnMethod = paramType.resolve().firstMethodOrNull {
+                parameters(activityContextType)
+                returnType = Int::class
+            } ?: run {
+                YLog.debug("HookDeviceProfileOption -> 未找到 AllAppsParam 列数方法，跳过抽屉列数拦截")
+                return
+            }
+            // 任务栏抽屉沿用宿主自己的任务栏列数，其余场景（手机、副屏）都返回模块设置的抽屉列数
+            val taskbarContextType = "com.android.launcher3.taskbar.BaseTaskbarContext".toClass()
+            columnMethod.intercept {
+                if (taskbarContextType.isInstance(firstArg())) proceed() else drawerColumn
+            }
+        }.onFailure {
+            YLog.debug("HookDeviceProfileOption -> 拦截抽屉列数方法失败", it)
         }
     }
 }
