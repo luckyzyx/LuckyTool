@@ -21,9 +21,13 @@ object DisableAudioFocus : YukiBaseHooker() {
             firstMethod {
                 name = "requestAudioFocus"
                 returnType = Int::class
+                //AudioAttributes 所在参数下标本不确定（ColorOS 17 起首参变为调用方 uid），按参数类型定位目标重载
+                parameters { it.contains(AudioAttributes::class.java) }
             }.hook {
                 before {
-                    val audioAttributes = firstArg().get<AudioAttributes>() ?: return@before
+                    //按参数类型取 AudioAttributes，不假定下标本，避免把首参的 uid 误当成 AudioAttributes
+                    val audioAttributes = args.firstOrNull { it is AudioAttributes } as? AudioAttributes
+                        ?: return@before
                     //仅对语音通信用途之外的请求直接授予焦点，语音通信仍走原实现
                     if (audioAttributes.usage != AudioAttributes.USAGE_VOICE_COMMUNICATION) {
                         result = AudioManager.AUDIOFOCUS_REQUEST_GRANTED
