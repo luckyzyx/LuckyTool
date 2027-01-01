@@ -54,7 +54,9 @@ class HookAppBadge(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
                 val flagsField = firstField { name = "flags" }
                 val userField = firstField { name = "mUserHandle" }
                 val badgeInfoField = firstField { name = "badgeInfo" }
-                firstMethod { name = "applyFlags"; parameterCount = 3 }.hook {
+                // applyFlags 有 3 参与 4 参（16.6.11 的签名多了一个未使用的 Path）两种签名，
+                // 两种签名里第 3 个参数都是 creationFlags，故按参数个数兼容两者，回调内 arg(2) 不变
+                firstMethod { name = "applyFlags"; parameterCount { it == 3 || it == 4 } }.hook {
                     before {
                         // 回调内任一判断/调用失败都按未命中处理，保持宿主原 flags 与参数
                         runCatching {
