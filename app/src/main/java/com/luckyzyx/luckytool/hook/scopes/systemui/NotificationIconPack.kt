@@ -83,13 +83,14 @@ object NotificationIconPack : YukiBaseHooker() {
      * 由调用方回退到宿主原实现。
      */
     private fun themedIcon(provider: Any): Any? {
+        //asResolver() 已在配置里绑定当前实例，取出的 resolver 不能再调 of()，否则会抛 Instance already set
         val context = provider.asResolver().firstFieldOrNull { type = contextClass }
-            ?.of(provider)?.get<Context>() ?: run {
+            ?.get<Context>() ?: run {
             YLog.error("NotificationIconPack: Context 字段缺失，回退宿主图标")
             return null
         }
         val sbn = provider.asResolver().firstFieldOrNull { type = sbnClass }
-            ?.of(provider)?.get<Any>() ?: run {
+            ?.get<Any>() ?: run {
             YLog.error("NotificationIconPack: StatusBarNotification 字段缺失，回退宿主图标")
             return null
         }
