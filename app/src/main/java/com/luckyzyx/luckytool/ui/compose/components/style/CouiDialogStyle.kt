@@ -1,6 +1,5 @@
 package com.luckyzyx.luckytool.ui.compose.components.style
 
-import android.view.WindowManager
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -8,16 +7,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogWindowProvider
 import com.itos.coui.button.CouiButtonDefaults
 import com.itos.coui.dialog.CouiDialogAction
 import com.itos.coui.dialog.CouiDialogActionStyle
@@ -227,6 +223,11 @@ private fun secondaryAction(text: String, onClick: () -> Unit, enabled: Boolean 
  *
  * 编辑态存在 [rememberSyncedTextFieldState] 给出的 TextFieldState 里（光标与撤销栈都在其中），
  * 只用 [onValueChange] 把纯文本交回调用方；只有外部值变化时才回写输入层，输入过程中的重组不会挪走光标。
+ *
+ * 焦点与输入法：打开时由输入框的 autoFocus 等窗口获焦后请求焦点并拉起键盘，键盘避让沿用弹窗窗口的默认策略，
+ * 与其余 COUI 弹窗一致。不要从正文副作用里改写窗口的 softInputMode：窗口属性由 COUI 弹窗与 Compose Dialog 管，
+ * 正文每次重组再写一遍会让窗口随输入法反复收缩/恢复，正文滚动区跟着重新把输入框滚进来又夹回顶部，表现为对话框持续抽搐。
+ * 退场（visible = false）时收起键盘并清除焦点，避免键盘留在退场动画上。
  */
 @Composable
 private fun MultilineInputDialog(
@@ -260,17 +261,8 @@ private fun MultilineInputDialog(
         // 与库的输入弹窗一致从底部弹出，换行输入时视线不用上下跳
         placement = CouiDialogPlacement.Bottom,
         content = {
-            // 在子窗口中取 View 和焦点管理器，避免改到宿主的软键盘策略。
-            val view = LocalView.current
             val focus = LocalFocusManager.current
             val keyboard = LocalSoftwareKeyboardController.current
-            SideEffect {
-                (view.parent as? DialogWindowProvider)?.window?.setSoftInputMode(
-                    WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
-                        if (visible) WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
-                        else WindowManager.LayoutParams.SOFT_INPUT_STATE_UNCHANGED,
-                )
-            }
             LaunchedEffect(visible) {
                 if (!visible) {
                     keyboard?.hide()

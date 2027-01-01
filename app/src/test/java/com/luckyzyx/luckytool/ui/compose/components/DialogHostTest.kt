@@ -1,6 +1,9 @@
 package com.luckyzyx.luckytool.ui.compose.components
 
 import android.app.Application
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
 import android.view.inspector.WindowInspector
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -10,6 +13,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.window.DialogWindowProvider
 import com.itos.coui.diagnostic.CouiRenderDiagnostics
 import com.luckyzyx.luckytool.R
 import com.luckyzyx.luckytool.data.MemcConfigPackage
@@ -112,6 +116,44 @@ class DialogHostTest {
             }
             assertEquals(listOf(value), changes)
         }
+    }
+
+    @Test
+    fun `multiline input dialog leaves the window soft input policy to the dialog window`() {
+        ComposeGestureHost().use { ui ->
+            val prefs = PrefState.of(ui.activity, "dialog-multiline-ime")
+            ui.setContent {
+                CompositionLocalProvider(LocalUiMode provides UiMode.Coui) {
+                    AppTheme(AppSettings(couiContourGlow = false), UiMode.Coui) {
+                        PageScreen(state = prefs) {
+                            editText(
+                                key = "field",
+                                title = "编辑",
+                                default = "HH:mm:ss",
+                                // 与自定义时钟格式同形：长说明 + 多行输入，输入框位于正文滚动区底部
+                                dialogMessage = (1..20).joinToString("\n") { "第 $it 行说明" },
+                                maxLines = 3,
+                            )
+                        }
+                    }
+                }
+            }
+            val initial = WindowInspector.getGlobalWindowViews().toSet()
+            ui.clickText("编辑")
+            ui.advance(600)
+            val dialogRoot = (WindowInspector.getGlobalWindowViews() - initial).single()
+            val window = requireNotNull(findDialogWindow(dialogRoot)) { "未找到弹窗所属的 Window" }
+            // 正文副作用不得写窗口软键盘策略：强制 ALWAYS_VISIBLE/ADJUST_RESIZE 会让窗口随输入法反复收缩，
+            // 正文滚动区跟着把输入框滚进来又夹回顶部，表现为点击输入框后对话框持续抽搐
+            assertEquals(0, window.attributes.softInputMode and WindowManager.LayoutParams.SOFT_INPUT_MASK_STATE)
+        }
+    }
+
+    /** 在弹窗视图树里找到实现 [DialogWindowProvider] 的 Compose 对话框根布局并取出其窗口。 */
+    private fun findDialogWindow(view: View): android.view.Window? = when {
+        view is DialogWindowProvider -> view.window
+        view is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { findDialogWindow(view.getChildAt(it)) }
+        else -> null
     }
 
     @Test
