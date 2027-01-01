@@ -14,22 +14,22 @@ import com.luckyzyx.luckytool.utils.getOSVersionCode
  * "0" 不处理，全部放行原实现；
  * "1" 拦下网络警告弹窗与底部文案点击；
  * "2" 在 "1" 的基础上再隐藏底部文案本身。
- * OS37 及以上走 OplusQSSecurityViewInteractor / OplusQSBottomViewController，
- * OS34~36 走 OplusQSSecurityController，更低版本走 OplusQSSecurityText。
+ * OS40 及以上走 OplusQSSecurityViewInteractor / OplusQSBottomViewController，
+ * OS34~39 走 OplusQSSecurityController，更低版本走 OplusQSSecurityText。
  */
 object RemoveStatusBarBottomNetworkWarn : YukiBaseHooker() {
     /** 按系统版本加载对应的网络警告处理 hooker。 */
     override fun onHook() {
         val osCode = getOSVersionCode
         when {
-            osCode >= 37 -> loadHooker(StatusBarBottomNetworkWarnC17)
+            osCode >= 40 -> loadHooker(StatusBarBottomNetworkWarnC17)
             osCode >= 34 -> loadHooker(StatusBarBottomNetworkWarn)
             else -> loadHooker(StatusBarBottomNetworkWarnOld)
         }
     }
 
     /**
-     * OS34~36：拦截 OplusQSSecurityController 的网络警告弹窗与刷新处理。
+     * OS34~39：拦截 OplusQSSecurityController 的网络警告弹窗与刷新处理。
      * showDeviceMonitoringDialog 在模式 1/2 返回 null 跳过；handleRefreshState 仅在模式 2 跳过。
      */
     object StatusBarBottomNetworkWarn : YukiBaseHooker() {
@@ -42,13 +42,14 @@ object RemoveStatusBarBottomNetworkWarn : YukiBaseHooker() {
             //Source OplusQSSecurityController
             "com.oplus.systemui.qs.policy.OplusQSSecurityController".toClass().resolve().apply {
                 firstMethod { name = "showDeviceMonitoringDialog" }.intercept { if (removeMode == "1" || removeMode == "2") null else proceed() }
-                firstMethod { name = "handleRefreshState" }.intercept { if (removeMode == "2") null else proceed() }
+                // 新版宿主把刷新逻辑合成为 access$handleRefreshState，按包含匹配同时覆盖原名与合成名
+                firstMethod { name { it.contains("handleRefreshState") } }.intercept { if (removeMode == "2") null else proceed() }
             }
         }
     }
 
     /**
-     * OS37 及以上：通过新的交互器与底部控制器隐藏网络警告。
+     * OS40 及以上：通过新的交互器与底部控制器隐藏网络警告。
      * C17 中 showSecurityDialog 是弹窗唯一入口（底部文案点击与开机广播都会走到）；
      * collectSecurityVisible 只负责写入底部文案可见性，置空后视图保持布局默认的 GONE。
      */
