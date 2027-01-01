@@ -438,7 +438,8 @@ object ShowMediaCardInNotificationPanel : YukiBaseHooker() {
                 usingStrings("isNotificationCard")
             }
         }.apply {
-            checkDataList("$TAG configParser class")
+            //同一字符串会被多个类引用，后续 findMethod 会收窄到唯一解析方法，这里按多结果预期记录
+            checkDataList("$TAG configParser class", onlyOne = false)
         }.findMethod {
             matcher {
                 paramTypes(classOf<Bundle>())
