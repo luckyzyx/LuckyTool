@@ -3,6 +3,7 @@ package com.luckyzyx.luckytool.hook.scopes.filemanager
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.kavaref.extension.classOf
 import com.highcapable.yukihookapi.extension.kavaref.hook
+import com.highcapable.yukihookapi.extension.kavaref.hookAll
 import com.highcapable.yukihookapi.extension.kavaref.intercept
 import com.highcapable.yukihookapi.extension.kavaref.toClass
 import com.highcapable.yukihookapi.hook.entity.YukiBaseHooker
@@ -36,7 +37,8 @@ class RemoveWordLimitForSavingFiles(val dexKitBridge: DexKitBridge) : YukiBaseHo
     /**
      * PickerInputView 输入控件的字数上限改写。
      * 高版本上限字段是 byte（上限 127），旧版本是 int；定位到哪一种就改写哪一种，
-     * 在控件构造完成后写入更大的上限值。
+     * 在控件构造完成后写入更大的上限值，并同步内层 COUIInputView 的上限，
+     * 否则内层仍按 50 字截断默认文件名。
      * @param dexKitBridge 宿主 APK 的 DexKit 桥，仅在 [onHook] 内有效
      */
     class WordLimitForSavingFiles(val dexKitBridge: DexKitBridge) : YukiBaseHooker() {
@@ -81,6 +83,8 @@ class RemoveWordLimitForSavingFiles(val dexKitBridge: DexKitBridge) : YukiBaseHo
                         }
                     }
                 }
+                //外层放到 byte 上限 127，内层同步到同一值
+                hookInnerInputView(Byte.MAX_VALUE.toInt())
                 return
             }
 
@@ -112,6 +116,72 @@ class RemoveWordLimitForSavingFiles(val dexKitBridge: DexKitBridge) : YukiBaseHo
                         }
                         runCatching { field.of(instance).set(9999) }
                             .onFailure { YLog.error("RemoveWordLimitForSavingFiles -> set int limit failed", it) }
+                    }
+                }
+            }
+            //外层放到 9999，内层同步到同一值
+            hookInnerInputView(9999)
+        }
+
+        /**
+         * 同步内层 COUIInputView 的字数上限。
+         * 只改 PickerInputView 外层字段时，内层控件仍保留 50 的上限，
+         * 其文本监听会把默认文件名截断回 50 字；这里把内层 50 的上限同步为外层已放宽的值，
+         * 其余显式上限不动。定位不到内层控件时不安装，保留原有行为。
+         * @param raisedLimit 外层已放宽到的上限（byte 路径 127，int 路径 9999）
+         */
+        private fun hookInnerInputView(raisedLimit: Int) {
+            //Source COUIInputView（类名可能被混淆，按类内字符串与 setMaxCount 方法定位）
+            val innerClasses = dexKitBridge.findClass {
+                matcher {
+                    usingStrings("COUIInputView")
+                    methods {
+                        add {
+                            name("setMaxCount")
+                            paramCount(1)
+                            paramTypes(classOf<Int>())
+                        }
+                    }
+                }
+            }.checkDataList("COUIInputView", onlyOne = false)
+
+            if (innerClasses.isEmpty()) {
+                YLog.error("RemoveWordLimitForSavingFiles -> COUIInputView not found, keep original limit")
+                return
+            }
+
+            innerClasses.forEach { classData ->
+                classData.name.toClass().resolve().apply {
+                    //宿主在构造后调用 setMaxCount(50) 时同步放宽
+                    firstMethodOrNull {
+                        name = "setMaxCount"
+                        parameters(Int::class)
+                    }?.hook {
+                        before {
+                            if (firstArg().get<Int>() == 50) firstArg().set(raisedLimit)
+                        }
+                    } ?: YLog.debug(
+                        "RemoveWordLimitForSavingFiles -> ${classData.name}.setMaxCount not found"
+                    )
+
+                    //上限也可能由布局属性在构造时写入（不走 setMaxCount），构造后按当前值同步一次
+                    constructor { }.hookAll {
+                        after {
+                            runCatching {
+                                val clazz = instance.javaClass
+                                val current =
+                                    clazz.getMethod("getMaxCount").invoke(instance) as? Int
+                                if (current == 50) {
+                                    clazz.getMethod(
+                                        "setMaxCount", Int::class.javaPrimitiveType
+                                    ).invoke(instance, raisedLimit)
+                                }
+                            }.onFailure {
+                                YLog.debug(
+                                    "RemoveWordLimitForSavingFiles -> sync inner maxCount failed: $it"
+                                )
+                            }
+                        }
                     }
                 }
             }
