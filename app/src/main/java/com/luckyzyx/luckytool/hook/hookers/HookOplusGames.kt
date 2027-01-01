@@ -79,6 +79,10 @@ object HookOplusGames : YukiBaseHooker() {
             //自定义媒体播放器支持
             // 与模块开关无关，始终装载
             loadHooker(CustomMediaPlayerSupport(dexKitBridge))
+            //移除游戏助手温度检测
+            if (preferences(ModulePrefs).getBoolean("remove_game_assistant_temperature_detection", false)) {
+                loadHooker(RemoveGameAssistantTemperatureDetection(dexKitBridge))
+            }
         }
 
         //启用开发者选项
@@ -88,10 +92,6 @@ object HookOplusGames : YukiBaseHooker() {
         //移除部分VIP限制
         if (preferences(ModulePrefs).getBoolean("remove_some_vip_limit", false)) {
             loadHooker(RemoveSomeVipLimit)
-        }
-        //移除游戏助手温度检测
-        if (preferences(ModulePrefs).getBoolean("remove_game_assistant_temperature_detection", false)) {
-            loadHooker(RemoveGameAssistantTemperatureDetection)
         }
         //自定义弹幕通知白名单
         loadHooker(CustomBarrageNotificationWhitelist)
