@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.media.MediaScannerConnection
 import android.os.Environment
+import android.os.SystemClock
 import androidx.core.content.FileProvider
 import com.luckyzyx.luckytool.BuildConfig
 import kotlinx.coroutines.Dispatchers
@@ -448,22 +449,22 @@ object LauncherBackupTransfer {
     /** 下发次数上限：桌面进程重启后要等它起来，5s × 6 = 30s 总窗口 */
     const val DISPATCH_ATTEMPTS = 6
 
-    /** 单次下发内轮询文件长度的间隔 */
-    private const val POLL_INTERVAL_MS = 250L
+    /** 单次下发内轮询文件长度的间隔（收紧轮询间隔，缩短写完到界面响应之间的等待） */
+    private const val POLL_INTERVAL_MS = 100L
 
-    /** 连续两次长度相同才算写完（zip 尾部与中央目录比头部晚落盘） */
-    private const val STABLE_ROUNDS = 2
+    /** 文件长度保持不变达到该时长才算写完（zip 尾部与中央目录比头部晚落盘，写盘中途的停顿不能当成完成） */
+    private const val STABLE_WINDOW_MS = 250L
 
     /** FileProvider 授权名后缀，完整 authority 为 applicationId 加该后缀 */
     private const val PROVIDER_SUFFIX = ".FileProvider"
 
-    /** 串行化备份/恢复入口，避免两次任务同时改同一批文件与指令 */
+    /** 串行化备份、恢复、导入与删除入口，避免多个任务同时改同一批文件与指令 */
     private val mutex = Mutex()
 
     /** 运行中状态的后端可变流，仅在本对象内部更新 */
     private val _busy = MutableStateFlow(false)
 
-    /** 是否有备份/恢复正在跑（界面据此禁用按钮） */
+    /** 是否有备份、恢复、导入或删除任务在跑（界面据此禁用按钮） */
     val busy: StateFlow<Boolean> = _busy
 
     /** 下发进度的后端可变流，任务开始时写入、结束时清空 */
@@ -612,8 +613,22 @@ object LauncherBackupTransfer {
         }
     }
 
-    /** 导入：把用户从文件选择器挑中的内容复制进备份目录，之后按普通本地备份处理 */
-    suspend fun importFile(context: Context, source: Uri): LauncherTaskResult = withContext(Dispatchers.IO) {
+    /**
+     * 导入：把用户从文件选择器挑中的内容复制进备份目录，之后按普通本地备份处理。
+     * 与备份/恢复共用互斥锁与忙碌态：导入期间界面其它入口保持禁用，也不会和进行中的任务抢文件。
+     */
+    suspend fun importFile(context: Context, source: Uri): LauncherTaskResult = mutex.withLock {
+        _busy.value = true
+        try {
+            withContext(Dispatchers.IO) { importLocked(context, source) }
+        } finally {
+            _busy.value = false
+            _busyHint.value = null
+        }
+    }
+
+    /** 导入的落盘与校验主体：复制到备份目录后立刻校验容器，选错文件不留下冒充快照的残文件。 */
+    private fun importLocked(context: Context, source: Uri): LauncherTaskResult =
         runCatching {
             val dir = backupDir()
             if (!dir.isDirectory && !dir.mkdirs()) {
@@ -640,14 +655,24 @@ object LauncherBackupTransfer {
         }.getOrElse { throwable ->
             LauncherTaskResult.Failure(LauncherTaskError.IO_ERROR, throwable.message ?: throwable.javaClass.simpleName)
         }
-    }
 
     /**
-     * 删除一份本地快照：不经过桌面进程，直接删文件（与 evict、导入失败时同样用 File.delete；
-     * 备份目录里 hook 写的自动快照在本 app 的 MANAGE_EXTERNAL_STORAGE 下同样可删）。
+     * 删除一份本地快照：不经过桌面进程，删文件在 IO 线程执行（媒体扫描要绑定系统服务，
+     * 不能压在点击回调的主线程上）。与备份/恢复共用互斥锁与忙碌态，避免与进行中的任务并发动同一份文件。
      * 文件已经不在了按成功返回——目标状态已达成，界面重列后该行自然消失。
      */
-    fun delete(context: Context, snapshot: LauncherSnapshot): LauncherTaskResult {
+    suspend fun delete(context: Context, snapshot: LauncherSnapshot): LauncherTaskResult = mutex.withLock {
+        _busy.value = true
+        try {
+            withContext(Dispatchers.IO) { deleteLocked(context, snapshot) }
+        } finally {
+            _busy.value = false
+            _busyHint.value = null
+        }
+    }
+
+    /** 删除的落盘主体：文件不存在按成功处理；删掉后扫一次媒体库让残留条目跟着消失。 */
+    private fun deleteLocked(context: Context, snapshot: LauncherSnapshot): LauncherTaskResult {
         val file = File(backupDir(), snapshot.fileName)
         if (!file.exists()) return LauncherTaskResult.Success(file)
         return if (runCatching { file.delete() }.getOrDefault(false)) {
@@ -789,17 +814,22 @@ object LauncherBackupTransfer {
         LauncherTaskResult.Success(file)
     }
 
-    /** 轮询文件长度：非 0 且连续两次不变即认为写完 */
+    /** 轮询文件长度：非 0 且保持 [STABLE_WINDOW_MS] 不再增长即认为写完 */
     private suspend fun awaitWritten(file: File, timeoutMs: Long = ATTEMPT_TIMEOUT_MS): Boolean {
         val deadline = System.currentTimeMillis() + timeoutMs
         var lastLength = -1L
-        var stable = 0
+        var lastChangeAt = 0L
         while (System.currentTimeMillis() < deadline) {
             val length = runCatching { file.length() }.getOrDefault(0L)
             if (length > 0L) {
-                if (length == lastLength) stable++ else stable = 0
-                lastLength = length
-                if (stable >= STABLE_ROUNDS - 1) return true
+                // 用单调时钟计量稳定窗口：系统时间被改动不会把「还在写」误判成写完
+                val now = SystemClock.elapsedRealtime()
+                if (length != lastLength) {
+                    lastLength = length
+                    lastChangeAt = now
+                } else if (now - lastChangeAt >= STABLE_WINDOW_MS) {
+                    return true
+                }
             }
             delay(POLL_INTERVAL_MS)
         }

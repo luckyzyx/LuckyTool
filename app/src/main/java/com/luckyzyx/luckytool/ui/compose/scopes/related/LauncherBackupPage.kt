@@ -16,10 +16,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.lucide.R as LucideR
 import com.luckyzyx.luckytool.R
+import com.luckyzyx.luckytool.ui.compose.PageSpec
 import com.luckyzyx.luckytool.ui.compose.components.ConfirmDialog
 import com.luckyzyx.luckytool.ui.compose.components.DialogHost
 import com.luckyzyx.luckytool.ui.compose.components.PrefIconButton
-import com.luckyzyx.luckytool.ui.compose.PageSpec
 import com.luckyzyx.luckytool.utils.LauncherBackupHint
 import com.luckyzyx.luckytool.utils.LauncherBackupPrefs
 import com.luckyzyx.luckytool.utils.LauncherBackupTransfer
@@ -52,13 +52,17 @@ import java.util.Locale
  * 「快照历史」（一行一个快照，点击进恢复二次确认、行尾垃圾桶与长按进删除二次确认）。快照来自文件系统而非 prefs，所以列表、忙碌态、
  * 结果提示都是对象级 Compose 状态：DSL 行在页面内容组合期读这些状态（读入 PageScreen 的快照订阅，
  * 写入即重建行），写入发生在点击行与宿主协程里。
+ *
+ * 确认框与协程作用域由 [LauncherBackupOverlay] 在列表之外常驻承载：列表项滚出视口会被回收，
+ * 挂在行里的对话框会连同请求一起消失，表现为点了快照行或垃圾桶没有反应。
+ * 忙碌态在确认回调里同步置位，不等协程调度或 Flow 回传，确认后其余快照行与操作入口立刻变灰。
  */
 object LauncherBackupPage {
 
-    /** 由页面宿主在组合期登记的协程作用域；点击行不在组合内，只能借助它发起任务，页面销毁时清空 */
+    /** 由页面浮层在组合期登记的协程作用域；点击行不在组合内，只能借助它发起任务，页面销毁时清空 */
     private var pageScope: CoroutineScope? = null
 
-    /** 页面组合期登记的文件选择器启动函数；点击导入行时调用，页面销毁时清空 */
+    /** 页面浮层组合期登记的文件选择器启动函数；点击导入行时调用，页面销毁时清空 */
     private var importLauncher: (() -> Unit)? = null
 
     /** 桌面作用域包名（与 LauncherRelatedPage.spec.scopes 一致；模块作用域清单里就是这两个） */
@@ -67,7 +71,7 @@ object LauncherBackupPage {
     /** 当前快照列表；由 reload 从文件系统刷新，删除成功后本地摘除对应项 */
     private val snapshotsState = mutableStateOf<List<LauncherSnapshot>>(emptyList())
 
-    /** 是否有备份或恢复任务在运行；由 busyFlow 同步，期间禁用会冲突的入口 */
+    /** 是否有备份或恢复等任务在运行；由任务入口同步置位，期间整页冲突入口变灰 */
     private val busyState = mutableStateOf(false)
 
     /** 等待桌面进程时的进度提示；由 busyHintFlow 同步，无提示时为 null */
@@ -91,6 +95,8 @@ object LauncherBackupPage {
         // 与桌面相关页 LauncherRelatedPage 用同一份桌面包名：恢复后桌面进程必须重起才会重读库
         scopes = LAUNCHER_SCOPE_PACKAGES,
         restartEnabled = true,
+        // 浮层放在列表之外常驻组合：确认框、文件选择器与页面协程作用域不能随快照行回收而消失
+        overlay = { c -> LauncherBackupOverlay(c) },
         // 不开下拉刷新：这一页靠「状态」「备份目录」两行与各操作完成后的重列刷新，
         // PullToRefreshBox 会给列表再套一层竖向手势，和长列表滑动打架
     ) {
@@ -144,13 +150,13 @@ object LauncherBackupPage {
                         title = c.getString(R.string.launcher_backup_backup_now),
                         summary = c.getString(R.string.launcher_backup_backup_now_summary),
                         enabled = !busy && launcherPackage != null,
-                        onClick = { launchTask { backupNow(c) } },
+                        onClick = { startTask { backupNow(c) } },
                     )
                     click(
                         title = c.getString(R.string.launcher_backup_import),
                         summary = c.getString(R.string.launcher_backup_import_summary),
                         enabled = !busy,
-                        onClick = { importLauncher?.invoke() },
+                        onClick = { if (!busy) importLauncher?.invoke() },
                     )
                     click(
                         title = c.getString(R.string.launcher_backup_root),
@@ -174,89 +180,13 @@ object LauncherBackupPage {
                                 summary = snapshotSummary(c, snapshot),
                                 enabled = !busy && launcherPackage != null,
                                 trailing = {
-                                    // 删除不需要桌面进程参与：只要求当前没有备份/恢复在跑（两类任务都走 LauncherBackupTransfer.busy）
-                                    SnapshotDeleteAction(enabled = !busy) { pendingDeleteState.value = snapshot }
+                                    // 删除不需要桌面进程参与：只要求当前没有备份/恢复在跑（两类任务都走同一份忙碌态）
+                                    SnapshotDeleteAction(enabled = !busy) {
+                                        if (!busy) pendingDeleteState.value = snapshot
+                                    }
                                 },
                                 onLongClick = if (busy) null else ({ pendingDeleteState.value = snapshot }),
-                                onClick = { pendingRestoreState.value = snapshot },
-                            )
-                        }
-                    }
-
-                    // 页面宿主：自身不渲染任何内容（raw 不进卡片体、也没有标题摘要），只承载对话框与组合期才有的能力
-                    custom(raw = true) {
-                        val coroutineScope = rememberCoroutineScope()
-                        val busyFlow by LauncherBackupTransfer.busy.collectAsStateWithLifecycle()
-                        val busyHintFlow by LauncherBackupTransfer.busyHint.collectAsStateWithLifecycle()
-                        val importer = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-                            // 用户取消选择时保持当前状态；收到 uri 后放到页面协程里导入并刷新
-                            if (uri == null) return@rememberLauncherForActivityResult
-                            coroutineScope.launch {
-                                runCatching {
-                                    noticeState.value = resultText(c, LauncherBackupTransfer.importFile(c, uri))
-                                    reload()
-                                }.onFailure {
-                                    LogUtils.e("LauncherBackupPage", "importFile", it.toString(), true)
-                                }
-                            }
-                        }
-
-                        DisposableEffect(importer, coroutineScope) {
-                            pageScope = coroutineScope
-                            importLauncher = { importer.launch("*/*") }
-                            onDispose {
-                                pageScope = null
-                                importLauncher = null
-                            }
-                        }
-
-                        // 忙碌态与快照列表都不在 prefs 里：由宿主把 flow 写成对象级状态，DSL 行才会重建
-                        LaunchedEffect(busyFlow) { busyState.value = busyFlow }
-                        LaunchedEffect(busyHintFlow) { busyHintState.value = busyHintFlow }
-                        LaunchedEffect(Unit) {
-                            // 宿主退到媒体目录的快照要先搬回正式目录，搬运可能要读几 MB，放 IO 线程；
-                            // 搬运失败只记录日志，不能阻断页面继续加载本地快照
-                            runCatching {
-                                LauncherBackupTransfer.adoptHostFallback(c)
-                                reload()
-                            }.onFailure {
-                                LogUtils.e("LauncherBackupPage", "adoptHostFallback", it.toString(), true)
-                            }
-                        }
-
-                        // 恢复必须二次确认：会先自动补拍一份 pre_restore，然后整表覆盖布局
-                        DialogHost(request = pendingRestoreState.value) { target ->
-                            ConfirmDialog(
-                                title = stringResource(R.string.launcher_backup_restore_title),
-                                message = stringResource(R.string.launcher_backup_restore_message, target.fileName),
-                                confirmLabel = stringResource(R.string.launcher_backup_restore_confirm),
-                                dismissLabel = stringResource(R.string.launcher_backup_cancel),
-                                onConfirm = {
-                                    pendingRestoreState.value = null
-                                    coroutineScope.launch {
-                                        runCatching { restoreNow(c, target) }.onFailure {
-                                            LogUtils.e("LauncherBackupPage", "restore", it.toString(), true)
-                                        }
-                                    }
-                                },
-                                onDismiss = { pendingRestoreState.value = null },
-                            )
-                        }
-
-                        // 删除同样要二次确认：文件删掉就没有回滚点，只能重新备份
-                        DialogHost(request = pendingDeleteState.value) { deleting ->
-                            ConfirmDialog(
-                                title = stringResource(R.string.launcher_backup_delete_title),
-                                message = stringResource(R.string.launcher_backup_delete_message, deleting.fileName),
-                                confirmLabel = stringResource(R.string.launcher_backup_delete_confirm),
-                                dismissLabel = stringResource(R.string.launcher_backup_cancel),
-                                onConfirm = {
-                                    pendingDeleteState.value = null
-                                    runCatching { deleteNow(c, deleting) }.onFailure {
-                                        LogUtils.e("LauncherBackupPage", "delete", it.toString(), true)
-                                    }
-                                },
-                                onDismiss = { pendingDeleteState.value = null },
+                                onClick = { if (!busy) pendingRestoreState.value = snapshot },
                             )
                         }
                     }
@@ -266,27 +196,103 @@ object LauncherBackupPage {
     }
 
     /**
-     * 重列本地快照文件（下拉刷新、操作完成、列表首次组合都走这里）；内容不变则不写状态，避免重复组合。
+     * 页面级浮层：主线程组合，不渲染可见内容，只承载必须始终存活的能力 ——
+     * 恢复/删除二次确认对话框、导入文件选择器、页面任务协程作用域与首次进入时的快照搬运。
+     * 放在列表之外（PageSpec.overlay）才能保证快照行滚出视口被回收时，点击行设置的确认请求仍有人接收。
+     */
+    @Composable
+    private fun LauncherBackupOverlay(context: Context) {
+        val coroutineScope = rememberCoroutineScope()
+        val busyHintFlow by LauncherBackupTransfer.busyHint.collectAsStateWithLifecycle()
+        val importer = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+            // 用户取消选择时保持当前状态；收到 uri 后放到页面任务里导入并刷新
+            if (uri == null) return@rememberLauncherForActivityResult
+            startTask {
+                noticeState.value = resultText(context, LauncherBackupTransfer.importFile(context, uri))
+                reload()
+            }
+        }
+
+        DisposableEffect(importer, coroutineScope) {
+            pageScope = coroutineScope
+            importLauncher = { importer.launch("*/*") }
+            onDispose {
+                pageScope = null
+                importLauncher = null
+                // 页面销毁会取消还没跑完的任务协程：把对象级忙碌态一并归零，下次进入不会卡在禁用态
+                busyState.value = false
+                busyHintState.value = null
+            }
+        }
+
+        // 等待桌面进程时的下发进度：界面据此显示第几次重试
+        LaunchedEffect(busyHintFlow) { busyHintState.value = busyHintFlow }
+        LaunchedEffect(context) {
+            // 宿主退到媒体目录的快照要先搬回正式目录，搬运可能要读几 MB，放 IO 线程；
+            // 搬运失败只记录日志，不能阻断页面继续加载本地快照
+            runCatching {
+                LauncherBackupTransfer.adoptHostFallback(context)
+                reload()
+            }.onFailure {
+                LogUtils.e("LauncherBackupPage", "adoptHostFallback", it.toString(), true)
+            }
+        }
+
+        // 恢复必须二次确认：会先自动补拍一份 pre_restore，然后整表覆盖布局
+        DialogHost(request = pendingRestoreState.value) { target ->
+            ConfirmDialog(
+                title = stringResource(R.string.launcher_backup_restore_title),
+                message = stringResource(R.string.launcher_backup_restore_message, target.fileName),
+                confirmLabel = stringResource(R.string.launcher_backup_restore_confirm),
+                dismissLabel = stringResource(R.string.launcher_backup_cancel),
+                onConfirm = {
+                    pendingRestoreState.value = null
+                    startTask { restoreNow(context, target) }
+                },
+                onDismiss = { pendingRestoreState.value = null },
+            )
+        }
+
+        // 删除同样要二次确认：文件删掉就没有回滚点，只能重新备份
+        DialogHost(request = pendingDeleteState.value) { deleting ->
+            ConfirmDialog(
+                title = stringResource(R.string.launcher_backup_delete_title),
+                message = stringResource(R.string.launcher_backup_delete_message, deleting.fileName),
+                confirmLabel = stringResource(R.string.launcher_backup_delete_confirm),
+                dismissLabel = stringResource(R.string.launcher_backup_cancel),
+                onConfirm = {
+                    pendingDeleteState.value = null
+                    startTask { deleteNow(context, deleting) }
+                },
+                onDismiss = { pendingDeleteState.value = null },
+            )
+        }
+    }
+
+    /**
+     * 重列本地快照文件（操作完成、列表首次组合都走这里）；内容不变则不写状态，避免重复组合。
      *
-     * 不再用「页面是否已组合」的布尔量把门：组合期登记的行在相邻条目增删时槽位会漂移，
-     * LazyColumn 因此重建承载宿主（作用域/对话框）的那一项，onDispose 会把那个布尔量抹成 false，
-     * 而写入状态的调用（删除、备份完成后）都在事件里同步发生 —— 门一关，行就留在屏幕上，
-     * 表现为「删了一次没反应，再删一次才刷新」。
+     * 不用「页面是否已组合」的布尔量把门：组合期登记的行在相邻条目增删时槽位会漂移，
+     * 列表因此重建承载条目，门一关行就留在屏幕上（表现为删了一次没反应，再删一次才刷新）。
      */
     private fun reload() {
         val fresh = LauncherBackupTransfer.listSnapshots()
         if (fresh != snapshotsState.value) snapshotsState.value = fresh
     }
 
-    /** 点击行触发的任务：统一置忙碌态并在结束时清掉，避免双击叠跑 */
-    private fun launchTask(block: suspend () -> Unit) {
+    /**
+     * 页面任务的统一入口：先同步置忙碌态再启动协程，确认后其他入口立刻变灰，
+     * 不等协程调度或 Flow 回传；任务结束（含异常、取消）后清掉，忙碌期间的重入直接丢弃。
+     */
+    private fun startTask(block: suspend () -> Unit) {
+        if (busyState.value) return
         val scope = pageScope ?: return
+        busyState.value = true
         scope.launch {
-            busyState.value = true
             try {
                 // 任务异常只记录并结束忙碌态，避免从页面协程逃逸影响宿主线程
                 runCatching { block() }.onFailure {
-                    LogUtils.e("LauncherBackupPage", "launchTask", it.toString(), true)
+                    LogUtils.e("LauncherBackupPage", "startTask", it.toString(), true)
                 }
             } finally {
                 busyState.value = false
@@ -315,10 +321,10 @@ object LauncherBackupPage {
     }
 
     /**
-     * 删除一份快照：不经过桌面进程。成功时直接把这一行从列表状态里摘掉（文件已删，重列只会得到同一结论，
-     * 摘状态才能立刻触发淡出动画）；失败才重列，把行放回原位并照实提示。
+     * 删除一份快照：不经过桌面进程，删文件在 IO 线程执行。成功时直接把这一行从列表状态里摘掉
+     * （文件已删，重列只会得到同一结论，摘状态才能立刻触发淡出动画）；失败才重列，把行放回原位并照实提示。
      */
-    private fun deleteNow(context: Context, target: LauncherSnapshot) {
+    private suspend fun deleteNow(context: Context, target: LauncherSnapshot) {
         when (val result = LauncherBackupTransfer.delete(context, target)) {
             is LauncherTaskResult.Success -> {
                 snapshotsState.value = snapshotsState.value.filterNot { it.fileName == target.fileName }

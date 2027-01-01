@@ -194,6 +194,13 @@ class PageSpec(
     val contentMaterial: (@Composable PageContentScope.(PrefPageBuilder) -> Unit)? = null,
     val screen: (@Composable (title: String, onBack: () -> Unit) -> Unit)? = null,
     /**
+     * 页面级浮层：由宿主在页面骨架之外始终组合，不随列表滚动被回收。
+     * 页面级对话框、文件选择器登记、跨行存活的任务作用域放这里；写进 DSL 行或 `custom`
+     * 会随 LazyColumn 回收（行滚出视口）一起消失，表现为点了行没有反应。
+     * 自带 [screen] 页面骨架的页不经过该槽位，由页面自己承载浮层。
+     */
+    val overlay: (@Composable (Context) -> Unit)? = null,
+    /**
      * 共享行声明。72 个既有页面用尾随 lambda 传入，因此**必须保持最后一个参数**；
      * 无槽位时由 [PageScreen] 渲染，有槽位时由页面布局渲染同一批条目。
      */

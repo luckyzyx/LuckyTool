@@ -242,6 +242,10 @@ internal fun PageHost(
         }
     }
 
+    // 页面级浮层放在骨架之外常驻组合：LazyColumn 只组合视口附近的行，挂在行里的
+    // 对话框与协程作用域会随回收消失（快照行一多，点行就弹不出确认框）
+    spec?.overlay?.invoke(context)
+
     RestartMenuUtils.RestartScopeDialogs(
         context = context,
         scopes = spec?.scopes ?: emptyArray(),
