@@ -19,7 +19,7 @@ object BatteryOptimizationWhitelist : YukiBaseHooker() {
     override fun onHook() {
         val isEnable =
             preferences(ModulePrefs).getBoolean("restore_default_battery_optimization_whitelist", false)
-        //自定义白名单开关当前固定关闭，仅保留默认白名单与 NFC 项
+        //自定义白名单开关固定为不禁用（false 表示仍调用宿主自定义白名单接口），prefs 读取暂以注释保留
         val disableCustom = false
 //            preferences(ModulePrefs).getBoolean("disable_customize_battery_optimization_whiteList", false)
         if (!isEnable) return
