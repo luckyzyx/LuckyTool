@@ -847,6 +847,8 @@
     <string name="disable_device_admin_verification_dialog">禁用设备管理器验证对话框</string>
     <string name="settings_authority_and_privacy">权限和隐私</string>
     <string name="enable_vip_mode">启用VIP模式</string>
+    <string name="hide_app_hide_entry">隐藏「应用隐藏」系统入口</string>
+    <string name="hide_app_hide_entry_summary">同时隐藏权限与隐私、设置搜索、隐私密码底部推荐及手机管家中的「应用隐藏」入口；可通过快捷入口或拨号盘访问码进入管理页</string>
     <string name="settings_other_advanced_settings">其他设置</string>
     <string name="enable_swipe_up_navigation_gesture">启用上滑导航手势</string>
     <string name="enable_touch_membrane_protector_mode">启用隔膜触控模式</string>
@@ -1200,6 +1202,7 @@
     <string name="battery_health_page">电池健康页面</string>
     <string name="battery_optimization">电池优化</string>
     <string name="camera_algo_page">相机算法页面</string>
+    <string name="app_hide_page">应用隐藏页面</string>
     <string name="browser_concise_mode">浏览器简洁模式</string>
     <string name="GameAssistantRelated">游戏助手相关</string>
     <string name="game_assistant_page">游戏助手页面</string>

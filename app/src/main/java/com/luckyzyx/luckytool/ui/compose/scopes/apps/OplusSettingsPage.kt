@@ -32,14 +32,14 @@ import com.luckyzyx.luckytool.utils.sendPrefsValue
 import com.luckyzyx.luckytool.utils.showToast
 
 /**
- * 设置页：系统设置各分类的开关与取值（状态栏、锁屏、显示、声音、应用、安全、关于本机、其它）。
- * 「连接与共享」category 与 force_display_multi_screen_connect、enable_vip_mode 均 isVisible=false 从不展示，本页不含这些条目；
- * 「权限与隐私」category 依赖 SDK >= 666 永假，等价空组。
+ * 设置页：系统设置各分类的开关与取值（状态栏、锁屏、显示、声音、应用、密码与安全、权限与隐私、关于本机、其它）。
+ * 「连接与共享」category 与 force_display_multi_screen_connect、enable_vip_mode 均 isVisible=false 从不展示，本页不含这些条目。
  */
 object OplusSettingsPage {
 
     /**
-     * 页面声明：注册键 oplus_settings，宿主为 com.android.settings，作用域覆盖系统设置、设置存储、安全与通知管理；
+     * 页面声明：注册键 oplus_settings，宿主为 com.android.settings，作用域覆盖系统设置、设置存储、安全中心、通知管理、
+     * 权限管理与手机管家（用于「隐藏应用隐藏入口」一次性重启全部受影响进程）；
      * 开启重启作用域菜单，DSL 按 OS 版本、Android SDK 与系统设置项是否存在筛选条目。
      */
     val spec = PageSpec(
@@ -50,7 +50,9 @@ object OplusSettingsPage {
             "com.android.settings",
             "com.android.providers.settings",
             "com.oplus.safecenter",
-            "com.oplus.notificationmanager"
+            "com.oplus.notificationmanager",
+            "com.oplus.securitypermission",
+            "com.coloros.phonemanager",
         ),
         restartEnabled = true,
     ) {
@@ -218,6 +220,17 @@ object OplusSettingsPage {
             switch(
                 key = "disable_device_admin_verification_dialog",
                 title = c.getString(R.string.disable_device_admin_verification_dialog),
+            )
+        }
+        // 权限与隐私
+        group(title = c.getString(R.string.settings_authority_and_privacy)) {
+            switch(
+                key = "hide_app_hide_entry",
+                title = c.getString(R.string.hide_app_hide_entry),
+                summary = arraySummaryLine(
+                    c.getString(R.string.hide_app_hide_entry_summary),
+                    c.getString(R.string.need_restart_scope),
+                ),
             )
         }
         // 其他设置

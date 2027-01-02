@@ -28,6 +28,8 @@ import com.luckyzyx.luckytool.hook.scopes.settings.ForceDisplayContentRecommend
 import com.luckyzyx.luckytool.hook.scopes.settings.ForceDisplayDisabledAppsManager
 import com.luckyzyx.luckytool.hook.scopes.settings.ForceDisplayPasswordManagementSettings
 import com.luckyzyx.luckytool.hook.scopes.settings.ForceDisplayProcessManagement
+import com.luckyzyx.luckytool.hook.scopes.settings.HideAppHideRecommendedInSettings
+import com.luckyzyx.luckytool.hook.scopes.settings.HideAppHideSearchInSettings
 import com.luckyzyx.luckytool.hook.scopes.settings.HookAppDetails
 import com.luckyzyx.luckytool.hook.scopes.settings.HookIris5Controller
 import com.luckyzyx.luckytool.hook.scopes.settings.HookSettingsFeature
@@ -204,6 +206,13 @@ object HookSettings : YukiBaseHooker() {
 
         //隐藏应用详情页的归档按钮
         if (osCode >= 36) loadHooker(DisableAppArchiveButton)
+
+        //隐藏隐私密码页底部「应用隐藏」推荐入口（仅开关开启时在设置主进程装载）
+        if (preferences(ModulePrefs).getBoolean("hide_app_hide_entry", false)) {
+            loadHooker(HideAppHideRecommendedInSettings)
+        }
+        //同步设置搜索中的「应用隐藏」索引状态（常驻设置主进程以便开关关闭时恢复安全中心搜索项）
+        loadHooker(HideAppHideSearchInSettings)
 
         //禁用无障碍对话框 C17（与 framework 侧共用同一开关）
         if (preferences(ModulePrefs).getBoolean("disable_accessibility_warning_dialog", false)) {

@@ -107,6 +107,20 @@ object QuickEntryPage {
                     "am start -n com.oplus.camera/.ui.menu.algoswitch.AlgoSwitchActivity"
                 )
             }
+            // 直达系统「应用隐藏」管理页：开启隐藏入口后仍可通过此处或拨号盘访问码进入
+            click(
+                title = c.getString(R.string.app_hide_page),
+                trailing = { PrefRowChevron() },
+                itemKey = "quick_entry_app_hide",
+                visible = c.checkResolveActivity(
+                    Intent("com.oplus.safe.action.APP_HIDE_LIST_ACTIVITY")
+                        .setPackage("com.oplus.safecenter"),
+                ),
+            ) {
+                ShellUtils.fastCmd(
+                    "am start -a com.oplus.safe.action.APP_HIDE_LIST_ACTIVITY -p com.oplus.safecenter"
+                )
+            }
         }
     }
 }

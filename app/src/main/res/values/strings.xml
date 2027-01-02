@@ -944,6 +944,8 @@
     
     <string name="settings_authority_and_privacy">Permissions and privacy</string>
     <string name="enable_vip_mode">Enable VIP mode</string>
+    <string name="hide_app_hide_entry">Hide Hide-Apps entries</string>
+    <string name="hide_app_hide_entry_summary">Hide visible entries in Permissions &amp; privacy, Settings search, Privacy password recommendations, and Phone Manager. Access remains available via Quick Entry or dialer access code</string>
     
     <string name="settings_other_advanced_settings">Additional Settings</string>
     <string name="enable_swipe_up_navigation_gesture">Enable swipe-up navigation gesture</string>
@@ -1373,6 +1375,7 @@
     <string name="battery_health_page">Battery Health Page</string>
     <string name="battery_optimization">Battery Optimization</string>
     <string name="camera_algo_page">Camera Algorithms Page</string>
+    <string name="app_hide_page">Hide Apps Page</string>
     <string name="browser_concise_mode">Browser Concise Mode</string>
     
     <string name="GameAssistantRelated">Game Assistant Related</string>

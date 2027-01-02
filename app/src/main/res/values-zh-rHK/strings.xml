@@ -924,6 +924,8 @@
 
     <string name="settings_authority_and_privacy">權限和隱私</string>
     <string name="enable_vip_mode">啟用VIP模式</string>
+    <string name="hide_app_hide_entry">隱藏「隱藏應用程式」系統入口</string>
+    <string name="hide_app_hide_entry_summary">同時隱藏權限與隱私、設定搜尋、隱私密碼底部推薦及手機管家中的「隱藏應用程式」入口；可透過捷徑入口或撥號盤存取碼進入管理頁</string>
 
     <string name="settings_other_advanced_settings">其他設定</string>
     <string name="enable_swipe_up_navigation_gesture">啟用上滑導航手勢</string>
@@ -1334,6 +1336,7 @@
     <string name="battery_health_page">電池健康頁面</string>
     <string name="battery_optimization">電池最佳化</string>
     <string name="camera_algo_page">相機演算法頁面</string>
+    <string name="app_hide_page">隱藏應用程式頁面</string>
     <string name="browser_concise_mode">瀏覽器簡潔模式</string>
 
     <string name="GameAssistantRelated">遊戲助手相關</string>
